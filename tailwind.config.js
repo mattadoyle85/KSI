@@ -1,0 +1,50 @@
+/** @type {import('tailwindcss').Config} */
+// ─────────────────────────────────────────────────────────────────────────────
+// BRAND THEME — single source of truth for colors.
+// Recovered from the KSI 2.0.0 bundle; rebrand the whole app by editing here
+// (and src/theme/colors.ts, which mirrors these for use in plain TS/JS).
+// ─────────────────────────────────────────────────────────────────────────────
+module.exports = {
+  content: ["./app/**/*.{js,jsx,ts,tsx}", "./src/**/*.{js,jsx,ts,tsx}"],
+  presets: [require("nativewind/preset")],
+  theme: {
+    extend: {
+      colors: {
+        // Primary brand green (from live/notification theme)
+        brand: {
+          DEFAULT: "#1f7a4d",
+          dark: "#1d5c3c",
+          deep: "#0f1a14",
+          50: "#e8f0e7",
+          100: "#dce5cf",
+          500: "#1f7a4d",
+          600: "#1d5c3c",
+          900: "#0f1a14",
+        },
+        // Gold accent (from the KS crown logo)
+        gold: {
+          DEFAULT: "#c9a227",
+          light: "#e5c77a",
+          soft: "#f2cf6f",
+        },
+        // Indigo secondary accent
+        accent: { DEFAULT: "#3f4fa8" },
+        // Neutrals / surfaces
+        canvas: { light: "#fafbf7", dark: "#0f1a14" },
+        // Text colors (mirror src/theme/colors.ts). Enables text-text-muted etc.
+        text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
+        danger: "#d32f2f",
+      },
+      fontFamily: {
+        // Wired up in src/theme/fonts.ts via @expo-google-fonts
+        sans: ["Figtree_400Regular"],
+        medium: ["Figtree_500Medium"],
+        semibold: ["Figtree_600SemiBold"],
+        bold: ["Figtree_700Bold"],
+        display: ["YoungSerif_400Regular"],
+        mono: ["JetBrainsMono_500Medium"],
+      },
+    },
+  },
+  plugins: [],
+};

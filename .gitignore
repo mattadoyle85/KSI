@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# native
+ios/
+android/
+*.orig.*
+
+# env / secrets
+.env
+.env.local
+google-services.json
+GoogleService-Info.plist
+
+# metro
+.metro-health-check*
+
+# misc
+*.log
+.DS_Store
+
+# APK-derived reference art (friend's original branding) — local only
+assets/reference-from-apk/
