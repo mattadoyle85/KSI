@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: "2.0.0",
   scheme: APP_SCHEME,
   orientation: "portrait",
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "dark",
   icon: "./assets/icon.png",
   runtimeVersion: { policy: "appVersion" },
   platforms: ["ios", "android"],

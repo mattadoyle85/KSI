@@ -7,9 +7,10 @@ import {
   ActivityIndicator,
   Pressable,
 } from "react-native";
+import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Icon } from "@/components/Icon";
+import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { StoryRail } from "@/features/feed/StoryRail";
 import { PostCard } from "@/features/feed/PostCard";
@@ -36,20 +37,24 @@ export default function Home() {
 
   return (
     <View className="flex-1 bg-canvas-light dark:bg-canvas-dark" style={{ paddingTop: insets.top }}>
-      {/* Top bar */}
-      <View className="flex-row items-center justify-between px-4 h-12">
-        <Text className="font-display text-2xl text-brand dark:text-gold-light">KSI</Text>
-        <View className="flex-row items-center gap-5">
-          <Pressable hitSlop={8} onPress={() => router.push("/(tabs)/discover")}>
-            <Icon name="search" size={24} color={colors.text.muted} />
-          </Pressable>
-          <Pressable hitSlop={8} onPress={() => {}}>
-            <View>
-              <Icon name="notifications" size={24} color={colors.text.muted} />
-              <View className="absolute -top-1 -right-1 bg-danger rounded-full w-2.5 h-2.5" />
-            </View>
-          </Pressable>
+      {/* Top bar: gold KS logo + wordmark + activity bell */}
+      <View className="flex-row items-center justify-between px-4 h-14">
+        <View className="flex-row items-center gap-2.5">
+          <Image
+            source={require("../../assets/icon.png")}
+            style={{ width: 34, height: 34, borderRadius: 8 }}
+            contentFit="cover"
+          />
+          <Text className="font-display text-2xl text-text-light dark:text-text-dark">
+            Kingdom Seed
+          </Text>
         </View>
+        <Pressable hitSlop={8} onPress={() => {}}>
+          <View>
+            <AppIcon name="bell" size={24} color={colors.text.dark} />
+            <View className="absolute -top-0.5 -right-0.5 bg-danger rounded-full w-2.5 h-2.5" />
+          </View>
+        </Pressable>
       </View>
 
       {loading ? (
@@ -77,7 +82,7 @@ export default function Home() {
               <StoryRail stories={stories} />
               {usingSampleData ? (
                 <View className="bg-gold/10 px-4 py-2 flex-row items-center gap-2">
-                  <Icon name="info" size={16} color={colors.gold.DEFAULT} />
+                  <View className="w-1.5 h-1.5 rounded-full bg-gold" />
                   <Text className="text-xs text-text-muted flex-1">
                     Showing sample data — set EXPO_PUBLIC_API_URL to load the real feed.
                   </Text>
@@ -87,7 +92,7 @@ export default function Home() {
           }
           ListEmptyComponent={
             <View className="items-center justify-center py-24 px-8 gap-2">
-              <Icon name="forum" size={40} color={colors.text.muted} />
+              <AppIcon name="comment" size={40} color={colors.text.muted} />
               <Text className="font-display text-xl text-text-light dark:text-text-dark">
                 Your feed is quiet
               </Text>

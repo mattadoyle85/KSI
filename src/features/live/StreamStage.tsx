@@ -1,0 +1,69 @@
+import { View, Text, Pressable } from "react-native";
+import { router } from "expo-router";
+import { Avatar } from "@/components/Avatar";
+import { AppIcon } from "@/components/AppIcon";
+import { compact, relativeTime } from "@/lib/format";
+import { colors } from "@/theme/colors";
+import type { StreamInfo } from "./types";
+
+/**
+ * The video "stage". In the offline scaffold this is a themed placeholder; drop
+ * in an expo-video <VideoView> bound to stream.playbackUrl for real playback.
+ */
+export function StreamStage({ stream, viewers }: { stream: StreamInfo; viewers: number }) {
+  return (
+    <>
+      {/* Placeholder video surface (fills the screen behind overlays) */}
+      <View className="absolute inset-0 items-center justify-center bg-brand-deep">
+        <AppIcon name="live" size={64} color="#1f352a" />
+      </View>
+
+      {/* Top row: LIVE + viewers + close */}
+      <View className="flex-row items-center justify-between px-3">
+        <View className="flex-row items-center gap-2">
+          <View className="flex-row items-center bg-danger px-2 py-1 rounded-full gap-1.5">
+            <View className="w-1.5 h-1.5 rounded-full bg-white" />
+            <Text className="text-white text-[11px] font-bold tracking-wide">LIVE</Text>
+          </View>
+          <View className="flex-row items-center bg-black/55 px-2 py-1 rounded-full gap-1">
+            <AppIcon name="eye" size={13} color="#fff" filled />
+            <Text className="text-white text-[11px] font-medium">{compact(viewers)}</Text>
+          </View>
+        </View>
+        <Pressable
+          hitSlop={8}
+          className="bg-black/55 rounded-full w-9 h-9 items-center justify-center"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+          accessibilityLabel="Close live stream"
+        >
+          <AppIcon name="close" size={20} color="#fff" />
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+/** Host info row shown at the bottom-left of the live room. */
+export function StreamHostRow({ stream }: { stream: StreamInfo }) {
+  return (
+    <View className="flex-row items-center gap-3">
+      <Avatar author={stream.host} size={40} ring="gold" />
+      <View className="flex-1">
+        <View className="flex-row items-center gap-1">
+          <Text className="text-white font-semibold" numberOfLines={1}>
+            {stream.host.name}
+          </Text>
+          {stream.host.verified ? (
+            <AppIcon name="verified" size={14} color={colors.gold.light} filled />
+          ) : null}
+        </View>
+        <Text className="text-white/70 text-xs" numberOfLines={1}>
+          {stream.title} · {relativeTime(stream.startedAt)}
+        </Text>
+      </View>
+      <Pressable className="bg-white rounded-full px-4 py-1.5">
+        <Text className="text-brand-dark font-semibold text-sm">Follow</Text>
+      </Pressable>
+    </View>
+  );
+}

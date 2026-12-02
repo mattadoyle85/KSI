@@ -13,17 +13,18 @@ module.exports = {
         // Primary brand green (from live/notification theme)
         brand: {
           DEFAULT: "#1f7a4d",
+          bright: "#34d399", // vivid mint — active tabs, links
           dark: "#1d5c3c",
-          deep: "#0f1a14",
+          deep: "#0a1410",
           50: "#e8f0e7",
-          100: "#dce5cf",
+          100: "#1f352a", // subtle card border on dark
           500: "#1f7a4d",
           600: "#1d5c3c",
-          900: "#0f1a14",
+          900: "#0a1410",
         },
-        // Gold accent (from the KS crown logo)
+        // Gold accent (from the KS crown logo) — giving CTAs
         gold: {
-          DEFAULT: "#c9a227",
+          DEFAULT: "#e0b63a",
           light: "#e5c77a",
           soft: "#f2cf6f",
         },

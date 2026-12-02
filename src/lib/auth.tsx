@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       // Dev convenience: with no real backend configured, sign in as a demo
       // user so the app (feed, tabs, etc.) is fully explorable offline.
-      if (!env.hasBackend && __DEV__) {
+      if (!env.hasBackend && (__DEV__ || env.demo)) {
         setUser(DEMO_USER);
         setLoading(false);
         return;

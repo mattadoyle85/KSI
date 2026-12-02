@@ -6,12 +6,13 @@
 export const colors = {
   brand: {
     DEFAULT: "#1f7a4d",
+    bright: "#34d399", // vivid mint — active tabs, links
     dark: "#1d5c3c",
-    deep: "#0f1a14",
+    deep: "#0a1410",
     50: "#e8f0e7",
-    100: "#dce5cf",
+    100: "#1f352a", // subtle card border on dark
   },
-  gold: { DEFAULT: "#c9a227", light: "#e5c77a", soft: "#f2cf6f" },
+  gold: { DEFAULT: "#e0b63a", light: "#e5c77a", soft: "#f2cf6f" },
   accent: "#3f4fa8",
   canvas: { light: "#fafbf7", dark: "#0f1a14" },
   text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },

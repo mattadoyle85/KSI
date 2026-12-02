@@ -10,6 +10,8 @@ export const env = {
   wsUrl: process.env.EXPO_PUBLIC_WS_URL ?? "wss://api.your-domain.org/ws",
   /** True once a real backend URL has been configured (not the placeholder). */
   hasBackend: (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) !== DEFAULT_API,
+  /** Demo/test build: auto sign-in + sample data even in a production export. */
+  demo: process.env.EXPO_PUBLIC_DEMO === "1",
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? "KSI",
   deepLinkHost: process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.your-domain.org",
   stripePublishableKey: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",

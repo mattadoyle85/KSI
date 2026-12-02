@@ -1,49 +1,83 @@
 import { Tabs } from "expo-router";
-import { Text, type ColorValue } from "react-native";
+import { View } from "react-native";
+import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 
 /**
- * Tab bar reconstructed from the app's feature set: Home feed, Discover
- * (campaigns/charities), Live, Wallet (donations/payouts), Profile.
- * Icons use the Material Symbols font that the original app bundled — swap for
- * your preferred icon set.
+ * Bottom navigation matching the real app: Home · Search · Create(+) · Clips ·
+ * Profile. Apple (SF Symbol) icons, vivid-mint active tint.
  */
-function Icon({ name, color }: { name: string; color: ColorValue }) {
-  return (
-    <Text style={{ fontFamily: "MaterialSymbols_400Regular", fontSize: 24, color }}>
-      {name}
-    </Text>
-  );
-}
-
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand.DEFAULT,
-        tabBarInactiveTintColor: colors.text.muted,
+        tabBarActiveTintColor: colors.brand.bright,
+        tabBarInactiveTintColor: "#8a9a90",
+        tabBarStyle: {
+          backgroundColor: colors.brand.deep,
+          borderTopColor: colors.brand[100],
+          borderTopWidth: 1,
+          height: 88,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: { fontFamily: "Figtree_500Medium", fontSize: 11 },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: "Home", tabBarIcon: ({ color }) => <Icon name="home" color={color} /> }}
+        options={{
+          title: "Home",
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="home" color={color} filled={focused} size={26} />
+          ),
+        }}
       />
       <Tabs.Screen
-        name="discover"
-        options={{ title: "Discover", tabBarIcon: ({ color }) => <Icon name="explore" color={color} /> }}
+        name="search"
+        options={{
+          title: "Search",
+          tabBarIcon: ({ color }) => <AppIcon name="search" color={color} size={26} />,
+        }}
       />
       <Tabs.Screen
-        name="live"
-        options={{ title: "Live", tabBarIcon: ({ color }) => <Icon name="sensors" color={color} /> }}
+        name="create"
+        options={{
+          title: "Create",
+          tabBarIcon: ({ color }) => (
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 9,
+                borderWidth: 2,
+                borderColor: color,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <AppIcon name="create" color={color} size={20} />
+            </View>
+          ),
+        }}
       />
       <Tabs.Screen
-        name="wallet"
-        options={{ title: "Wallet", tabBarIcon: ({ color }) => <Icon name="account_balance_wallet" color={color} /> }}
+        name="clips"
+        options={{
+          title: "Clips",
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="clips" color={color} filled={focused} size={26} />
+          ),
+        }}
       />
       <Tabs.Screen
         name="profile"
-        options={{ title: "Profile", tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }}
+        options={{
+          title: "Profile",
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="profile" color={color} filled={focused} size={26} />
+          ),
+        }}
       />
     </Tabs>
   );
