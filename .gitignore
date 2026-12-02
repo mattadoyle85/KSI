@@ -27,3 +27,6 @@ GoogleService-Info.plist
 
 # APK-derived reference art (friend's original branding) — local only
 assets/reference-from-apk/
+
+# web export build artifact
+/dist/

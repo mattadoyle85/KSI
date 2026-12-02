@@ -110,6 +110,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["@stripe/stripe-react-native", { enableGooglePay: true }],
   ],
 
+  web: { bundler: "metro", output: "single", favicon: "./assets/icon.png" },
+
   experiments: { typedRoutes: true },
 
   extra: {

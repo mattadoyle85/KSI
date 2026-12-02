@@ -2,13 +2,47 @@ import "../global.css";
 import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { View, ActivityIndicator } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { useAppFonts } from "@/theme/fonts";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+
+/** Auth-gated navigator. Signed-in users get the app; others get the auth flow. */
+function RootNavigator() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-canvas-light dark:bg-canvas-dark">
+        <ActivityIndicator color={colors.brand.DEFAULT} />
+      </View>
+    );
+  }
+
+  const signedIn = !!user;
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="campaign/[id]" options={{ headerShown: true, title: "Campaign" }} />
+        <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />
+        <Stack.Screen name="live/[id]" options={{ presentation: "fullScreenModal" }} />
+        <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
+        <Stack.Screen name="p/[id]" options={{ headerShown: true, title: "Post" }} />
+        <Stack.Screen name="u/[userId]" options={{ headerShown: true, title: "Profile" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const { loaded, error } = useAppFonts();
@@ -24,16 +58,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AuthProvider>
           <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="campaign/[id]" options={{ headerShown: true, title: "Campaign" }} />
-            <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />
-            <Stack.Screen name="live/[id]" options={{ presentation: "fullScreenModal" }} />
-            <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
-            <Stack.Screen name="p/[id]" options={{ headerShown: true, title: "Post" }} />
-            <Stack.Screen name="u/[userId]" options={{ headerShown: true, title: "Profile" }} />
-          </Stack>
+          <RootNavigator />
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

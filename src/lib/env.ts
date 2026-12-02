@@ -3,9 +3,13 @@
  * read from EXPO_PUBLIC_* env vars (see .env.example) so swapping backends /
  * databases is a config change, never a code change.
  */
+const DEFAULT_API = "https://api.your-domain.org";
+
 export const env = {
-  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "https://api.your-domain.org",
+  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API,
   wsUrl: process.env.EXPO_PUBLIC_WS_URL ?? "wss://api.your-domain.org/ws",
+  /** True once a real backend URL has been configured (not the placeholder). */
+  hasBackend: (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) !== DEFAULT_API,
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? "KSI",
   deepLinkHost: process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.your-domain.org",
   stripePublishableKey: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",

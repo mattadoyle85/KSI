@@ -6,8 +6,12 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { tokenStore } from "./storage";
 import { api, endpoints } from "./api";
+import { env } from "./env";
 
 type User = { id: string; name?: string; email?: string } | null;
+
+/** Used only in dev when no backend is configured, so the app is explorable. */
+const DEMO_USER = { id: "demo", name: "Demo User", email: "demo@ksi.app" };
 
 type AuthContextValue = {
   user: User;
@@ -24,6 +28,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
+      // Dev convenience: with no real backend configured, sign in as a demo
+      // user so the app (feed, tabs, etc.) is fully explorable offline.
+      if (!env.hasBackend && __DEV__) {
+        setUser(DEMO_USER);
+        setLoading(false);
+        return;
+      }
       if (tokenStore.get()) {
         try {
           setUser(await api.get<User>(endpoints.auth.me));
