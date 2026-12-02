@@ -30,3 +30,4 @@ assets/reference-from-apk/
 
 # web export build artifact
 /dist/
+/dist-pages/
