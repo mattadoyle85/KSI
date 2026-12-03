@@ -10,15 +10,16 @@ import { env } from "./env";
 
 type User = { id: string; name?: string; email?: string } | null;
 
-/** Used only in dev when no backend is configured, so the app is explorable. */
-const DEMO_USER = { id: "demo", name: "Demo User", email: "demo@ksi.app" };
-
 type AuthContextValue = {
   user: User;
   loading: boolean;
   signIn: (token: string) => Promise<void>;
   signOut: () => void;
+  /** Enter without an account (guest / demo build). */
+  continueAsGuest: () => void;
 };
+
+const GUEST_USER = { id: "guest", name: "Guest", email: undefined };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -28,14 +29,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      // Dev convenience: with no real backend configured, sign in as a demo
-      // user so the app (feed, tabs, etc.) is fully explorable offline.
-      if (!env.hasBackend && (__DEV__ || env.demo)) {
-        setUser(DEMO_USER);
-        setLoading(false);
-        return;
-      }
-      if (tokenStore.get()) {
+      // With a real backend, restore the session from the stored token.
+      // Without one, land on the welcome screen (guest entry from there).
+      if (env.hasBackend && tokenStore.get()) {
         try {
           setUser(await api.get<User>(endpoints.auth.me));
         } catch {
@@ -56,8 +52,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const continueAsGuest = () => setUser(GUEST_USER);
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signOut, continueAsGuest }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -8,129 +9,127 @@ import { colors } from "@/theme/colors";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
 import type { FeedItem } from "./types";
 
-function Header({ item }: { item: FeedItem }) {
-  const a = item.author;
-  return (
-    <View className="flex-row items-center px-4 pt-3 gap-3">
-      <Pressable onPress={() => router.push(`/u/${a.id}`)}>
-        <Avatar author={a} size={44} ring={a.isLive ? "gold" : "none"} />
-      </Pressable>
-      <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
-        <View className="flex-row items-center gap-1">
-          <Text className="font-semibold text-text-light dark:text-text-dark">{a.name}</Text>
-          {a.verified ? (
-            <AppIcon name="verified" size={15} color={colors.brand.bright} filled />
-          ) : null}
-        </View>
-        <Text className="text-xs text-text-muted">
-          @{a.handle} · {relativeTime(item.createdAt)}
-        </Text>
-      </Pressable>
-      <Pressable hitSlop={8} onPress={() => {}}>
-        <AppIcon name="more" size={22} color={colors.text.muted} />
-      </Pressable>
-    </View>
-  );
-}
+const VERIFIED_BLUE = "#5b7cf0";
 
-function MediaPlaceholder({ id, icon }: { id: string; icon: IconName }) {
-  return (
-    <View className="h-56 items-center justify-center" style={{ backgroundColor: colorFromId(id) + "22" }}>
-      <AppIcon name={icon} size={52} color={colorFromId(id)} />
-    </View>
-  );
-}
+/** The media block (contained portrait, rounded) with sound toggle + overlays. */
+function Media({ item }: { item: FeedItem }) {
+  const [muted, setMuted] = useState(true);
+  const uri = item.kind === "post" ? item.imageUrl : item.kind === "live" ? item.thumbnailUrl : undefined;
+  const isVideoish = item.kind === "live";
+  const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
 
-function CampaignBody({ item }: { item: Extract<FeedItem, { kind: "campaign" }> }) {
-  const pct = Math.min(100, Math.round((item.raised / item.goal) * 100));
   return (
-    <Pressable
-      className="mx-4 mt-2 rounded-2xl overflow-hidden border border-brand-100"
-      onPress={() => router.push(`/campaign/${item.campaignId}`)}
-    >
-      <MediaPlaceholder id={item.campaignId} icon="give" />
-      <View className="p-4 gap-2">
-        <Text className="font-display text-xl text-text-light dark:text-text-dark">{item.title}</Text>
-        <View className="h-2 rounded-full bg-brand-100 overflow-hidden">
-          <View className="h-full bg-brand-bright" style={{ width: `${pct}%` }} />
+    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onPress}>
+      {uri ? (
+        <Image source={{ uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+      ) : (
+        <View className="flex-1 items-center justify-center" style={{ backgroundColor: colorFromId(item.id) + "22" }}>
+          <AppIcon name={item.kind === "live" ? "live" : item.kind === "campaign" ? "give" : "comment"} size={56} color={colorFromId(item.id)} />
         </View>
-        <View className="flex-row justify-between">
-          <Text className="font-semibold text-gold">{money(item.raised, item.currency)} raised</Text>
-          <Text className="text-text-muted">{pct}% of {money(item.goal, item.currency)}</Text>
-        </View>
-        <View className="bg-gold rounded-full py-2.5 items-center mt-1 flex-row justify-center gap-2">
-          <AppIcon name="give" size={18} color="#0a1410" filled />
-          <Text className="text-brand-deep font-bold">Give</Text>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
+      )}
 
-function LiveBody({ item }: { item: Extract<FeedItem, { kind: "live" }> }) {
-  return (
-    <Pressable className="mx-4 mt-2 rounded-2xl overflow-hidden" onPress={() => router.push(`/live/${item.streamId}`)}>
-      <View>
-        {item.thumbnailUrl ? (
-          <Image source={{ uri: item.thumbnailUrl }} style={{ height: 224 }} contentFit="cover" />
-        ) : (
-          <MediaPlaceholder id={item.streamId} icon="live" />
-        )}
+      {item.kind === "live" ? (
         <View className="absolute top-3 left-3 flex-row items-center bg-danger px-2 py-1 rounded-full gap-1.5">
           <View className="w-1.5 h-1.5 rounded-full bg-white" />
-          <Text className="text-white text-[11px] font-bold tracking-wide">LIVE</Text>
+          <Text className="text-white text-[11px] font-bold">LIVE</Text>
         </View>
-        <View className="absolute top-3 right-3 flex-row items-center bg-black/55 px-2 py-1 rounded-full gap-1">
-          <AppIcon name="eye" size={13} color="#fff" filled />
-          <Text className="text-white text-[11px] font-medium">{compact(item.viewers)}</Text>
-        </View>
-        <View className="absolute bottom-0 left-0 right-0 p-3 bg-black/35">
-          <Text className="text-white font-semibold" numberOfLines={1}>{item.title}</Text>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
+      ) : null}
 
-function Actions({ item }: { item: FeedItem }) {
-  const Btn = ({ icon, count, active, label }: { icon: IconName; count?: number; active?: boolean; label: string }) => (
-    <Pressable className="flex-row items-center gap-1.5" hitSlop={6} accessibilityLabel={label}>
-      <AppIcon name={icon} size={22} color={active ? colors.brand.bright : colors.text.muted} filled={active} />
-      {count != null ? (
-        <Text className="text-sm" style={{ color: active ? colors.brand.bright : colors.text.muted }}>
-          {compact(count)}
-        </Text>
+      {item.kind === "campaign" ? (
+        <View className="absolute bottom-0 left-0 right-0 p-3 bg-black/40">
+          <Text className="text-white font-semibold" numberOfLines={1}>{item.title}</Text>
+          <View className="h-1.5 rounded-full bg-white/25 overflow-hidden mt-1.5">
+            <View className="h-full bg-gold" style={{ width: `${Math.min(100, Math.round((item.raised / item.goal) * 100))}%` }} />
+          </View>
+        </View>
+      ) : null}
+
+      {isVideoish ? (
+        <Pressable
+          className="absolute bottom-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
+          onPress={() => setMuted((m) => !m)}
+        >
+          <AppIcon name="mute" size={18} color="#fff" filled />
+        </Pressable>
       ) : null}
     </Pressable>
   );
+}
+
+function Action({ icon, count, active, onPress }: { icon: IconName; count?: number; active?: boolean; onPress?: () => void }) {
   return (
-    <View className="flex-row items-center gap-6 px-4 py-3">
-      <Btn icon="heart" count={item.prayerCount} active={item.prayed} label="Like" />
-      <Btn icon="comment" count={item.commentCount} label="Comment" />
-      <Btn icon="share" count={item.shareCount} label="Share" />
-      <View className="flex-1" />
-      <Btn icon="bookmark" label="Save" />
-    </View>
+    <Pressable className="flex-row items-center gap-1.5" hitSlop={6} onPress={onPress}>
+      <AppIcon name={icon} size={26} color={active ? colors.danger : colors.text.dark} filled={active} />
+      {count != null ? <Text className="text-sm text-text-dark">{compact(count)}</Text> : null}
+    </Pressable>
   );
 }
 
 export function PostCard({ item }: { item: FeedItem }) {
+  const a = item.author;
+  const [liked, setLiked] = useState(!!item.prayed);
+  const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
+  const likeCount = item.prayerCount + (liked && !item.prayed ? 1 : 0);
+
   return (
-    <View className="bg-white dark:bg-brand-deep border-b border-brand-100 pb-1">
-      <Header item={item} />
-      {item.caption ? (
-        <Text className="px-4 pt-2 text-[15px] leading-5 text-text-light dark:text-text-dark">
-          {item.caption}
-        </Text>
-      ) : null}
+    <View className="pb-2 pt-3">
+      {/* Header */}
+      <View className="flex-row items-center px-4 gap-3 pb-3">
+        <Pressable onPress={() => router.push(`/u/${a.id}`)}>
+          <Avatar author={a} size={40} ring={a.isLive ? "gold" : "none"} />
+        </Pressable>
+        <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
+          <View className="flex-row items-center gap-1">
+            <Text className="font-semibold text-text-dark">{a.name}</Text>
+            {a.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+          </View>
+          <Text className="text-xs text-text-muted">{relativeTime(item.createdAt)}</Text>
+        </Pressable>
+        <Pressable hitSlop={8}>
+          <AppIcon name="more" size={22} color={colors.text.dark} />
+        </Pressable>
+      </View>
 
-      {item.kind === "campaign" ? <CampaignBody item={item} /> : null}
-      {item.kind === "live" ? <LiveBody item={item} /> : null}
-      {item.kind === "post" && item.imageUrl ? (
-        <Image source={{ uri: item.imageUrl }} style={{ height: 240, marginTop: 8 }} contentFit="cover" />
-      ) : null}
+      <Media item={item} />
 
-      <Actions item={item} />
+      {/* Action row: like / comment / share / save ........ Give */}
+      <View className="flex-row items-center px-4 py-3 gap-5">
+        <Action icon="heart" count={likeCount} active={liked} onPress={() => setLiked((v) => !v)} />
+        <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
+        <Action icon="share" />
+        <Action icon="bookmark" />
+        <View className="flex-1" />
+        <Pressable
+          className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
+          onPress={() => router.push(`/give/${campaignId ?? item.id}`)}
+        >
+          <AppIcon name="heart" size={16} color="#0a1410" filled />
+          <Text className="text-brand-deep font-bold">Give</Text>
+        </Pressable>
+      </View>
+
+      {/* Caption + comments preview */}
+      <View className="px-4 gap-1">
+        {item.kind === "campaign" ? (
+          <Text className="text-[15px]">
+            <Text className="font-semibold text-gold">{money(item.raised, item.currency)} raised</Text>
+            <Text className="text-text-muted"> of {money(item.goal, item.currency)}</Text>
+          </Text>
+        ) : null}
+        {item.caption ? (
+          <Text className="text-[15px] leading-5 text-text-dark">
+            <Text className="font-semibold">{a.name} </Text>
+            {item.caption}
+          </Text>
+        ) : null}
+        {item.commentCount > 0 ? (
+          <Pressable onPress={() => router.push(`/comments/${item.id}`)}>
+            <Text className="text-sm text-text-muted mt-0.5">
+              View all {compact(item.commentCount)} comments
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }

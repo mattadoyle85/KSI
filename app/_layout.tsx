@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="activity" />
         <Stack.Screen name="campaign/[id]" />
         <Stack.Screen name="give/[campaign]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="comments/[post]" options={{ presentation: "modal" }} />
         <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />
         <Stack.Screen name="live/[id]" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
