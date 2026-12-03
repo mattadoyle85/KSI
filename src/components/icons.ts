@@ -25,7 +25,10 @@ export type IconName =
   | "live"
   | "mute"
   | "check"
-  | "flag";
+  | "flag"
+  | "grid"
+  | "play"
+  | "settings";
 
 export type VectorLib = "ion" | "mci";
 
@@ -59,4 +62,7 @@ export const ICONS: Record<IconName, IconEntry> = {
   mute: { sf: "speaker.slash.fill", lib: "ion", v: "volume-mute", vFill: "volume-mute" },
   check: { sf: "checkmark", lib: "ion", v: "checkmark", vFill: "checkmark" },
   flag: { sf: "flag", sfFill: "flag.fill", lib: "ion", v: "flag-outline", vFill: "flag" },
+  grid: { sf: "square.grid.3x3", sfFill: "square.grid.3x3.fill", lib: "ion", v: "grid-outline", vFill: "grid" },
+  play: { sf: "play.fill", lib: "ion", v: "play", vFill: "play" },
+  settings: { sf: "gearshape", sfFill: "gearshape.fill", lib: "ion", v: "settings-outline", vFill: "settings" },
 };

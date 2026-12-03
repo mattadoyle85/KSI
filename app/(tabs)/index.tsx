@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { View, Text, FlatList, RefreshControl, ActivityIndicator, Pressable, LayoutChangeEvent } from "react-native";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
@@ -28,7 +29,7 @@ export default function Home() {
           <Image source={require("../../assets/icon.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
           <Text className="font-display text-2xl text-text-dark">Kingdom Seed</Text>
         </View>
-        <Pressable hitSlop={8} onPress={() => {}}>
+        <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
           <View>
             <AppIcon name="bell" size={24} color={colors.text.dark} />
             <View className="absolute -top-0.5 -right-0.5 bg-danger rounded-full w-2.5 h-2.5" />

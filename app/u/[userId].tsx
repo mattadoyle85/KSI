@@ -1,12 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
-import { Placeholder } from "@/components/Placeholder";
+import { ProfileView } from "@/components/ProfileView";
 
 export default function UserProfile() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  return (
-    <Placeholder
-      title="User"
-      subtitle={`Public profile ${userId} — posts, follow, media.`}
-    />
-  );
+  return <ProfileView profileId={userId ?? "user"} isOwn={false} />;
 }
