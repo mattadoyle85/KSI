@@ -18,15 +18,17 @@ export function compact(n: number): string {
   return `${(n / 1_000_000).toFixed(1)}m`;
 }
 
-export function money(amount: number, currency = "USD"): string {
+export function money(amount: number, currency = "USD", opts?: { cents?: boolean }): string {
+  const digits = opts?.cents ? 2 : 0;
   try {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
       currency,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     }).format(amount);
   } catch {
-    return `$${compact(amount)}`;
+    return `$${amount.toFixed(digits)}`;
   }
 }
 

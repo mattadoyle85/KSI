@@ -112,7 +112,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   web: { bundler: "metro", output: "single", favicon: "./assets/icon.png" },
 
-  experiments: { typedRoutes: true },
+  // baseUrl lets the static web build live under a subpath (e.g. GitHub Pages
+  // project site at /KSI). Set EXPO_PUBLIC_BASE_URL when exporting for Pages.
+  experiments: { typedRoutes: true, baseUrl: process.env.EXPO_PUBLIC_BASE_URL || undefined },
 
   extra: {
     router: {},

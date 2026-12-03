@@ -23,7 +23,9 @@ export type IconName =
   | "verified"
   | "send"
   | "live"
-  | "mute";
+  | "mute"
+  | "check"
+  | "flag";
 
 export type VectorLib = "ion" | "mci";
 
@@ -55,4 +57,6 @@ export const ICONS: Record<IconName, IconEntry> = {
   send: { sf: "arrow.up.circle.fill", lib: "ion", v: "arrow-up-circle", vFill: "arrow-up-circle" },
   live: { sf: "dot.radiowaves.left.and.right", lib: "ion", v: "radio-outline", vFill: "radio" },
   mute: { sf: "speaker.slash.fill", lib: "ion", v: "volume-mute", vFill: "volume-mute" },
+  check: { sf: "checkmark", lib: "ion", v: "checkmark", vFill: "checkmark" },
+  flag: { sf: "flag", sfFill: "flag.fill", lib: "ion", v: "flag-outline", vFill: "flag" },
 };

@@ -1,12 +1,112 @@
-import { useLocalSearchParams } from "expo-router";
-import { Placeholder } from "@/components/Placeholder";
+import { View, Text, Pressable, ScrollView } from "react-native";
+import { useLocalSearchParams, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "@/components/Avatar";
+import { AppIcon } from "@/components/AppIcon";
+import { colors } from "@/theme/colors";
+import { money, compact, colorFromId } from "@/lib/format";
+import { sampleCampaign } from "@/features/give/sampleCampaigns";
 
-export default function Campaign() {
+const VERIFIED_BLUE = "#5b7cf0";
+
+export default function CampaignDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const campaignId = id ?? "camp";
+  const insets = useSafeAreaInsets();
+  const c = sampleCampaign(campaignId);
+  const pct = Math.min(100, Math.round((c.raised / c.goal) * 100));
+
   return (
-    <Placeholder
-      title="Campaign"
-      subtitle={`Fundraising campaign ${id} — progress, donate, updates.`}
-    />
+    <View className="flex-1 bg-canvas-dark">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Header banner */}
+        <View
+          className="h-56 items-center justify-center"
+          style={{ backgroundColor: colorFromId(c.charity.id) }}
+        >
+          <Text className="font-display text-7xl text-white/90">
+            {c.charity.name.slice(0, 1)}
+          </Text>
+        </View>
+
+        <View className="p-4 gap-4">
+          {/* Charity row */}
+          <Pressable
+            className="flex-row items-center gap-3"
+            onPress={() => router.push(`/u/${c.charity.id}`)}
+          >
+            <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={40} />
+            <Text className="flex-1 font-semibold text-text-dark" numberOfLines={1}>
+              {c.charity.name}
+            </Text>
+            {c.charity.verified ? <AppIcon name="verified" size={18} color={VERIFIED_BLUE} filled /> : null}
+          </Pressable>
+
+          {/* Days left pill */}
+          <View className="self-start bg-white/5 border border-brand-100 px-3 py-1 rounded-full">
+            <Text className="text-xs font-semibold tracking-wide text-text-muted">
+              {c.daysLeft} DAYS LEFT
+            </Text>
+          </View>
+
+          {/* Title */}
+          <Text className="font-display text-3xl leading-9 text-text-dark">{c.title}</Text>
+
+          {/* Progress card */}
+          <View className="bg-white/5 border border-brand-100 rounded-2xl p-4 gap-3">
+            <Text className="text-2xl">
+              <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
+              <Text className="text-text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
+            </Text>
+            <View className="h-2 rounded-full bg-brand-100 overflow-hidden">
+              <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
+            </View>
+            <View className="flex-row gap-4">
+              <Text className="text-text-muted">
+                <Text className="font-bold text-text-dark">{compact(c.donors)}</Text> donors
+              </Text>
+              <Text className="text-text-muted">
+                <Text className="font-bold text-text-dark">{pct}%</Text> funded
+              </Text>
+            </View>
+            <View className="flex-row gap-3 mt-1">
+              <Pressable
+                className="flex-1 bg-gold rounded-full py-3.5 flex-row items-center justify-center gap-2 active:opacity-90"
+                onPress={() => router.push(`/give/${campaignId}`)}
+              >
+                <AppIcon name="heart" size={20} color="#0a1410" filled />
+                <Text className="text-brand-deep font-bold text-base">Give</Text>
+              </Pressable>
+              <Pressable className="border border-brand-100 rounded-full py-3.5 px-6 flex-row items-center justify-center gap-2">
+                <AppIcon name="share" size={18} color={colors.text.dark} />
+                <Text className="text-text-dark font-semibold">Share</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Story */}
+          <View className="gap-2 mt-2">
+            <Text className="font-semibold text-lg text-text-dark">The story</Text>
+            <Text className="text-[15px] leading-6 text-text-muted">{c.story}</Text>
+          </View>
+
+          {/* Report */}
+          <Pressable className="flex-row items-center justify-center gap-2 mt-6 py-2">
+            <AppIcon name="flag" size={16} color={colors.text.muted} />
+            <Text className="text-text-muted">Report this campaign</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      {/* Back button over the banner */}
+      <Pressable
+        className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
+        style={{ top: insets.top + 8 }}
+        hitSlop={8}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+      >
+        <AppIcon name="back" size={22} color="#fff" />
+      </Pressable>
+    </View>
   );
 }

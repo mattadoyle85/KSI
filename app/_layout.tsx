@@ -30,7 +30,8 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="campaign/[id]" options={{ headerShown: true, title: "Campaign" }} />
+        <Stack.Screen name="campaign/[id]" />
+        <Stack.Screen name="give/[campaign]" options={{ presentation: "modal" }} />
         <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />
         <Stack.Screen name="live/[id]" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
