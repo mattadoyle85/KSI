@@ -28,7 +28,11 @@ export type IconName =
   | "flag"
   | "grid"
   | "play"
-  | "settings";
+  | "settings"
+  | "image"
+  | "camera"
+  | "globe"
+  | "chevron";
 
 export type VectorLib = "ion" | "mci";
 
@@ -65,4 +69,8 @@ export const ICONS: Record<IconName, IconEntry> = {
   grid: { sf: "square.grid.3x3", sfFill: "square.grid.3x3.fill", lib: "ion", v: "grid-outline", vFill: "grid" },
   play: { sf: "play.fill", lib: "ion", v: "play", vFill: "play" },
   settings: { sf: "gearshape", sfFill: "gearshape.fill", lib: "ion", v: "settings-outline", vFill: "settings" },
+  image: { sf: "photo", sfFill: "photo.fill", lib: "ion", v: "image-outline", vFill: "image" },
+  camera: { sf: "camera", sfFill: "camera.fill", lib: "ion", v: "camera-outline", vFill: "camera" },
+  globe: { sf: "globe", lib: "ion", v: "globe-outline", vFill: "globe" },
+  chevron: { sf: "chevron.right", lib: "ion", v: "chevron-forward", vFill: "chevron-forward" },
 };
