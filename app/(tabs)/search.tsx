@@ -1,10 +1,130 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import { View, Text, TextInput, Pressable, ScrollView, FlatList } from "react-native";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { colorFromId, compact, money } from "@/lib/format";
+import { sampleTiles, packColumns, sampleCharities } from "@/features/discover/sample";
+import { sampleCampaign } from "@/features/give/sampleCampaigns";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
+const VERIFIED_BLUE = "#5b7cf0";
+
+function Tile({ id, ratio, kind }: { id: string; ratio: number; kind: string }) {
+  return (
+    <Pressable className="rounded-xl overflow-hidden mb-2" style={{ aspectRatio: 1 / ratio, backgroundColor: colorFromId(id) + "40" }}>
+      <View className="flex-1 items-center justify-center">
+        <AppIcon name={kind === "video" ? "clips" : "image"} size={28} color={colorFromId(id)} filled={kind === "video"} />
+      </View>
+      {kind !== "image" ? (
+        <View className="absolute top-2 right-2">
+          <AppIcon name={kind === "video" ? "clips" : "image"} size={16} color="#fff" filled />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function PostsGrid() {
+  const cols = packColumns(sampleTiles, 2);
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>
+      <View className="flex-row gap-2">
+        {cols.map((col, i) => (
+          <View key={i} className="flex-1">
+            {col.map((t) => (
+              <Tile key={t.id} {...t} />
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function CampaignsList() {
+  const campaigns = [sampleCampaign("camp-6"), sampleCampaign("camp-77")];
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} showsVerticalScrollIndicator={false}>
+      {campaigns.map((c) => {
+        const pct = Math.min(100, Math.round((c.raised / c.goal) * 100));
+        return (
+          <Pressable key={c.id} className="bg-white/5 border border-brand-100 rounded-2xl p-4 gap-2" onPress={() => router.push(`/campaign/${c.id}`)}>
+            <Text className="font-display text-lg text-text-dark" numberOfLines={1}>{c.title}</Text>
+            <Text className="text-sm text-text-muted" numberOfLines={1}>{c.charity.name}</Text>
+            <View className="h-1.5 rounded-full bg-brand-100 overflow-hidden mt-1">
+              <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
+            </View>
+            <Text className="text-sm"><Text className="font-semibold text-gold">{money(c.raised, c.currency)}</Text><Text className="text-text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function CharitiesList() {
+  return (
+    <FlatList
+      data={sampleCharities}
+      keyExtractor={(c) => c.id}
+      contentContainerStyle={{ padding: 8 }}
+      renderItem={({ item }) => (
+        <Pressable className="flex-row items-center gap-3 px-4 py-3" onPress={() => router.push(`/u/${item.id}`)}>
+          <Avatar author={item} size={48} />
+          <View className="flex-1">
+            <View className="flex-row items-center gap-1">
+              <Text className="font-semibold text-text-dark" numberOfLines={1}>{item.name}</Text>
+              {item.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+            </View>
+            <Text className="text-sm text-text-muted">{compact(item.followers)} followers</Text>
+          </View>
+          <Pressable className="rounded-full px-5 py-2" style={{ backgroundColor: colors.brand.bright }}>
+            <Text className="font-bold text-sm" style={{ color: colors.brand.deep }}>Follow</Text>
+          </Pressable>
+        </Pressable>
+      )}
+    />
+  );
+}
+
+function StreamsGrid() {
+  const streams = [
+    { id: "live-204", title: "Sunday Morning Worship", host: "Hope Chapel", viewers: 842 },
+    { id: "live-91", title: "Well drilling — live from Turkana", host: "Living Wells", viewers: 311 },
+    { id: "live-55", title: "Youth night", host: "SOS Kids", viewers: 128 },
+    { id: "live-12", title: "Evening prayer", host: "Field of Hope", viewers: 64 },
+  ];
+  return (
+    <ScrollView contentContainerStyle={{ padding: 12 }} showsVerticalScrollIndicator={false}>
+      <View className="flex-row flex-wrap -m-1">
+        {streams.map((s) => (
+          <View key={s.id} className="w-1/2 p-1">
+            <Pressable className="rounded-xl overflow-hidden" onPress={() => router.push(`/live/${s.id}`)}>
+              <View className="aspect-[4/5] items-center justify-center" style={{ backgroundColor: colorFromId(s.id) + "33" }}>
+                <AppIcon name="live" size={32} color={colorFromId(s.id)} />
+                <View className="absolute top-2 left-2 flex-row items-center bg-danger px-2 py-0.5 rounded-full gap-1">
+                  <View className="w-1.5 h-1.5 rounded-full bg-white" />
+                  <Text className="text-white text-[10px] font-bold">LIVE</Text>
+                </View>
+                <View className="absolute top-2 right-2 flex-row items-center bg-black/55 px-1.5 py-0.5 rounded-full gap-1">
+                  <AppIcon name="eye" size={11} color="#fff" filled />
+                  <Text className="text-white text-[10px]">{compact(s.viewers)}</Text>
+                </View>
+                <View className="absolute bottom-0 left-0 right-0 p-2 bg-black/40">
+                  <Text className="text-white text-xs font-semibold" numberOfLines={1}>{s.title}</Text>
+                  <Text className="text-white/70 text-[11px]" numberOfLines={1}>{s.host}</Text>
+                </View>
+              </View>
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
 
 export default function Search() {
   const insets = useSafeAreaInsets();
@@ -12,15 +132,13 @@ export default function Search() {
   const [q, setQ] = useState("");
 
   return (
-    <View className="flex-1 bg-canvas-light dark:bg-canvas-dark" style={{ paddingTop: insets.top }}>
-      <Text className="font-display text-3xl text-text-light dark:text-text-dark px-4 pt-2 pb-3">
-        Discover
-      </Text>
+    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+      <Text className="font-display text-3xl text-text-dark px-4 pt-2 pb-3">Discover</Text>
 
-      <View className="mx-4 flex-row items-center gap-2 bg-black/20 dark:bg-white/5 border border-brand-100 rounded-2xl px-3 h-12">
+      <View className="mx-4 flex-row items-center gap-2 bg-white/5 border border-brand-100 rounded-2xl px-3 h-12">
         <AppIcon name="search" size={20} color={colors.text.muted} />
         <TextInput
-          className="flex-1 font-sans text-text-light dark:text-text-dark"
+          className="flex-1 text-text-dark"
           placeholder="Search people, charities and causes"
           placeholderTextColor={colors.text.muted}
           value={q}
@@ -32,39 +150,22 @@ export default function Search() {
         {SEGMENTS.map((s) => {
           const active = s === seg;
           return (
-            <Pressable key={s} className="mr-6 pb-2" onPress={() => setSeg(s)}>
-              <Text
-                className={active ? "font-semibold" : "font-medium"}
-                style={{ color: active ? colors.brand.bright : colors.text.muted }}
-              >
+            <Pressable key={s} className="mr-6 pb-2.5" onPress={() => setSeg(s)}>
+              <Text className={active ? "font-semibold" : "font-medium"} style={{ color: active ? colors.text.dark : colors.text.muted }}>
                 {s}
               </Text>
-              {active ? (
-                <View
-                  className="h-0.5 rounded-full mt-1.5"
-                  style={{ backgroundColor: colors.brand.bright }}
-                />
-              ) : null}
+              {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: colors.brand.bright }} /> : null}
             </Pressable>
           );
         })}
       </View>
 
-      <ScrollView contentContainerClassName="p-4">
-        <View className="flex-row flex-wrap -m-1">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <View key={i} className="w-1/3 p-1">
-              <View
-                className="aspect-square rounded-lg"
-                style={{ backgroundColor: i % 2 ? "#14241c" : "#172a20" }}
-              />
-            </View>
-          ))}
-        </View>
-        <Text className="text-center text-text-muted mt-6 font-sans">
-          {q ? `Results for "${q}" (${seg})` : `Browse ${seg.toLowerCase()}`}
-        </Text>
-      </ScrollView>
+      <View className="flex-1">
+        {seg === "Posts" ? <PostsGrid /> : null}
+        {seg === "Campaigns" ? <CampaignsList /> : null}
+        {seg === "Charities" ? <CharitiesList /> : null}
+        {seg === "Streams" ? <StreamsGrid /> : null}
+      </View>
     </View>
   );
 }
