@@ -77,7 +77,9 @@ export default function Welcome() {
         <View className="flex-row items-center justify-center gap-2 mt-5">
           <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>What is KSI?</Text>
           <Text className="text-text-muted">·</Text>
-          <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>Representing a charity?</Text>
+          <Pressable onPress={() => router.push("/organisations")}>
+            <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>Representing a charity?</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>

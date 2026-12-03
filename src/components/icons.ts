@@ -32,7 +32,8 @@ export type IconName =
   | "image"
   | "camera"
   | "globe"
-  | "chevron";
+  | "chevron"
+  | "document";
 
 export type VectorLib = "ion" | "mci";
 
@@ -73,4 +74,5 @@ export const ICONS: Record<IconName, IconEntry> = {
   camera: { sf: "camera", sfFill: "camera.fill", lib: "ion", v: "camera-outline", vFill: "camera" },
   globe: { sf: "globe", lib: "ion", v: "globe-outline", vFill: "globe" },
   chevron: { sf: "chevron.right", lib: "ion", v: "chevron-forward", vFill: "chevron-forward" },
+  document: { sf: "doc.text", sfFill: "doc.text.fill", lib: "ion", v: "document-text-outline", vFill: "document-text" },
 };

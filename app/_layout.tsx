@@ -46,6 +46,9 @@ function RootNavigator() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
+      {/* Reachable whether signed in or not (e.g. "Representing a charity?") */}
+      <Stack.Screen name="organisations/index" />
+      <Stack.Screen name="organisations/apply" />
     </Stack>
   );
 }
