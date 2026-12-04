@@ -7,12 +7,8 @@ import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { money } from "@/lib/format";
-import {
-  sampleNotifications,
-  sampleGifts,
-  type AppNotification,
-  type NotificationType,
-} from "@/features/activity/sample";
+import { type AppNotification, type NotificationType } from "@/features/activity/sample";
+import { useNotifications, useMyGiving } from "@/features/activity/useActivity";
 
 const BADGE: Record<NotificationType, { icon: IconName; color: string }> = {
   like: { icon: "heart", color: colors.danger },
@@ -76,7 +72,8 @@ function EmptyState({
 export default function Activity() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<"notifications" | "giving">("notifications");
-  const [notifications, setNotifications] = useState(sampleNotifications);
+  const { notifications, markAllRead } = useNotifications();
+  const gifts = useMyGiving();
 
   return (
     <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
@@ -91,7 +88,7 @@ export default function Activity() {
         </Pressable>
         <Text className="flex-1 font-display text-2xl text-text-dark ml-1">Activity</Text>
         {tab === "notifications" ? (
-          <Pressable hitSlop={8} onPress={() => setNotifications((ns) => ns.map((n) => ({ ...n, unread: false })))}>
+          <Pressable hitSlop={8} onPress={markAllRead}>
             <Text className="font-semibold" style={{ color: colors.brand.bright }}>
               Mark all read
             </Text>
@@ -126,8 +123,8 @@ export default function Activity() {
           ) : (
             <EmptyState icon="bell" title="No notifications yet" subtitle="Likes, comments and new followers show here." />
           )
-        ) : sampleGifts.length ? (
-          sampleGifts.map((g) => (
+        ) : gifts.length ? (
+          gifts.map((g) => (
             <View key={g.id} className="flex-row items-center justify-between px-4 py-3">
               <View>
                 <Text className="font-semibold text-text-dark">{g.campaign}</Text>
