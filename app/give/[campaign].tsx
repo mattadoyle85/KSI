@@ -13,7 +13,7 @@ import { useCampaign, donate } from "@/features/give/useCampaigns";
 const VERIFIED_BLUE = "#5b7cf0";
 
 export default function GiveSheet() {
-  const { campaign } = useLocalSearchParams<{ campaign: string }>();
+  const { campaign, stream } = useLocalSearchParams<{ campaign: string; stream?: string }>();
   const campaignId = campaign ?? "camp";
   const insets = useSafeAreaInsets();
   const { campaign: c, live } = useCampaign(campaignId);
@@ -52,10 +52,17 @@ export default function GiveSheet() {
         coverFees,
         anonymous,
         message: message.trim() || undefined,
+        streamId: stream || undefined,
       });
-      // Return to the campaign, which refetches and shows the new total — this
-      // is the confirmation. (RN's Alert is a no-op on web, so don't rely on it.)
-      router.replace(`/campaign/${campaignId}?thanks=1`);
+      if (stream) {
+        // Gift made inside a live room — the gift broadcasts into the chat, so
+        // go back to the stream rather than the campaign page.
+        router.replace(`/live/${stream}`);
+      } else {
+        // Return to the campaign, which refetches and shows the new total — this
+        // is the confirmation. (RN's Alert is a no-op on web, so don't rely on it.)
+        router.replace(`/campaign/${campaignId}?thanks=1`);
+      }
     } catch {
       setSubmitting(false);
       Alert.alert("Something went wrong", "We couldn't complete your gift. Please try again.", [{ text: "OK" }]);

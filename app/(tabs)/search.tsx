@@ -9,6 +9,7 @@ import { colorFromId, compact, money } from "@/lib/format";
 import { sampleTiles, packColumns, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { useCampaignList } from "@/features/give/useCampaigns";
+import { useLiveStreams } from "@/features/live/useStream";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
@@ -92,13 +93,19 @@ function CharitiesList() {
   );
 }
 
+const SAMPLE_STREAMS = [
+  { id: "live-204", title: "Sunday Morning Worship", host: "Hope Chapel", viewers: 842 },
+  { id: "live-91", title: "Well drilling — live from Turkana", host: "Living Wells", viewers: 311 },
+  { id: "live-55", title: "Youth night", host: "SOS Kids", viewers: 128 },
+  { id: "live-12", title: "Evening prayer", host: "Field of Hope", viewers: 64 },
+];
+
 function StreamsGrid() {
-  const streams = [
-    { id: "live-204", title: "Sunday Morning Worship", host: "Hope Chapel", viewers: 842 },
-    { id: "live-91", title: "Well drilling — live from Turkana", host: "Living Wells", viewers: 311 },
-    { id: "live-55", title: "Youth night", host: "SOS Kids", viewers: 128 },
-    { id: "live-12", title: "Evening prayer", host: "Field of Hope", viewers: 64 },
-  ];
+  const liveStreams = useLiveStreams();
+  const streams =
+    liveStreams && liveStreams.length > 0
+      ? liveStreams.map((s) => ({ id: s.id, title: s.title, host: s.host.name, viewers: s.viewers }))
+      : SAMPLE_STREAMS;
   return (
     <ScrollView contentContainerStyle={{ padding: 12 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row flex-wrap -m-1">

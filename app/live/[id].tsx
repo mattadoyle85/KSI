@@ -1,18 +1,25 @@
 import { View, KeyboardAvoidingView, Platform } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StreamStage, StreamHostRow } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
 import { ActionRail } from "@/components/ActionRail";
 import { useLiveChat } from "@/features/live/useLiveChat";
-import { sampleStream } from "@/features/live/sampleLive";
+import { useStream } from "@/features/live/useStream";
 
 export default function LiveRoom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const streamId = id ?? "live";
   const insets = useSafeAreaInsets();
-  const { messages, viewers, send } = useLiveChat(streamId);
-  const stream = sampleStream(streamId);
+  const { messages, viewers: liveViewers, send } = useLiveChat(streamId);
+  const { stream } = useStream(streamId);
+  // Prefer the realtime presence count once we have it; fall back to the
+  // stream's reported viewers.
+  const viewers = liveViewers || stream.viewers;
+
+  const onGive = () => {
+    if (stream.campaignId) router.push(`/give/${stream.campaignId}?stream=${streamId}`);
+  };
 
   return (
     <KeyboardAvoidingView
@@ -30,7 +37,7 @@ export default function LiveRoom() {
       <View className="absolute right-3" style={{ bottom: insets.bottom + 180 }}>
         <ActionRail
           actions={[
-            { key: "give", icon: "give", label: "Give", gold: true },
+            { key: "give", icon: "give", label: "Give", gold: true, onPress: onGive },
             { key: "like", icon: "heart", count: 1240, active: true },
             { key: "comment", icon: "comment", count: messages.length },
             { key: "share", icon: "share", label: "Share" },
