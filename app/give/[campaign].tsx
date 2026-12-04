@@ -6,8 +6,9 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { money } from "@/lib/format";
-import { sampleCampaign, PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
+import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
 import { processingFee } from "@/features/give/types";
+import { useCampaign, donate } from "@/features/give/useCampaigns";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
@@ -15,7 +16,7 @@ export default function GiveSheet() {
   const { campaign } = useLocalSearchParams<{ campaign: string }>();
   const campaignId = campaign ?? "camp";
   const insets = useSafeAreaInsets();
-  const c = sampleCampaign(campaignId);
+  const { campaign: c, live } = useCampaign(campaignId);
 
   const [amount, setAmount] = useState<number>(25);
   const [custom, setCustom] = useState(false);
@@ -23,6 +24,7 @@ export default function GiveSheet() {
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [coverFees, setCoverFees] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   const gift = custom ? Math.max(0, parseFloat(customText) || 0) : amount;
   const fee = coverFees ? processingFee(gift) : 0;
@@ -30,13 +32,34 @@ export default function GiveSheet() {
 
   const charityShort = c.charity.name.split(",")[0];
 
-  const onGive = () => {
-    if (gift <= 0) return;
-    Alert.alert(
-      "Demo build",
-      `This would charge ${money(total, c.currency, { cents: true })} via Stripe. Connect your backend + Stripe keys to take real gifts.`,
-      [{ text: "OK" }]
-    );
+  const onGive = async () => {
+    if (gift <= 0 || submitting) return;
+
+    // No real campaign behind this id (e.g. launched from a post): demo only.
+    if (!live) {
+      Alert.alert(
+        "Demo build",
+        `This would charge ${money(total, c.currency, { cents: true })} via Stripe. Connect your backend + Stripe keys to take real gifts.`,
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await donate(campaignId, {
+        amountCents: Math.round(gift * 100),
+        coverFees,
+        anonymous,
+        message: message.trim() || undefined,
+      });
+      // Return to the campaign, which refetches and shows the new total — this
+      // is the confirmation. (RN's Alert is a no-op on web, so don't rely on it.)
+      router.replace(`/campaign/${campaignId}?thanks=1`);
+    } catch {
+      setSubmitting(false);
+      Alert.alert("Something went wrong", "We couldn't complete your gift. Please try again.", [{ text: "OK" }]);
+    }
   };
 
   return (
@@ -199,10 +222,12 @@ export default function GiveSheet() {
         <Pressable
           className="flex-1 bg-gold rounded-full py-3.5 items-center active:opacity-90"
           onPress={onGive}
-          disabled={gift <= 0}
-          style={{ opacity: gift <= 0 ? 0.5 : 1 }}
+          disabled={gift <= 0 || submitting}
+          style={{ opacity: gift <= 0 || submitting ? 0.5 : 1 }}
         >
-          <Text className="text-brand-deep font-bold text-base">Give {money(total, c.currency, { cents: true })}</Text>
+          <Text className="text-brand-deep font-bold text-base">
+            {submitting ? "Giving…" : `Give ${money(total, c.currency, { cents: true })}`}
+          </Text>
         </Pressable>
       </View>
     </View>

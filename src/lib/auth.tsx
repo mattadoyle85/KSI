@@ -31,6 +31,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       // With a real backend, restore the session from the stored token.
       // Without one, land on the welcome screen (guest entry from there).
+      if (env.hasBackend && !tokenStore.get() && env.demo) {
+        // Demo build: auto sign-in with a dev token so the app shows real
+        // backend data without a login step. (Dev auth mode trusts
+        // "dev:<uid>:<name>:<email>".) No effect against a production backend.
+        tokenStore.set("dev:u_demo:Demo User:demo@ksi.test");
+      }
       if (env.hasBackend && tokenStore.get()) {
         try {
           setUser(await api.get<User>(endpoints.auth.me));

@@ -8,6 +8,7 @@ import { colors } from "@/theme/colors";
 import { colorFromId, compact, money } from "@/lib/format";
 import { sampleTiles, packColumns, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
+import { useCampaignList } from "@/features/give/useCampaigns";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
@@ -45,7 +46,8 @@ function PostsGrid() {
 }
 
 function CampaignsList() {
-  const campaigns = [sampleCampaign("camp-6"), sampleCampaign("camp-77")];
+  const live = useCampaignList();
+  const campaigns = live ?? [sampleCampaign("camp-6"), sampleCampaign("camp-77")];
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} showsVerticalScrollIndicator={false}>
       {campaigns.map((c) => {

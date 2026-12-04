@@ -5,16 +5,16 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { money, compact, colorFromId } from "@/lib/format";
-import { sampleCampaign } from "@/features/give/sampleCampaigns";
+import { useCampaign } from "@/features/give/useCampaigns";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
 export default function CampaignDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, thanks } = useLocalSearchParams<{ id: string; thanks?: string }>();
   const campaignId = id ?? "camp";
   const insets = useSafeAreaInsets();
-  const c = sampleCampaign(campaignId);
-  const pct = Math.min(100, Math.round((c.raised / c.goal) * 100));
+  const { campaign: c } = useCampaign(campaignId);
+  const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
 
   return (
     <View className="flex-1 bg-canvas-dark">
@@ -30,6 +30,15 @@ export default function CampaignDetail() {
         </View>
 
         <View className="p-4 gap-4">
+          {thanks ? (
+            <View className="flex-row items-center gap-2 bg-brand/20 border border-brand-100 rounded-2xl px-4 py-3">
+              <AppIcon name="heart" size={18} color={colors.gold.DEFAULT} filled />
+              <Text className="flex-1 text-text-dark font-semibold">
+                Thank you for your gift — it's counted below.
+              </Text>
+            </View>
+          ) : null}
+
           {/* Charity row */}
           <Pressable
             className="flex-row items-center gap-3"
