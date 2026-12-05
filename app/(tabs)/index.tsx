@@ -5,12 +5,14 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
 import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
 import type { FeedItem } from "@/features/feed/types";
 
 export default function Home() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { items, loading, refreshing, refresh, loadMore } = useFeed();
   const unread = useUnreadCount();
@@ -18,16 +20,16 @@ export default function Home() {
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Top bar: gold KS logo + wordmark + activity bell */}
-      <View className="flex-row items-center justify-between px-4 h-14 border-b border-brand-100">
+      <View className="flex-row items-center justify-between px-4 h-14 border-b border-border">
         <View className="flex-row items-center gap-2.5">
           <Image source={require("../../assets/icon.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
-          <Text className="font-display text-2xl text-text-dark">Kingdom Seed</Text>
+          <Text className="font-display text-2xl text-foreground">Kingdom Seed</Text>
         </View>
         <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
           <View>
-            <AppIcon name="bell" size={24} color={colors.text.dark} />
+            <AppIcon name="bell" size={24} color={tc.foreground} />
             {unread > 0 ? (
               <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
                 <Text className="text-white text-[10px] font-bold">{unread > 9 ? "9+" : unread}</Text>
@@ -47,7 +49,7 @@ export default function Home() {
           keyExtractor={(it) => it.id}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View className="h-px bg-brand-100" />}
+          ItemSeparatorComponent={() => <View className="h-px bg-border" />}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#fff" colors={[colors.brand.bright]} />
           }

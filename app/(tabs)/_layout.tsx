@@ -2,21 +2,23 @@ import { Tabs } from "expo-router";
 import { View } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 
 /**
  * Bottom navigation matching the real app: Home · Search · Create(+) · Clips ·
  * Profile. Apple (SF Symbol) icons, vivid-mint active tint.
  */
 export default function TabsLayout() {
+  const tc = useThemeColors();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand.bright,
-        tabBarInactiveTintColor: "#8a9a90",
+        tabBarInactiveTintColor: tc.muted,
         tabBarStyle: {
-          backgroundColor: colors.brand.deep,
-          borderTopColor: colors.brand[100],
+          backgroundColor: tc.background,
+          borderTopColor: tc.border,
           borderTopWidth: 1,
           height: 88,
           paddingTop: 8,

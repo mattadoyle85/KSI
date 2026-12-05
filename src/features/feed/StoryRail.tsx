@@ -10,7 +10,7 @@ import type { Story } from "./types";
 export function StoryRail({ stories }: { stories: Story[] }) {
   if (!stories.length) return null;
   return (
-    <View className="py-3 border-b border-brand-100 dark:border-brand-dark">
+    <View className="py-3 border-b border-border">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -44,7 +44,7 @@ export function StoryRail({ stories }: { stories: Story[] }) {
               </View>
               <Text
                 numberOfLines={1}
-                className="text-xs font-medium text-text-light dark:text-text-dark mt-1.5 w-full text-center"
+                className="text-xs font-medium text-foreground mt-1.5 w-full text-center"
               >
                 {s.author.name.split(" ")[0]}
               </Text>

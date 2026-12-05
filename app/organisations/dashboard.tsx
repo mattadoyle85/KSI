@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -22,6 +23,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export default function OrgDashboard() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [balance, setBalance] = useState<Balance>({ balance: 0, currency: "USD" });
   const [methods, setMethods] = useState<PayoutMethod[]>([]);
@@ -69,12 +71,12 @@ export default function OrgDashboard() {
   };
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
         <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
-          <AppIcon name="back" size={24} color={colors.text.dark} />
+          <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
-        <Text className="font-display text-2xl text-text-dark">Your organisation</Text>
+        <Text className="font-display text-2xl text-foreground">Your organisation</Text>
       </View>
 
       {loading ? (
@@ -82,47 +84,47 @@ export default function OrgDashboard() {
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
           {/* Balance */}
-          <View className="bg-white/5 border border-brand-100 rounded-2xl p-5 gap-1">
-            <Text className="text-sm text-text-muted">Available to withdraw</Text>
+          <View className="bg-foreground/5 border border-border rounded-2xl p-5 gap-1">
+            <Text className="text-sm text-muted">Available to withdraw</Text>
             <Text className="font-display text-4xl text-gold">{money(balance.balance, balance.currency, { cents: true })}</Text>
           </View>
 
           {/* Payout method */}
           <View className="gap-2">
-            <Text className="font-semibold text-text-dark">Payout method</Text>
+            <Text className="font-semibold text-foreground">Payout method</Text>
             {methods.length > 0 ? (
               methods.map((m, idx) => (
-                <View key={idx} className="flex-row items-center gap-3 bg-white/5 border border-brand-100 rounded-2xl p-4">
+                <View key={idx} className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-4">
                   <AppIcon name="give" size={22} color={colors.brand.bright} />
-                  <Text className="flex-1 text-text-dark font-semibold">{m.brand} ••{m.last4}</Text>
-                  {m.default ? <Text className="text-xs text-text-muted">Default</Text> : null}
+                  <Text className="flex-1 text-foreground font-semibold">{m.brand} ••{m.last4}</Text>
+                  {m.default ? <Text className="text-xs text-muted">Default</Text> : null}
                 </View>
               ))
             ) : (
               <Pressable
-                className="flex-row items-center gap-3 bg-white/5 border border-brand-100 rounded-2xl p-4"
+                className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-4"
                 onPress={async () => {
                   try { const r = await api.post<{ url: string }>("/stripe-connect"); Alert.alert("Connect payouts", "Stripe onboarding would open here."); load(); } catch { Alert.alert("Couldn't start", "Please try again."); }
                 }}
               >
                 <AppIcon name="give" size={22} color={colors.brand.bright} />
-                <Text className="flex-1 text-text-dark font-semibold">Connect a bank for payouts</Text>
-                <AppIcon name="chevron" size={18} color={colors.text.muted} />
+                <Text className="flex-1 text-foreground font-semibold">Connect a bank for payouts</Text>
+                <AppIcon name="chevron" size={18} color={tc.muted} />
               </Pressable>
             )}
           </View>
 
           {/* Request payout */}
           <View className="gap-2">
-            <Text className="font-semibold text-text-dark">Request a payout</Text>
+            <Text className="font-semibold text-foreground">Request a payout</Text>
             <View className="flex-row items-center gap-3">
-              <View className="flex-1 flex-row items-center bg-white/5 border border-brand-100 rounded-2xl px-4 h-14">
+              <View className="flex-1 flex-row items-center bg-foreground/5 border border-border rounded-2xl px-4 h-14">
                 <Text className="text-2xl font-display text-gold">$</Text>
                 <TextInput
-                  className="flex-1 ml-1 text-xl text-text-dark font-semibold"
+                  className="flex-1 ml-1 text-xl text-foreground font-semibold"
                   keyboardType="decimal-pad"
                   placeholder={balance.balance.toFixed(2)}
-                  placeholderTextColor={colors.text.muted}
+                  placeholderTextColor={tc.muted}
                   value={amount}
                   onChangeText={setAmount}
                 />
@@ -140,15 +142,15 @@ export default function OrgDashboard() {
 
           {/* History */}
           <View className="gap-2">
-            <Text className="font-semibold text-text-dark">Payout history</Text>
+            <Text className="font-semibold text-foreground">Payout history</Text>
             {withdrawals.length === 0 ? (
-              <Text className="text-text-muted">No payouts yet.</Text>
+              <Text className="text-muted">No payouts yet.</Text>
             ) : (
               withdrawals.map((w) => (
-                <View key={w.id} className="flex-row items-center justify-between py-3 border-b border-brand-100">
+                <View key={w.id} className="flex-row items-center justify-between py-3 border-b border-border">
                   <View>
-                    <Text className="font-semibold text-text-dark">{money(w.amount, w.currency, { cents: true })}</Text>
-                    <Text className="text-xs text-text-muted">{new Date(w.createdAt).toLocaleDateString()}</Text>
+                    <Text className="font-semibold text-foreground">{money(w.amount, w.currency, { cents: true })}</Text>
+                    <Text className="text-xs text-muted">{new Date(w.createdAt).toLocaleDateString()}</Text>
                   </View>
                   <StatusPill status={w.status} />
                 </View>

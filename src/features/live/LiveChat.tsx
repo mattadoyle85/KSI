@@ -61,7 +61,7 @@ export function LiveChat({
 
       {/* Input bar */}
       <View className="flex-row items-center gap-2 px-3 pt-2">
-        <View className="flex-1 flex-row items-center bg-white/10 border border-white/15 rounded-full px-4 h-11">
+        <View className="flex-1 flex-row items-center bg-foreground/10 border border-white/15 rounded-full px-4 h-11">
           <TextInput
             className="flex-1 text-white"
             placeholder="Say something nice…"

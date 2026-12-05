@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { useAppFonts } from "@/theme/fonts";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { ThemeProvider, useThemeColors } from "@/theme/useTheme";
 import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
@@ -15,10 +16,11 @@ SplashScreen.preventAutoHideAsync();
 /** Auth-gated navigator. Signed-in users get the app; others get the auth flow. */
 function RootNavigator() {
   const { user, loading } = useAuth();
+  const tc = useThemeColors();
 
   if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-canvas-light dark:bg-canvas-dark">
+      <View className="flex-1 items-center justify-center bg-background">
         <ActivityIndicator color={colors.brand.DEFAULT} />
       </View>
     );
@@ -27,7 +29,14 @@ function RootNavigator() {
   const signedIn = !!user;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: tc.background },
+        headerTintColor: tc.foreground,
+        contentStyle: { backgroundColor: tc.background },
+      }}
+    >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="activity" />
@@ -65,10 +74,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AuthProvider>
-          <StatusBar style="auto" />
-          <RootNavigator />
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <StatusBar style="auto" />
+            <RootNavigator />
+          </AuthProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

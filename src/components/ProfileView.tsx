@@ -5,7 +5,9 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { compact, colorFromId } from "@/lib/format";
 import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
@@ -16,13 +18,14 @@ const VERIFIED_BLUE = "#5b7cf0";
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <View className="items-center flex-1">
-      <Text className="text-lg font-bold text-text-dark">{compact(n)}</Text>
-      <Text className="text-sm text-text-muted">{label}</Text>
+      <Text className="text-lg font-bold text-foreground">{compact(n)}</Text>
+      <Text className="text-sm text-muted">{label}</Text>
     </View>
   );
 }
 
 export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { profile: p, following, toggleFollow } = useProfile(profileId, isOwn);
   const [tab, setTab] = useState<"grid" | "clips" | "saved">("grid");
@@ -30,7 +33,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
   const tabs: ("grid" | "clips" | "saved")[] = isOwn ? ["grid", "clips", "saved"] : ["grid", "clips"];
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center px-3 h-12 gap-2">
         {isOwn ? (
@@ -41,17 +44,17 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             className="w-9 h-9 items-center justify-center"
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
           >
-            <AppIcon name="back" size={24} color={colors.text.dark} />
+            <AppIcon name="back" size={24} color={tc.foreground} />
           </Pressable>
         )}
-        <Text className="flex-1 font-display text-2xl text-text-dark" numberOfLines={1}>
+        <Text className="flex-1 font-display text-2xl text-foreground" numberOfLines={1}>
           {p.handle}
         </Text>
         <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center">
-          <AppIcon name="share" size={22} color={colors.text.dark} />
+          <AppIcon name="share" size={22} color={tc.foreground} />
         </Pressable>
         <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center">
-          <AppIcon name={isOwn ? "settings" : "more"} size={22} color={colors.text.dark} />
+          <AppIcon name={isOwn ? "settings" : "more"} size={22} color={tc.foreground} />
         </Pressable>
       </View>
 
@@ -70,19 +73,19 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
           {/* Name + bio */}
           <View className="gap-1">
             <View className="flex-row items-center gap-1">
-              <Text className="font-bold text-text-dark text-base">{p.name}</Text>
+              <Text className="font-bold text-foreground text-base">{p.name}</Text>
               {p.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
             </View>
-            {p.bio ? <Text className="text-[15px] leading-5 text-text-dark">{p.bio}</Text> : null}
+            {p.bio ? <Text className="text-[15px] leading-5 text-foreground">{p.bio}</Text> : null}
           </View>
 
           {/* Action button */}
           {isOwn ? (
             <Pressable
-              className="border border-brand-100 rounded-full py-2.5 items-center"
+              className="border border-border rounded-full py-2.5 items-center"
               onPress={() => router.push("/profile/edit")}
             >
-              <Text className="font-semibold text-text-dark">Edit profile</Text>
+              <Text className="font-semibold text-foreground">Edit profile</Text>
             </Pressable>
           ) : (
             <Pressable
@@ -96,16 +99,18 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             >
               <Text
                 className="font-bold text-base"
-                style={{ color: following ? colors.text.dark : colors.brand.deep }}
+                style={{ color: following ? tc.foreground : colors.brand.deep }}
               >
                 {following ? "Following" : "Follow"}
               </Text>
             </Pressable>
           )}
+
+          {isOwn ? <ThemeToggle /> : null}
         </View>
 
         {/* Tabs */}
-        <View className="flex-row mt-5 border-b border-brand-100">
+        <View className="flex-row mt-5 border-b border-border">
           {tabs.map((t) => {
             const active = t === tab;
             return (
@@ -113,13 +118,13 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 <AppIcon
                   name={t === "grid" ? "grid" : t === "clips" ? "clips" : "bookmark"}
                   size={24}
-                  color={active ? colors.text.dark : colors.text.muted}
+                  color={active ? tc.foreground : tc.muted}
                   filled={active}
                 />
                 {active ? (
                   <View
                     className="absolute bottom-0 h-0.5 w-16 rounded-full"
-                    style={{ backgroundColor: colors.text.dark }}
+                    style={{ backgroundColor: tc.foreground }}
                   />
                 ) : null}
               </Pressable>
@@ -144,7 +149,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
               );
             })}
             {savedPosts.length === 0 ? (
-              <Text className="text-center w-full text-text-muted py-16">No saved posts yet</Text>
+              <Text className="text-center w-full text-muted py-16">No saved posts yet</Text>
             ) : null}
           </View>
         ) : (
@@ -168,7 +173,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             </Pressable>
           ))}
           {p.grid.length === 0 ? (
-            <Text className="text-center w-full text-text-muted py-16">No posts yet</Text>
+            <Text className="text-center w-full text-muted py-16">No posts yet</Text>
           ) : null}
         </View>
         )}

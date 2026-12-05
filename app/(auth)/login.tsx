@@ -27,12 +27,12 @@ export default function Login() {
   };
 
   return (
-    <View className="flex-1 justify-center gap-4 p-6 bg-canvas-light dark:bg-canvas-dark">
+    <View className="flex-1 justify-center gap-4 p-6 bg-background">
       <Text className="font-display text-4xl text-brand dark:text-gold-light">
         Welcome back
       </Text>
       <TextInput
-        className="border border-brand-100 rounded-xl px-4 py-3 font-sans"
+        className="border border-border rounded-xl px-4 py-3 font-sans"
         placeholder="Email"
         autoCapitalize="none"
         keyboardType="email-address"
@@ -40,7 +40,7 @@ export default function Login() {
         onChangeText={setEmail}
       />
       <TextInput
-        className="border border-brand-100 rounded-xl px-4 py-3 font-sans"
+        className="border border-border rounded-xl px-4 py-3 font-sans"
         placeholder="Password"
         secureTextEntry
         value={password}
@@ -55,7 +55,7 @@ export default function Login() {
           {busy ? "…" : "Sign in"}
         </Text>
       </Pressable>
-      <Text className="text-center font-sans text-text-muted">
+      <Text className="text-center font-sans text-muted">
         New here?{" "}
         <Link href="/(auth)/register" className="text-accent font-medium">
           Create an account

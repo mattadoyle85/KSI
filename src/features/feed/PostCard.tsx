@@ -7,6 +7,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -65,15 +66,17 @@ function Media({ item }: { item: FeedItem }) {
 }
 
 function Action({ icon, count, active, activeColor, onPress }: { icon: IconName; count?: number; active?: boolean; activeColor?: string; onPress?: () => void }) {
+  const tc = useThemeColors();
   return (
     <Pressable className="flex-row items-center gap-1.5" hitSlop={6} onPress={onPress}>
-      <AppIcon name={icon} size={26} color={active ? activeColor ?? colors.danger : colors.text.dark} filled={active} />
-      {count != null ? <Text className="text-sm text-text-dark">{compact(count)}</Text> : null}
+      <AppIcon name={icon} size={26} color={active ? activeColor ?? colors.danger : tc.foreground} filled={active} />
+      {count != null ? <Text className="text-sm text-foreground">{compact(count)}</Text> : null}
     </Pressable>
   );
 }
 
 export function PostCard({ item }: { item: FeedItem }) {
+  const tc = useThemeColors();
   const a = item.author;
   const { user } = useAuth();
   const [liked, setLiked] = useState(!!item.prayed);
@@ -163,13 +166,13 @@ export function PostCard({ item }: { item: FeedItem }) {
         </Pressable>
         <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
           <View className="flex-row items-center gap-1">
-            <Text className="font-semibold text-text-dark">{a.name}</Text>
+            <Text className="font-semibold text-foreground">{a.name}</Text>
             {a.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
           </View>
-          <Text className="text-xs text-text-muted">{relativeTime(item.createdAt)}</Text>
+          <Text className="text-xs text-muted">{relativeTime(item.createdAt)}</Text>
         </Pressable>
         <Pressable hitSlop={8} onPress={onMore}>
-          <AppIcon name="more" size={22} color={colors.text.dark} />
+          <AppIcon name="more" size={22} color={tc.foreground} />
         </Pressable>
       </View>
 
@@ -196,18 +199,18 @@ export function PostCard({ item }: { item: FeedItem }) {
         {item.kind === "campaign" ? (
           <Text className="text-[15px]">
             <Text className="font-semibold text-gold">{money(item.raised, item.currency)} raised</Text>
-            <Text className="text-text-muted"> of {money(item.goal, item.currency)}</Text>
+            <Text className="text-muted"> of {money(item.goal, item.currency)}</Text>
           </Text>
         ) : null}
         {item.caption ? (
-          <Text className="text-[15px] leading-5 text-text-dark">
+          <Text className="text-[15px] leading-5 text-foreground">
             <Text className="font-semibold">{a.name} </Text>
             {item.caption}
           </Text>
         ) : null}
         {item.commentCount > 0 ? (
           <Pressable onPress={() => router.push(`/comments/${item.id}`)}>
-            <Text className="text-sm text-text-muted mt-0.5">
+            <Text className="text-sm text-muted mt-0.5">
               View all {compact(item.commentCount)} comments
             </Text>
           </Pressable>

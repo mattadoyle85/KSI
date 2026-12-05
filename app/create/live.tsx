@@ -16,7 +16,7 @@ export default function GoLive() {
       {/* Camera preview placeholder */}
       <View className="absolute inset-0 items-center justify-center bg-brand-deep">
         <AppIcon name="camera" size={64} color="#1f352a" />
-        <Text className="text-text-muted mt-2">Camera preview</Text>
+        <Text className="text-muted mt-2">Camera preview</Text>
       </View>
 
       {/* Header */}
@@ -34,7 +34,7 @@ export default function GoLive() {
       {/* Bottom setup */}
       <View className="flex-1" />
       <View className="px-4 gap-3" style={{ paddingBottom: insets.bottom + 16 }}>
-        <View className="bg-white/10 border border-white/15 rounded-2xl px-4 h-12 justify-center">
+        <View className="bg-foreground/10 border border-white/15 rounded-2xl px-4 h-12 justify-center">
           <TextInput
             className="text-white"
             placeholder="Add a title for your stream…"
@@ -45,7 +45,7 @@ export default function GoLive() {
         </View>
 
         <Pressable
-          className="flex-row items-center gap-3 bg-white/10 border border-white/15 rounded-2xl px-4 py-3"
+          className="flex-row items-center gap-3 bg-foreground/10 border border-white/15 rounded-2xl px-4 py-3"
           onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
         >
           <AppIcon name="give" size={22} color={colors.gold.DEFAULT} />
