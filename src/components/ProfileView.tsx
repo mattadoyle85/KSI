@@ -75,7 +75,10 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
 
           {/* Action button */}
           {isOwn ? (
-            <Pressable className="border border-brand-100 rounded-full py-2.5 items-center">
+            <Pressable
+              className="border border-brand-100 rounded-full py-2.5 items-center"
+              onPress={() => router.push("/profile/edit")}
+            >
               <Text className="font-semibold text-text-dark">Edit profile</Text>
             </Pressable>
           ) : (

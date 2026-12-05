@@ -11,6 +11,7 @@ import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { useCampaignList } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
 import { useCharities } from "@/features/give/useCharities";
+import { useSearch } from "@/features/discover/useSearch";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
@@ -143,10 +144,69 @@ function StreamsGrid() {
   );
 }
 
+function SearchResults({ query }: { query: string }) {
+  const { results, loading, isEmpty } = useSearch(query);
+  if (loading && isEmpty) {
+    return <Text className="text-text-muted px-4 py-8">Searching…</Text>;
+  }
+  if (isEmpty) {
+    return <Text className="text-text-muted px-4 py-8">No matches for “{query}”.</Text>;
+  }
+  return (
+    <ScrollView contentContainerStyle={{ paddingVertical: 8 }} showsVerticalScrollIndicator={false}>
+      {results.people.length > 0 ? (
+        <Text className="px-4 pt-3 pb-1 text-xs font-semibold uppercase text-text-muted">People</Text>
+      ) : null}
+      {results.people.map((p) => (
+        <Pressable key={p.id} className="flex-row items-center gap-3 px-4 py-2.5" onPress={() => router.push(`/u/${p.id}`)}>
+          <Avatar author={p} size={44} />
+          <View className="flex-1">
+            <View className="flex-row items-center gap-1">
+              <Text className="font-semibold text-text-dark" numberOfLines={1}>{p.name}</Text>
+              {p.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+            </View>
+            <Text className="text-sm text-text-muted">@{p.handle}</Text>
+          </View>
+        </Pressable>
+      ))}
+
+      {results.charities.length > 0 ? (
+        <Text className="px-4 pt-4 pb-1 text-xs font-semibold uppercase text-text-muted">Charities</Text>
+      ) : null}
+      {results.charities.map((c) => (
+        <Pressable key={c.id} className="flex-row items-center gap-3 px-4 py-2.5" onPress={() => router.push(`/charity/${c.id}`)}>
+          <Avatar author={{ id: c.id, name: c.name, handle: c.id }} size={44} />
+          <View className="flex-1">
+            <View className="flex-row items-center gap-1">
+              <Text className="font-semibold text-text-dark" numberOfLines={1}>{c.name}</Text>
+              {c.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+            </View>
+            <Text className="text-sm text-text-muted" numberOfLines={1}>{c.mission ?? "Verified charity"}</Text>
+          </View>
+        </Pressable>
+      ))}
+
+      {results.campaigns.length > 0 ? (
+        <Text className="px-4 pt-4 pb-1 text-xs font-semibold uppercase text-text-muted">Campaigns</Text>
+      ) : null}
+      {results.campaigns.map((c) => {
+        const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
+        return (
+          <Pressable key={c.id} className="px-4 py-2.5" onPress={() => router.push(`/campaign/${c.id}`)}>
+            <Text className="font-semibold text-text-dark" numberOfLines={1}>{c.title}</Text>
+            <Text className="text-sm"><Text className="text-gold font-semibold">{money(c.raised, c.currency)}</Text><Text className="text-text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 export default function Search() {
   const insets = useSafeAreaInsets();
   const [seg, setSeg] = useState<(typeof SEGMENTS)[number]>("Posts");
   const [q, setQ] = useState("");
+  const searching = q.trim().length > 0;
 
   return (
     <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
@@ -163,26 +223,34 @@ export default function Search() {
         />
       </View>
 
-      <View className="flex-row px-4 mt-4 border-b border-brand-100">
-        {SEGMENTS.map((s) => {
-          const active = s === seg;
-          return (
-            <Pressable key={s} className="mr-6 pb-2.5" onPress={() => setSeg(s)}>
-              <Text className={active ? "font-semibold" : "font-medium"} style={{ color: active ? colors.text.dark : colors.text.muted }}>
-                {s}
-              </Text>
-              {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: colors.brand.bright }} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+      {searching ? (
+        <View className="flex-1">
+          <SearchResults query={q} />
+        </View>
+      ) : (
+        <>
+          <View className="flex-row px-4 mt-4 border-b border-brand-100">
+            {SEGMENTS.map((s) => {
+              const active = s === seg;
+              return (
+                <Pressable key={s} className="mr-6 pb-2.5" onPress={() => setSeg(s)}>
+                  <Text className={active ? "font-semibold" : "font-medium"} style={{ color: active ? colors.text.dark : colors.text.muted }}>
+                    {s}
+                  </Text>
+                  {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: colors.brand.bright }} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
 
-      <View className="flex-1">
-        {seg === "Posts" ? <PostsGrid /> : null}
-        {seg === "Campaigns" ? <CampaignsList /> : null}
-        {seg === "Charities" ? <CharitiesList /> : null}
-        {seg === "Streams" ? <StreamsGrid /> : null}
-      </View>
+          <View className="flex-1">
+            {seg === "Posts" ? <PostsGrid /> : null}
+            {seg === "Campaigns" ? <CampaignsList /> : null}
+            {seg === "Charities" ? <CharitiesList /> : null}
+            {seg === "Streams" ? <StreamsGrid /> : null}
+          </View>
+        </>
+      )}
     </View>
   );
 }

@@ -7,12 +7,15 @@ import { ActionRail } from "@/components/ActionRail";
 import { Avatar } from "@/components/Avatar";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { useClips } from "@/features/feed/useClips";
+import { useFollow } from "@/features/social/useFollow";
+import { colors } from "@/theme/colors";
 import type { PostItem } from "@/features/feed/types";
 import { compact } from "@/lib/format";
 
 function Clip({ item, active, height }: { item: PostItem; active: boolean; height: number }) {
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(true);
+  const { following, toggle } = useFollow(item.author.id);
 
   return (
     <View style={{ height }} className="bg-black">
@@ -56,10 +59,21 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
 
       {/* Author + caption */}
       <View className="absolute left-4 right-20" style={{ bottom: insets.bottom + 110 }}>
-        <Pressable className="flex-row items-center gap-3" onPress={() => router.push(`/u/${item.author.id}`)}>
-          <Avatar author={item.author} size={40} ring="none" />
-          <Text className="text-white font-semibold">{item.author.handle}</Text>
-        </Pressable>
+        <View className="flex-row items-center gap-3">
+          <Pressable className="flex-row items-center gap-3" onPress={() => router.push(`/u/${item.author.id}`)}>
+            <Avatar author={item.author} size={40} ring="none" />
+            <Text className="text-white font-semibold">{item.author.handle}</Text>
+          </Pressable>
+          <Pressable
+            className="rounded-full px-3.5 py-1 border"
+            style={{ borderColor: following ? "rgba(255,255,255,0.4)" : colors.brand.bright, backgroundColor: following ? "transparent" : colors.brand.bright }}
+            onPress={toggle}
+          >
+            <Text className="text-xs font-bold" style={{ color: following ? "#fff" : colors.brand.deep }}>
+              {following ? "Following" : "Follow"}
+            </Text>
+          </Pressable>
+        </View>
         {item.caption ? (
           <Text className="text-white mt-2" numberOfLines={2}>
             {item.caption}

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { useFollow } from "@/features/social/useFollow";
 import { compact, relativeTime } from "@/lib/format";
 import { colors } from "@/theme/colors";
 import type { StreamInfo } from "./types";
@@ -54,6 +55,7 @@ export function StreamStage({ stream, viewers }: { stream: StreamInfo; viewers: 
 
 /** Host info row shown at the bottom-left of the live room. */
 export function StreamHostRow({ stream }: { stream: StreamInfo }) {
+  const { following, toggle } = useFollow(stream.host.id);
   return (
     <View className="flex-row items-center gap-3">
       <Avatar author={stream.host} size={40} ring="gold" />
@@ -70,8 +72,14 @@ export function StreamHostRow({ stream }: { stream: StreamInfo }) {
           {stream.title} · {relativeTime(stream.startedAt)}
         </Text>
       </View>
-      <Pressable className="bg-white rounded-full px-4 py-1.5">
-        <Text className="text-brand-dark font-semibold text-sm">Follow</Text>
+      <Pressable
+        className="rounded-full px-4 py-1.5"
+        style={{ backgroundColor: following ? "rgba(255,255,255,0.15)" : "#fff" }}
+        onPress={toggle}
+      >
+        <Text className="font-semibold text-sm" style={{ color: following ? "#fff" : colors.brand.deep }}>
+          {following ? "Following" : "Follow"}
+        </Text>
       </Pressable>
     </View>
   );

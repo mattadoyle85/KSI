@@ -8,6 +8,9 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
+import { api } from "@/lib/api";
+import { env } from "@/lib/env";
+import { confirmReport } from "@/features/social/report";
 import type { FeedItem } from "./types";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -72,8 +75,28 @@ function Action({ icon, count, active, onPress }: { icon: IconName; count?: numb
 export function PostCard({ item }: { item: FeedItem }) {
   const a = item.author;
   const [liked, setLiked] = useState(!!item.prayed);
+  const [likeCount, setLikeCount] = useState(item.prayerCount);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
-  const likeCount = item.prayerCount + (liked && !item.prayed ? 1 : 0);
+
+  const toggleLike = async () => {
+    const next = !liked;
+    setLiked(next);
+    setLikeCount((c) => Math.max(0, c + (next ? 1 : -1))); // optimistic
+    if (!env.hasBackend || item.kind !== "post") return;
+    try {
+      const r = await api.post<{ liked: boolean; likeCount: number }>(`/posts/${item.id}/like`);
+      setLiked(r.liked);
+      setLikeCount(r.likeCount);
+    } catch {
+      setLiked(!next);
+      setLikeCount((c) => Math.max(0, c + (next ? -1 : 1)));
+    }
+  };
+
+  const onMore = () => {
+    const kind = item.kind === "campaign" ? "campaign" : "post";
+    confirmReport(kind, item.id, item.kind === "campaign" ? "this campaign" : "this post");
+  };
 
   return (
     <View className="pb-2 pt-3">
@@ -89,7 +112,7 @@ export function PostCard({ item }: { item: FeedItem }) {
           </View>
           <Text className="text-xs text-text-muted">{relativeTime(item.createdAt)}</Text>
         </Pressable>
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={onMore}>
           <AppIcon name="more" size={22} color={colors.text.dark} />
         </Pressable>
       </View>
@@ -98,7 +121,7 @@ export function PostCard({ item }: { item: FeedItem }) {
 
       {/* Action row: like / comment / share / save ........ Give */}
       <View className="flex-row items-center px-4 py-3 gap-5">
-        <Action icon="heart" count={likeCount} active={liked} onPress={() => setLiked((v) => !v)} />
+        <Action icon="heart" count={likeCount} active={liked} onPress={toggleLike} />
         <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
         <Action icon="share" />
         <Action icon="bookmark" />
