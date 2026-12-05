@@ -10,6 +10,7 @@ import { sampleTiles, packColumns, sampleCharities } from "@/features/discover/s
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { useCampaignList } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
+import { useCharities } from "@/features/give/useCharities";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
@@ -69,23 +70,30 @@ function CampaignsList() {
 }
 
 function CharitiesList() {
+  const live = useCharities();
+  const data = live
+    ? live.map((c) => ({ id: c.id, name: c.name, handle: c.id, verified: c.verified, subtitle: c.mission ?? c.country ?? "Verified charity", real: true }))
+    : sampleCharities.map((c) => ({ ...c, subtitle: `${compact(c.followers)} followers`, real: false }));
   return (
     <FlatList
-      data={sampleCharities}
+      data={data}
       keyExtractor={(c) => c.id}
       contentContainerStyle={{ padding: 8 }}
       renderItem={({ item }) => (
-        <Pressable className="flex-row items-center gap-3 px-4 py-3" onPress={() => router.push(`/u/${item.id}`)}>
+        <Pressable
+          className="flex-row items-center gap-3 px-4 py-3"
+          onPress={() => router.push(item.real ? `/charity/${item.id}` : `/u/${item.id}`)}
+        >
           <Avatar author={item} size={48} />
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-text-dark" numberOfLines={1}>{item.name}</Text>
               {item.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
             </View>
-            <Text className="text-sm text-text-muted">{compact(item.followers)} followers</Text>
+            <Text className="text-sm text-text-muted" numberOfLines={1}>{item.subtitle}</Text>
           </View>
           <Pressable className="rounded-full px-5 py-2" style={{ backgroundColor: colors.brand.bright }}>
-            <Text className="font-bold text-sm" style={{ color: colors.brand.deep }}>Follow</Text>
+            <Text className="font-bold text-sm" style={{ color: colors.brand.deep }}>View</Text>
           </Pressable>
         </Pressable>
       )}

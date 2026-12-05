@@ -7,8 +7,8 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { compact, relativeTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
-import { sampleFeed } from "@/features/feed/sampleFeed";
-import { COMMENTS, EMOJI_ROW, type Comment } from "@/features/comments/sample";
+import { EMOJI_ROW, type Comment } from "@/features/comments/sample";
+import { useComments } from "@/features/comments/useComments";
 import type { Author } from "@/features/feed/types";
 
 export default function Comments() {
@@ -17,8 +17,7 @@ export default function Comments() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
-  const item = sampleFeed.find((f) => f.id === postId);
-  const [comments, setComments] = useState<Comment[]>(COMMENTS[postId] ?? []);
+  const { post: item, comments, send: sendComment } = useComments(postId);
   const [text, setText] = useState("");
 
   const me: Author = { id: user?.id ?? "me", name: user?.name ?? "You", handle: "you" };
@@ -26,8 +25,8 @@ export default function Comments() {
   const send = () => {
     const body = text.trim();
     if (!body) return;
-    setComments((cs) => [...cs, { id: `me${Date.now()}`, author: me, text: body, time: "now" }]);
     setText("");
+    sendComment(body, me);
   };
 
   const renderComment = ({ item: c }: { item: Comment }) => (
