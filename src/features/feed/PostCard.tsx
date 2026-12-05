@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VideoPlayer } from "@/components/VideoPlayer";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
@@ -14,13 +15,16 @@ const VERIFIED_BLUE = "#5b7cf0";
 /** The media block (contained portrait, rounded) with sound toggle + overlays. */
 function Media({ item }: { item: FeedItem }) {
   const [muted, setMuted] = useState(true);
+  const videoUrl = item.kind === "post" ? item.videoUrl : undefined;
   const uri = item.kind === "post" ? item.imageUrl : item.kind === "live" ? item.thumbnailUrl : undefined;
-  const isVideoish = item.kind === "live";
+  const isVideoish = item.kind === "live" || !!videoUrl;
   const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
 
   return (
     <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onPress}>
-      {uri ? (
+      {videoUrl ? (
+        <VideoPlayer url={videoUrl} poster={uri} muted={muted} style={{ width: "100%", height: "100%" }} />
+      ) : uri ? (
         <Image source={{ uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
       ) : (
         <View className="flex-1 items-center justify-center" style={{ backgroundColor: colorFromId(item.id) + "22" }}>

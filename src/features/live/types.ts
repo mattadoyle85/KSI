@@ -20,4 +20,7 @@ export type StreamInfo = {
   /** HLS/WebRTC playback URL — empty in the offline scaffold */
   playbackUrl?: string;
   startedAt: string;
+  /** campaign this stream is raising for (enables the live "Give" button) */
+  campaignId?: string | null;
+  status?: string;
 };

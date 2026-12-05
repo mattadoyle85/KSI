@@ -6,22 +6,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Client } from "@stomp/stompjs";
 import { createStompClient, destinations } from "@/lib/ws";
+import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
 import type { Author } from "@/features/feed/types";
 import type { ChatMessage } from "./types";
 import { sampleMessages, randomMessage, sampleStream } from "./sampleLive";
 
+const live = env.hasBackend;
+
 export function useLiveChat(streamId: string) {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<ChatMessage[]>(sampleMessages);
+  // Live mode starts empty (history + realtime come from the backend);
+  // offline seeds the sample conversation.
+  const [messages, setMessages] = useState<ChatMessage[]>(live ? [] : sampleMessages);
   const [connected, setConnected] = useState(false);
-  const [viewers, setViewers] = useState(sampleStream(streamId).viewers);
+  const [viewers, setViewers] = useState(live ? 0 : sampleStream(streamId).viewers);
   const clientRef = useRef<Client | null>(null);
-  const live = env.hasBackend;
 
   const append = useCallback((m: ChatMessage) => {
-    setMessages((prev) => [...prev.slice(-199), m]);
+    setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev.slice(-199), m]));
   }, []);
 
   useEffect(() => {
@@ -38,6 +42,28 @@ export function useLiveChat(streamId: string) {
       };
     }
 
+    let active = true;
+
+    // 1. Load persisted chat history.
+    api
+      .get<ChatMessage[]>(`/streams/${streamId}/chat`)
+      .then((history) => {
+        if (active) setMessages(history);
+      })
+      .catch(() => {});
+
+    // 2. Join presence + poll the viewer count.
+    const heartbeat = () =>
+      api
+        .post<{ viewers: number }>(`/streams/${streamId}/viewer/heartbeat`)
+        .then((r) => {
+          if (active) setViewers(r.viewers);
+        })
+        .catch(() => {});
+    heartbeat();
+    const presence = setInterval(heartbeat, 8000);
+
+    // 3. Subscribe to the live chat topic over STOMP.
     const client = createStompClient();
     client.onConnect = () => {
       setConnected(true);
@@ -52,11 +78,15 @@ export function useLiveChat(streamId: string) {
     client.onWebSocketClose = () => setConnected(false);
     client.activate();
     clientRef.current = client;
+
     return () => {
+      active = false;
+      clearInterval(presence);
+      api.post(`/streams/${streamId}/viewer/leave`).catch(() => {});
       client.deactivate();
       clientRef.current = null;
     };
-  }, [streamId, live, append]);
+  }, [streamId, append]);
 
   const me: Author = {
     id: user?.id ?? "me",

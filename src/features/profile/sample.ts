@@ -1,11 +1,12 @@
 import type { Author } from "@/features/feed/types";
 
-export type GridPost = { id: string; kind: "image" | "video" };
+export type GridPost = { id: string; kind: "image" | "video"; imageUrl?: string };
 
 export type Profile = {
   id: string;
   name: string;
   handle: string;
+  avatarUrl?: string;
   bio?: string;
   verified?: boolean;
   posts: number;
@@ -60,5 +61,5 @@ export function sampleProfile(id: string, isOwn: boolean): Profile {
 }
 
 export function authorOf(p: Profile): Author {
-  return { id: p.id, name: p.name, handle: p.handle, verified: p.verified };
+  return { id: p.id, name: p.name, handle: p.handle, avatarUrl: p.avatarUrl, verified: p.verified };
 }

@@ -1,24 +1,56 @@
 import { useState } from "react";
 import { View, Text, Pressable, TextInput, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
+import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
+import { env } from "@/lib/env";
+import { pickMedia, uploadVideo, uploadImage, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function CreatePost() {
   const insets = useSafeAreaInsets();
-  const [hasMedia, setHasMedia] = useState(false);
+  const [media, setMedia] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState("");
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
+  const [busy, setBusy] = useState(false);
 
-  const canPost = hasMedia || caption.trim().length > 0;
+  const hasMedia = !!media;
+  const canPost = (hasMedia || caption.trim().length > 0) && !busy;
 
-  const post = () => {
-    Alert.alert("Posted (demo)", "In a real build this uploads your media and creates the post via your backend.", [
-      { text: "OK", onPress: () => router.back() },
-    ]);
+  const addMedia = async () => {
+    try {
+      const picked = await pickMedia("all");
+      if (picked) setMedia(picked);
+    } catch {
+      Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
+    }
+  };
+
+  const post = async () => {
+    if (!env.hasBackend) {
+      Alert.alert("Demo", "Connect a backend to publish posts.", [{ text: "OK", onPress: () => router.back() }]);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (media?.type === "video") {
+        const uploadId = await uploadVideo(media);
+        await createPost({ caption: caption.trim() || undefined, uploadId, visibility: audience === "Everyone" ? "public" : "followers" });
+      } else if (media?.type === "image") {
+        const url = await uploadImage(media);
+        await createPost({ caption: caption.trim() || undefined, mediaUrl: url, mediaType: "image" });
+      } else {
+        await createPost({ caption: caption.trim() || undefined });
+      }
+      router.replace("/(tabs)");
+    } catch {
+      setBusy(false);
+      Alert.alert("Couldn't post", "Something went wrong publishing your post. Please try again.");
+    }
   };
 
   return (
@@ -31,19 +63,21 @@ export default function CreatePost() {
         <Text className="font-semibold text-text-dark">New post</Text>
         <Pressable hitSlop={8} onPress={post} disabled={!canPost}>
           <Text className="font-bold text-base" style={{ color: canPost ? colors.brand.bright : colors.text.muted }}>
-            Post
+            {busy ? "Posting…" : "Post"}
           </Text>
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
         {/* Media */}
-        {hasMedia ? (
+        {media ? (
           <View className="rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }}>
-            <View className="flex-1 items-center justify-center" style={{ backgroundColor: "#15241c" }}>
-              <AppIcon name="image" size={48} color={colors.text.muted} />
-            </View>
-            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" onPress={() => setHasMedia(false)}>
+            {media.type === "video" ? (
+              <VideoPlayer url={media.uri} muted style={{ width: "100%", height: "100%" }} />
+            ) : (
+              <Image source={{ uri: media.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            )}
+            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" onPress={() => setMedia(null)}>
               <AppIcon name="close" size={18} color="#fff" />
             </Pressable>
           </View>
@@ -51,7 +85,7 @@ export default function CreatePost() {
           <Pressable
             className="rounded-2xl items-center justify-center gap-3 border border-dashed border-brand-100"
             style={{ aspectRatio: 4 / 5 }}
-            onPress={() => setHasMedia(true)}
+            onPress={addMedia}
           >
             <View className="flex-row gap-6">
               <View className="items-center gap-1">
@@ -59,8 +93,8 @@ export default function CreatePost() {
                 <Text className="text-text-muted text-xs">Photo</Text>
               </View>
               <View className="items-center gap-1">
-                <AppIcon name="camera" size={30} color={colors.brand.bright} />
-                <Text className="text-text-muted text-xs">Camera</Text>
+                <AppIcon name="clips" size={30} color={colors.brand.bright} />
+                <Text className="text-text-muted text-xs">Video</Text>
               </View>
             </View>
             <Text className="text-text-muted">Add a photo or video</Text>

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { compact, colorFromId } from "@/lib/format";
-import { sampleProfile, authorOf } from "@/features/profile/sample";
+import { authorOf } from "@/features/profile/sample";
+import { useProfile } from "@/features/profile/useProfile";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
@@ -21,9 +23,8 @@ function Stat({ n, label }: { n: number; label: string }) {
 
 export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
   const insets = useSafeAreaInsets();
-  const p = sampleProfile(profileId, isOwn);
+  const { profile: p, following, toggleFollow } = useProfile(profileId, isOwn);
   const [tab, setTab] = useState<"grid" | "clips">("grid");
-  const [following, setFollowing] = useState(false);
 
   return (
     <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
@@ -85,7 +86,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 borderWidth: following ? 1 : 0,
                 borderColor: colors.brand[100],
               }}
-              onPress={() => setFollowing((v) => !v)}
+              onPress={toggleFollow}
             >
               <Text
                 className="font-bold text-base"
@@ -123,14 +124,21 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         {/* Grid */}
         <View className="flex-row flex-wrap">
           {p.grid.map((g) => (
-            <View key={g.id} className="w-1/3 p-0.5">
+            <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)}>
               <View
-                className="aspect-square items-end justify-start p-1.5"
+                className="aspect-square items-end justify-start p-1.5 overflow-hidden"
                 style={{ backgroundColor: colorFromId(p.id + g.id) + "40" }}
               >
+                {g.imageUrl ? (
+                  <Image
+                    source={{ uri: g.imageUrl }}
+                    style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                    contentFit="cover"
+                  />
+                ) : null}
                 {g.kind === "video" ? <AppIcon name="play" size={16} color="#fff" filled /> : null}
               </View>
-            </View>
+            </Pressable>
           ))}
           {p.grid.length === 0 ? (
             <Text className="text-center w-full text-text-muted py-16">No posts yet</Text>
