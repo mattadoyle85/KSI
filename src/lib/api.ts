@@ -16,11 +16,55 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Baked-snapshot resolver (public demo, no live server). GET requests resolve
+ * from static JSON captured off the real seeded backend; anything not captured
+ * rejects, so hooks fall back to sample data exactly as they do offline. Writes
+ * stay client-side: `donate` echoes success so the give flow completes; every
+ * other write returns a promise that never settles, leaving the optimistic UI
+ * in place without a server round-trip (nothing reverts).
+ */
+let snapshotIndex: Promise<Record<string, string>> | null = null;
+function loadSnapshotIndex() {
+  if (!snapshotIndex) {
+    snapshotIndex = fetch(`${env.staticData}/manifest.json`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+  }
+  return snapshotIndex;
+}
+
+async function staticRequest<T>(path: string, method: string, body?: BodyInit | null): Promise<T> {
+  if (method === "GET") {
+    const idx = await loadSnapshotIndex();
+    const file = idx[path];
+    if (!file) throw new ApiError(404, { static: true, path });
+    const res = await fetch(`${env.staticData}/${file}`);
+    if (!res.ok) throw new ApiError(res.status, null);
+    return (await res.json()) as T;
+  }
+  if (path.endsWith("/donate")) {
+    const b = typeof body === "string" ? safeJson(body) : {};
+    const amountCents = (b && typeof b === "object" && "amountCents" in b ? (b as any).amountCents : 0) || 0;
+    return {
+      status: "succeeded",
+      chargedCents: amountCents,
+      feeCents: 0,
+      donation: { id: "d_demo", amount: amountCents / 100, status: "succeeded" },
+    } as T;
+  }
+  // Other writes: keep the optimistic UI; never resolve, never reject.
+  return new Promise<T>(() => {});
+}
+
 async function request<T>(
   path: string,
   init: RequestInit & { auth?: boolean } = {}
 ): Promise<T> {
   const { auth = true, headers, ...rest } = init;
+  if (env.staticData) {
+    return staticRequest<T>(path, (rest.method ?? "GET").toUpperCase(), rest.body ?? null);
+  }
   const token = auth ? tokenStore.get() : null;
   const res = await fetch(`${env.apiUrl}${path}`, {
     ...rest,
