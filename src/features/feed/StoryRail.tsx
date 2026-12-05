@@ -25,7 +25,7 @@ export function StoryRail({ stories }: { stories: Story[] }) {
               onPress={() =>
                 live
                   ? router.push(`/live/${s.author.id}`)
-                  : router.push(`/u/${s.author.id}`)
+                  : router.push(`/story/${s.author.id}`)
               }
             >
               <View>

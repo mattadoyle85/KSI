@@ -64,9 +64,15 @@ export default function ForOrganisations() {
             Verified organisations run campaigns, post updates from the field and go live, and donors give
             to them directly.
           </Text>
-          <Pressable className="self-start border border-brand-100 rounded-full px-6 py-3 mt-1" onPress={() => router.push("/organisations/apply")}>
-            <Text className="font-semibold text-text-dark">Apply now</Text>
-          </Pressable>
+          <View className="flex-row items-center gap-3 mt-1">
+            <Pressable className="border border-brand-100 rounded-full px-6 py-3" onPress={() => router.push("/organisations/apply")}>
+              <Text className="font-semibold text-text-dark">Apply now</Text>
+            </Pressable>
+            <Pressable className="flex-row items-center gap-1 px-2 py-3" onPress={() => router.push("/organisations/dashboard")}>
+              <Text className="font-semibold" style={{ color: colors.brand.bright }}>Your organisation</Text>
+              <AppIcon name="chevron" size={16} color={colors.brand.bright} />
+            </Pressable>
+          </View>
         </View>
 
         <Heading>Who can apply</Heading>
