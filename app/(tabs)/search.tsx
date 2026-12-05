@@ -12,6 +12,8 @@ import { useCampaignList } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
 import { useCharities } from "@/features/give/useCharities";
 import { useSearch } from "@/features/discover/useSearch";
+import { useExplore } from "@/features/discover/useExplore";
+import { Image } from "expo-image";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
@@ -31,7 +33,34 @@ function Tile({ id, ratio, kind }: { id: string; ratio: number; kind: string }) 
   );
 }
 
+function ExploreTile({ item }: { item: import("@/features/feed/types").PostItem }) {
+  const uri = item.thumbnailUrl ?? item.imageUrl;
+  const isVideo = item.mediaType === "video";
+  return (
+    <Pressable className="w-1/3 p-0.5" onPress={() => router.push(`/comments/${item.id}`)}>
+      <View className="aspect-square overflow-hidden bg-brand-deep items-end p-1.5" style={{ backgroundColor: colorFromId(item.id) + "30" }}>
+        {uri ? (
+          <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
+        ) : null}
+        {isVideo ? <AppIcon name="clips" size={16} color="#fff" filled /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 function PostsGrid() {
+  const explore = useExplore();
+  if (explore && explore.length > 0) {
+    return (
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 10 }}>
+        <View className="flex-row flex-wrap">
+          {explore.map((p) => (
+            <ExploreTile key={p.id} item={p} />
+          ))}
+        </View>
+      </ScrollView>
+    );
+  }
   const cols = packColumns(sampleTiles, 2);
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>

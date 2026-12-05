@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, Share, Alert } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
@@ -10,6 +10,7 @@ import { colors } from "@/theme/colors";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
+import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
 import type { FeedItem } from "./types";
 
@@ -63,10 +64,10 @@ function Media({ item }: { item: FeedItem }) {
   );
 }
 
-function Action({ icon, count, active, onPress }: { icon: IconName; count?: number; active?: boolean; onPress?: () => void }) {
+function Action({ icon, count, active, activeColor, onPress }: { icon: IconName; count?: number; active?: boolean; activeColor?: string; onPress?: () => void }) {
   return (
     <Pressable className="flex-row items-center gap-1.5" hitSlop={6} onPress={onPress}>
-      <AppIcon name={icon} size={26} color={active ? colors.danger : colors.text.dark} filled={active} />
+      <AppIcon name={icon} size={26} color={active ? activeColor ?? colors.danger : colors.text.dark} filled={active} />
       {count != null ? <Text className="text-sm text-text-dark">{compact(count)}</Text> : null}
     </Pressable>
   );
@@ -74,9 +75,13 @@ function Action({ icon, count, active, onPress }: { icon: IconName; count?: numb
 
 export function PostCard({ item }: { item: FeedItem }) {
   const a = item.author;
+  const { user } = useAuth();
   const [liked, setLiked] = useState(!!item.prayed);
   const [likeCount, setLikeCount] = useState(item.prayerCount);
+  const [saved, setSaved] = useState(!!item.saved);
+  const [deleted, setDeleted] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
+  const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
 
   const toggleLike = async () => {
     const next = !liked;
@@ -93,10 +98,61 @@ export function PostCard({ item }: { item: FeedItem }) {
     }
   };
 
-  const onMore = () => {
-    const kind = item.kind === "campaign" ? "campaign" : "post";
-    confirmReport(kind, item.id, item.kind === "campaign" ? "this campaign" : "this post");
+  const toggleSave = async () => {
+    const next = !saved;
+    setSaved(next);
+    if (!env.hasBackend || item.kind !== "post") return;
+    try {
+      const r = await api.post<{ saved: boolean }>(`/posts/${item.id}/save`);
+      setSaved(r.saved);
+    } catch {
+      setSaved(!next);
+    }
   };
+
+  const onShare = async () => {
+    try {
+      await Share.share({
+        message: item.caption ? `${a.name}: ${item.caption}` : `${a.name} on Kingdom Seed`,
+      });
+      if (env.hasBackend && item.kind === "post") api.post(`/posts/${item.id}/share`).catch(() => {});
+    } catch {
+      /* user dismissed */
+    }
+  };
+
+  const onDelete = () => {
+    Alert.alert("Delete post?", "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setDeleted(true);
+          try {
+            if (env.hasBackend) await api.del(`/posts/${item.id}`);
+          } catch {
+            setDeleted(false);
+            Alert.alert("Couldn't delete", "Please try again.");
+          }
+        },
+      },
+    ]);
+  };
+
+  const onMore = () => {
+    if (isOwn) {
+      Alert.alert("Post options", undefined, [
+        { text: "Delete post", style: "destructive", onPress: onDelete },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    } else {
+      const kind = item.kind === "campaign" ? "campaign" : "post";
+      confirmReport(kind, item.id, item.kind === "campaign" ? "this campaign" : "this post");
+    }
+  };
+
+  if (deleted) return null;
 
   return (
     <View className="pb-2 pt-3">
@@ -123,8 +179,8 @@ export function PostCard({ item }: { item: FeedItem }) {
       <View className="flex-row items-center px-4 py-3 gap-5">
         <Action icon="heart" count={likeCount} active={liked} onPress={toggleLike} />
         <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
-        <Action icon="share" />
-        <Action icon="bookmark" />
+        <Action icon="share" onPress={onShare} />
+        <Action icon="bookmark" active={saved} activeColor={colors.gold.DEFAULT} onPress={toggleSave} />
         <View className="flex-1" />
         <Pressable
           className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
