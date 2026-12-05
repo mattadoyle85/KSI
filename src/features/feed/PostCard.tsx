@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
 import { HeartButton } from "./HeartButton";
 import { SaveButton } from "./SaveButton";
+import { useGiveSwoop } from "@/features/give/GiveTransition";
 import type { FeedItem } from "./types";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -79,6 +80,7 @@ function Action({ icon, count, active, activeColor, onPress }: { icon: IconName;
 
 export function PostCard({ item }: { item: FeedItem }) {
   const tc = useThemeColors();
+  const give = useGiveSwoop();
   const a = item.author;
   const { user } = useAuth();
   const [liked, setLiked] = useState(!!item.prayed);
@@ -189,7 +191,7 @@ export function PostCard({ item }: { item: FeedItem }) {
         <View className="flex-1" />
         <Pressable
           className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
-          onPress={() => router.push(`/give/${campaignId ?? item.id}`)}
+          onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         >
           <AppIcon name="heart" size={16} color="#0a1410" filled />
           <Text className="text-brand-deep font-bold">Give</Text>

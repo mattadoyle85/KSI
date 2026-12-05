@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useAppFonts } from "@/theme/fonts";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider, useThemeColors } from "@/theme/useTheme";
+import { GiveTransitionProvider } from "@/features/give/GiveTransition";
 import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
@@ -77,7 +78,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <StatusBar style="auto" />
-            <RootNavigator />
+            <GiveTransitionProvider>
+              <RootNavigator />
+            </GiveTransitionProvider>
           </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>

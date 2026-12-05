@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, type GestureResponderEvent } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
@@ -17,7 +17,7 @@ export type RailAction = {
   count?: number;
   active?: boolean;
   gold?: boolean;
-  onPress?: () => void;
+  onPress?: (e: GestureResponderEvent) => void;
   /** A custom slot (e.g. an animated HeartButton/SaveButton) rendered in place of the default icon. */
   node?: ReactNode;
 };

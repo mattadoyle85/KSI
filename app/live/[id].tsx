@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { View, KeyboardAvoidingView, Platform } from "react-native";
+import { View, KeyboardAvoidingView, Platform, type GestureResponderEvent } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StreamStage, StreamHostRow, StreamVideo } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
 import { ActionRail } from "@/components/ActionRail";
 import { HeartButton } from "@/features/feed/HeartButton";
+import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useLiveChat } from "@/features/live/useLiveChat";
 import { useStream } from "@/features/live/useStream";
 
@@ -19,6 +20,7 @@ export default function LiveRoom() {
   // stream's reported viewers.
   const viewers = liveViewers || stream.viewers;
   // Stream reactions are a local tally (no per-post persistence for a live room).
+  const give = useGiveSwoop();
   const [liked, setLiked] = useState(false);
   const [reactions, setReactions] = useState(1240);
   const react = () => {
@@ -26,8 +28,8 @@ export default function LiveRoom() {
     setLiked((v) => !v);
   };
 
-  const onGive = () => {
-    if (stream.campaignId) router.push(`/give/${stream.campaignId}?stream=${streamId}`);
+  const onGive = (e: GestureResponderEvent) => {
+    if (stream.campaignId) give(`/give/${stream.campaignId}?stream=${streamId}`, e.nativeEvent.pageX, e.nativeEvent.pageY);
   };
 
   return (
