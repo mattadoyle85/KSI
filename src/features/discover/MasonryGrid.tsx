@@ -1,15 +1,16 @@
 /**
- * Masonry Discover grid with staggered entry + progressive ("infinite") reveal —
- * a native take on beui.dev's Infinite Masonry block (which is web-only:
- * @tanstack/react-virtual + ResizeObserver + DOM). Here tiles are packed into
- * columns greedily by height (prefix-stable, so appending never reshuffles what's
- * already shown), each new tile fades/springs up with a small stagger, and more
- * tiles reveal as you near the bottom with skeletons while they "load".
+ * Masonry Discover grid with staggered entry + endless scroll — a native take on
+ * beui.dev's Infinite Masonry (which is web-only: @tanstack/react-virtual +
+ * ResizeObserver + DOM). Tiles are packed into columns greedily by height
+ * (prefix-stable, so appending never reshuffles what's already shown), each new
+ * tile fades/springs up with a small stagger, and nearing the bottom fires
+ * onEndReached with skeletons shown while the next page loads.
  *
- * Today it pages through an already-fetched list (reveal in chunks); swap the
- * `onEndReached`/`hasMore` wiring to a cursored endpoint for true endless scroll.
+ * Controlled: the parent owns the (growing) tiles array and paging — pass
+ * onEndReached to fetch the next page and `loading` to show skeletons. Without
+ * onEndReached it's just a static masonry (the sample/offline fallback).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Image } from "expo-image";
 import Animated, {
@@ -26,9 +27,8 @@ import { colorFromId } from "@/lib/format";
 
 export type MasonryTile = { key: string; ratio: number; uri?: string; isVideo?: boolean; onPress?: () => void };
 
-const PAGE = 8;
-const INITIAL = 12;
 const GAP = 8;
+const STAGGER = 8; // tiles per cascade window
 
 /** Greedy shortest-column packing (prefix-stable). Returns column index per item. */
 function assignColumns(tiles: MasonryTile[], cols: number): number[] {
@@ -71,43 +71,36 @@ function Skeleton() {
     o.value = withRepeat(withTiming(0.85, { duration: 650, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, []);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return (
-    <Animated.View className="bg-foreground/10" style={[{ aspectRatio: 0.8, borderRadius: 14, marginBottom: GAP }, style]} />
-  );
+  return <Animated.View className="bg-foreground/10" style={[{ aspectRatio: 0.8, borderRadius: 14, marginBottom: GAP }, style]} />;
 }
 
-export function MasonryGrid({ tiles, columns = 2, contentPadding = 10 }: { tiles: MasonryTile[]; columns?: number; contentPadding?: number }) {
+export function MasonryGrid({
+  tiles,
+  columns = 2,
+  contentPadding = 10,
+  onEndReached,
+  loading = false,
+}: {
+  tiles: MasonryTile[];
+  columns?: number;
+  contentPadding?: number;
+  onEndReached?: () => void;
+  loading?: boolean;
+}) {
   const reduce = useReducedMotion();
-  const [shown, setShown] = useState(INITIAL);
-  const [loading, setLoading] = useState(false);
-  const pending = useRef(false);
-
-  const hasMore = shown < tiles.length;
-
-  const loadMore = useCallback(() => {
-    if (pending.current || loading || !hasMore) return;
-    pending.current = true;
-    setLoading(true);
-    // Simulated page latency; replace with a cursored fetch for true infinite scroll.
-    setTimeout(() => {
-      setShown((s) => Math.min(s + PAGE, tiles.length));
-      setLoading(false);
-      pending.current = false;
-    }, 500);
-  }, [loading, hasMore, tiles.length]);
 
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (!onEndReached) return;
       const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-      if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 400) loadMore();
+      if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 400) onEndReached();
     },
-    [loadMore],
+    [onEndReached],
   );
 
-  const visible = tiles.slice(0, shown);
-  const colOf = assignColumns(visible, columns);
+  const colOf = assignColumns(tiles, columns);
   const cols: { tile: MasonryTile; i: number }[][] = Array.from({ length: columns }, () => []);
-  visible.forEach((tile, i) => cols[colOf[i]].push({ tile, i }));
+  tiles.forEach((tile, i) => cols[colOf[i]].push({ tile, i }));
 
   return (
     <ScrollView
@@ -120,7 +113,7 @@ export function MasonryGrid({ tiles, columns = 2, contentPadding = 10 }: { tiles
         {cols.map((col, c) => (
           <View key={c} style={{ flex: 1 }}>
             {col.map(({ tile, i }) => (
-              <Tile key={tile.key} tile={tile} delay={reduce ? 0 : (i % PAGE) * 35} reduce={reduce} />
+              <Tile key={tile.key} tile={tile} delay={reduce ? 0 : (i % STAGGER) * 35} reduce={reduce} />
             ))}
             {loading ? <Skeleton /> : null}
           </View>
