@@ -27,18 +27,25 @@ function ratioFor(id: string): number {
 }
 
 function PostsGrid() {
-  const explore = useExplore();
-  const tiles: MasonryTile[] =
-    explore && explore.length > 0
-      ? explore.map((p) => ({
-          key: p.id,
-          ratio: ratioFor(p.id),
-          uri: p.thumbnailUrl ?? p.imageUrl ?? undefined,
-          isVideo: p.mediaType === "video",
-          onPress: () => router.push(`/p/${p.id}`),
-        }))
-      : sampleTiles.map((t) => ({ key: t.id, ratio: t.ratio, isVideo: t.kind === "video" }));
-  return <MasonryGrid tiles={tiles} columns={2} />;
+  const { items, loadMore, loading, hasMore } = useExplore();
+  const live = !!items && items.length > 0;
+  const tiles: MasonryTile[] = live
+    ? items!.map((p) => ({
+        key: p.id,
+        ratio: ratioFor(p.id),
+        uri: p.thumbnailUrl ?? p.imageUrl ?? undefined,
+        isVideo: p.mediaType === "video",
+        onPress: () => router.push(`/p/${p.id}`),
+      }))
+    : sampleTiles.map((t) => ({ key: t.id, ratio: t.ratio, isVideo: t.kind === "video" }));
+  return (
+    <MasonryGrid
+      tiles={tiles}
+      columns={2}
+      onEndReached={live && hasMore ? loadMore : undefined}
+      loading={live ? loading : false}
+    />
+  );
 }
 
 function CampaignsList() {
