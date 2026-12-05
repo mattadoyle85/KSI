@@ -105,7 +105,7 @@ export default function Clips() {
       <View className="flex-1 bg-black items-center justify-center px-8 gap-3">
         <AppIcon name="clips" size={48} color="#1f352a" filled />
         <Text className="text-white font-semibold text-lg">No clips yet</Text>
-        <Text className="text-text-muted text-center">Short videos from ministries and givers will show here.</Text>
+        <Text className="text-muted text-center">Short videos from ministries and givers will show here.</Text>
       </View>
     );
   }

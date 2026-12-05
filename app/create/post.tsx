@@ -6,11 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
 import { pickMedia, uploadVideo, uploadImage, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function CreatePost() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [media, setMedia] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState("");
@@ -54,15 +56,15 @@ export default function CreatePost() {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-canvas-dark" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
+    <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
         <Pressable hitSlop={8} onPress={() => router.back()}>
-          <Text className="text-text-dark text-base">Cancel</Text>
+          <Text className="text-foreground text-base">Cancel</Text>
         </Pressable>
-        <Text className="font-semibold text-text-dark">New post</Text>
+        <Text className="font-semibold text-foreground">New post</Text>
         <Pressable hitSlop={8} onPress={post} disabled={!canPost}>
-          <Text className="font-bold text-base" style={{ color: canPost ? colors.brand.bright : colors.text.muted }}>
+          <Text className="font-bold text-base" style={{ color: canPost ? colors.brand.bright : tc.muted }}>
             {busy ? "Posting…" : "Post"}
           </Text>
         </Pressable>
@@ -83,44 +85,44 @@ export default function CreatePost() {
           </View>
         ) : (
           <Pressable
-            className="rounded-2xl items-center justify-center gap-3 border border-dashed border-brand-100"
+            className="rounded-2xl items-center justify-center gap-3 border border-dashed border-border"
             style={{ aspectRatio: 4 / 5 }}
             onPress={addMedia}
           >
             <View className="flex-row gap-6">
               <View className="items-center gap-1">
                 <AppIcon name="image" size={30} color={colors.brand.bright} />
-                <Text className="text-text-muted text-xs">Photo</Text>
+                <Text className="text-muted text-xs">Photo</Text>
               </View>
               <View className="items-center gap-1">
                 <AppIcon name="clips" size={30} color={colors.brand.bright} />
-                <Text className="text-text-muted text-xs">Video</Text>
+                <Text className="text-muted text-xs">Video</Text>
               </View>
             </View>
-            <Text className="text-text-muted">Add a photo or video</Text>
+            <Text className="text-muted">Add a photo or video</Text>
           </Pressable>
         )}
 
         {/* Caption */}
         <TextInput
-          className="text-[15px] text-text-dark min-h-[60px]"
+          className="text-[15px] text-foreground min-h-[60px]"
           style={{ textAlignVertical: "top" }}
           multiline
           placeholder="Write a caption…"
-          placeholderTextColor={colors.text.muted}
+          placeholderTextColor={tc.muted}
           value={caption}
           onChangeText={setCaption}
         />
 
         {/* Attach campaign */}
         <Pressable
-          className="flex-row items-center gap-3 border-t border-b border-brand-100 py-4"
+          className="flex-row items-center gap-3 border-t border-b border-border py-4"
           onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
         >
           <AppIcon name="give" size={22} color={colors.gold.DEFAULT} />
           <View className="flex-1">
-            <Text className="font-semibold text-text-dark">Attach a campaign</Text>
-            <Text className="text-sm text-text-muted">
+            <Text className="font-semibold text-foreground">Attach a campaign</Text>
+            <Text className="text-sm text-muted">
               {campaign ? sampleCampaign(campaign).title : "Let people give from this post"}
             </Text>
           </View>
@@ -129,7 +131,7 @@ export default function CreatePost() {
               <AppIcon name="check" size={16} color="#0a1410" />
             </View>
           ) : (
-            <AppIcon name="chevron" size={18} color={colors.text.muted} />
+            <AppIcon name="chevron" size={18} color={tc.muted} />
           )}
         </Pressable>
 
@@ -138,10 +140,10 @@ export default function CreatePost() {
           className="flex-row items-center gap-3"
           onPress={() => setAudience((a) => (a === "Everyone" ? "Followers" : "Everyone"))}
         >
-          <AppIcon name="globe" size={22} color={colors.text.dark} />
-          <Text className="flex-1 font-semibold text-text-dark">Who can see this</Text>
-          <Text className="text-text-muted">{audience}</Text>
-          <AppIcon name="chevron" size={18} color={colors.text.muted} />
+          <AppIcon name="globe" size={22} color={tc.foreground} />
+          <Text className="flex-1 font-semibold text-foreground">Who can see this</Text>
+          <Text className="text-muted">{audience}</Text>
+          <AppIcon name="chevron" size={18} color={tc.muted} />
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>

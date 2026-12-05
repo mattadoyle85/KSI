@@ -5,10 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { env } from "@/lib/env";
 import { pickMedia, uploadVideo, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function NewClip() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [clip, setClip] = useState<PickedMedia | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export default function NewClip() {
       ) : (
         <View className="absolute inset-0 items-center justify-center bg-brand-deep">
           <AppIcon name="clips" size={64} color="#1f352a" filled />
-          <Text className="text-text-muted mt-2">Record or choose a clip</Text>
+          <Text className="text-muted mt-2">Record or choose a clip</Text>
         </View>
       )}
 
@@ -61,7 +63,7 @@ export default function NewClip() {
         <Text className="text-white font-semibold">New clip</Text>
         {clip ? (
           <Pressable hitSlop={8} onPress={share} disabled={busy}>
-            <Text className="font-bold" style={{ color: busy ? colors.text.muted : colors.brand.bright }}>
+            <Text className="font-bold" style={{ color: busy ? tc.muted : colors.brand.bright }}>
               {busy ? "Sharing…" : "Share"}
             </Text>
           </Pressable>

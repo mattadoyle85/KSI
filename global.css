@@ -1,3 +1,28 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Scheme-aware semantic tokens. Screens use bg-background / text-foreground /
+ * border-border / bg-card / text-muted (and foreground/N overlays), which flip
+ * automatically between light (:root) and dark (.dark). NativeWind toggles the
+ * .dark class from the active color scheme (see src/theme/useTheme.tsx).
+ * Brand colors (green, gold, danger) are fixed and live in tailwind.config.js.
+ */
+@layer base {
+  :root {
+    --background: 250 251 247; /* #fafbf7 */
+    --foreground: 15 26 20;    /* #0f1a14 */
+    --muted: 107 114 128;      /* #6b7280 */
+    --border: 228 232 224;     /* #e4e8e0 */
+    --card: 255 255 255;       /* #ffffff */
+  }
+
+  .dark {
+    --background: 15 26 20;     /* #0f1a14 */
+    --foreground: 250 251 247;  /* #fafbf7 */
+    --muted: 138 148 143;       /* #8a948f — readable grey on dark */
+    --border: 31 53 42;         /* #1f352a */
+    --card: 22 38 28;           /* #16261c */
+  }
+}

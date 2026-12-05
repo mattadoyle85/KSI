@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
@@ -13,6 +14,7 @@ import { pickMedia, uploadImage } from "@/features/create/upload";
 type Me = { id: string; name?: string; bio?: string; avatarUrl?: string };
 
 export default function EditProfile() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [name, setName] = useState("");
@@ -62,15 +64,15 @@ export default function EditProfile() {
   const author = { id: user?.id ?? "me", name: name || user?.name || "You", handle: "you", avatarUrl };
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
         <Pressable hitSlop={8} onPress={() => router.back()}>
-          <Text className="text-text-dark text-base">Cancel</Text>
+          <Text className="text-foreground text-base">Cancel</Text>
         </Pressable>
-        <Text className="font-semibold text-text-dark">Edit profile</Text>
+        <Text className="font-semibold text-foreground">Edit profile</Text>
         <Pressable hitSlop={8} onPress={save} disabled={busy}>
-          <Text className="font-bold text-base" style={{ color: busy ? colors.text.muted : colors.brand.bright }}>
+          <Text className="font-bold text-base" style={{ color: busy ? tc.muted : colors.brand.bright }}>
             {busy ? "Saving…" : "Save"}
           </Text>
         </Pressable>
@@ -92,11 +94,11 @@ export default function EditProfile() {
 
           {/* Name */}
           <View className="gap-1.5">
-            <Text className="text-sm text-text-muted">Name</Text>
+            <Text className="text-sm text-muted">Name</Text>
             <TextInput
-              className="bg-white/5 border border-brand-100 rounded-xl px-4 h-12 text-text-dark"
+              className="bg-foreground/5 border border-border rounded-xl px-4 h-12 text-foreground"
               placeholder="Your name"
-              placeholderTextColor={colors.text.muted}
+              placeholderTextColor={tc.muted}
               value={name}
               onChangeText={setName}
             />
@@ -104,18 +106,18 @@ export default function EditProfile() {
 
           {/* Bio */}
           <View className="gap-1.5">
-            <Text className="text-sm text-text-muted">Bio</Text>
+            <Text className="text-sm text-muted">Bio</Text>
             <TextInput
-              className="bg-white/5 border border-brand-100 rounded-xl px-4 py-3 text-text-dark min-h-[88px]"
+              className="bg-foreground/5 border border-border rounded-xl px-4 py-3 text-foreground min-h-[88px]"
               style={{ textAlignVertical: "top" }}
               multiline
               maxLength={160}
               placeholder="Tell people what you care about"
-              placeholderTextColor={colors.text.muted}
+              placeholderTextColor={tc.muted}
               value={bio}
               onChangeText={setBio}
             />
-            <Text className="text-right text-xs text-text-muted">{bio.length}/160</Text>
+            <Text className="text-right text-xs text-muted">{bio.length}/160</Text>
           </View>
         </ScrollView>
       )}

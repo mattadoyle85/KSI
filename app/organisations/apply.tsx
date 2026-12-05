@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 
 const ORG_TYPES = [
   "US 501(c)(3) public charity",
@@ -16,50 +17,53 @@ const ORG_TYPES = [
 const COUNTRIES = ["United States", "United Kingdom", "Canada", "Kenya", "Uganda", "Poland", "Other"];
 
 function Label({ children }: { children: string }) {
-  return <Text className="font-semibold text-text-dark mb-2">{children}</Text>;
+  return <Text className="font-semibold text-foreground mb-2">{children}</Text>;
 }
 function Helper({ children }: { children: string }) {
-  return <Text className="text-sm text-text-muted mt-2 leading-5">{children}</Text>;
+  return <Text className="text-sm text-muted mt-2 leading-5">{children}</Text>;
 }
-const inputClass = "bg-white/5 border border-brand-100 rounded-2xl px-4 text-text-dark";
+const inputClass = "bg-foreground/5 border border-border rounded-2xl px-4 text-foreground";
 
 function Field({ label, placeholder, value, onChange, helper, keyboardType }: {
   label: string; placeholder: string; value: string; onChange: (v: string) => void; helper?: string;
   keyboardType?: "email-address" | "phone-pad" | "url" | "default";
 }) {
+  const tc = useThemeColors();
   return (
     <View>
       <Label>{label}</Label>
-      <TextInput className={`${inputClass} h-14`} placeholder={placeholder} placeholderTextColor={colors.text.muted} value={value} onChangeText={onChange} keyboardType={keyboardType} autoCapitalize={keyboardType === "email-address" || keyboardType === "url" ? "none" : "sentences"} />
+      <TextInput className={`${inputClass} h-14`} placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} keyboardType={keyboardType} autoCapitalize={keyboardType === "email-address" || keyboardType === "url" ? "none" : "sentences"} />
       {helper ? <Helper>{helper}</Helper> : null}
     </View>
   );
 }
 
 function TextArea({ label, placeholder, value, onChange, helper }: { label: string; placeholder: string; value: string; onChange: (v: string) => void; helper?: string }) {
+  const tc = useThemeColors();
   return (
     <View>
       <Label>{label}</Label>
-      <TextInput className={`${inputClass} py-3 min-h-[96px]`} style={{ textAlignVertical: "top" }} multiline placeholder={placeholder} placeholderTextColor={colors.text.muted} value={value} onChangeText={onChange} />
+      <TextInput className={`${inputClass} py-3 min-h-[96px]`} style={{ textAlignVertical: "top" }} multiline placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} />
       {helper ? <Helper>{helper}</Helper> : null}
     </View>
   );
 }
 
 function Select({ label, placeholder, value, options, onChange, helper }: { label: string; placeholder: string; value: string | null; options: string[]; onChange: (v: string) => void; helper?: string }) {
+  const tc = useThemeColors();
   const [open, setOpen] = useState(false);
   return (
     <View>
       <Label>{label}</Label>
       <Pressable className={`${inputClass} h-14 flex-row items-center justify-between`} onPress={() => setOpen((o) => !o)}>
-        <Text style={{ color: value ? colors.text.dark : colors.text.muted }}>{value ?? placeholder}</Text>
-        <AppIcon name="chevron" size={18} color={colors.text.muted} />
+        <Text style={{ color: value ? tc.foreground : tc.muted }}>{value ?? placeholder}</Text>
+        <AppIcon name="chevron" size={18} color={tc.muted} />
       </Pressable>
       {open ? (
-        <View className="bg-white/5 border border-brand-100 rounded-2xl mt-2 overflow-hidden">
+        <View className="bg-foreground/5 border border-border rounded-2xl mt-2 overflow-hidden">
           {options.map((o) => (
-            <Pressable key={o} className="px-4 py-3 border-b border-brand-100" onPress={() => { onChange(o); setOpen(false); }}>
-              <Text className="text-text-dark">{o}</Text>
+            <Pressable key={o} className="px-4 py-3 border-b border-border" onPress={() => { onChange(o); setOpen(false); }}>
+              <Text className="text-foreground">{o}</Text>
             </Pressable>
           ))}
         </View>
@@ -70,6 +74,7 @@ function Select({ label, placeholder, value, options, onChange, helper }: { labe
 }
 
 export default function Apply() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [f, setF] = useState({ legalName: "", taxId: "", address: "", mission: "", email: "", phone: "", website: "" });
   const [orgType, setOrgType] = useState<string | null>(null);
@@ -84,26 +89,26 @@ export default function Apply() {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-canvas-dark" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
+    <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
         <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
-          <AppIcon name="back" size={24} color={colors.text.dark} />
+          <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
-        <Text className="font-display text-2xl text-text-dark">Your organisation</Text>
+        <Text className="font-display text-2xl text-foreground">Your organisation</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 18 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Text className="text-[15px] leading-6 text-text-muted">
+        <Text className="text-[15px] leading-6 text-muted">
           A person reviews every application. Until yours is approved you can look around, but you won't be
           listed publicly, show a verified badge, or be able to raise funds.
         </Text>
 
         {/* You will need */}
-        <View className="bg-white/5 border border-brand-100 rounded-2xl p-4 gap-2">
-          <Text className="font-semibold text-text-dark">You will need</Text>
-          <Text className="text-sm text-text-muted leading-5">• The legal name, and the tax ID or charity registration number</Text>
-          <Text className="text-sm text-text-muted leading-5">• The registered address and your mission statement</Text>
-          <Text className="text-sm text-text-muted leading-5">• A registration document, as a PDF or a photo up to 5MB</Text>
+        <View className="bg-foreground/5 border border-border rounded-2xl p-4 gap-2">
+          <Text className="font-semibold text-foreground">You will need</Text>
+          <Text className="text-sm text-muted leading-5">• The legal name, and the tax ID or charity registration number</Text>
+          <Text className="text-sm text-muted leading-5">• The registered address and your mission statement</Text>
+          <Text className="text-sm text-muted leading-5">• A registration document, as a PDF or a photo up to 5MB</Text>
           <Pressable onPress={() => router.push("/organisations")}>
             <Text className="font-semibold mt-1" style={{ color: colors.brand.bright }}>How KSI reviews organisations ›</Text>
           </Pressable>
@@ -123,8 +128,8 @@ export default function Apply() {
         <View>
           <Label>Registration document</Label>
           <Pressable className={`${inputClass} h-14 flex-row items-center justify-center gap-3`} onPress={() => setHasDoc((d) => !d)}>
-            <AppIcon name="document" size={20} color={hasDoc ? colors.brand.bright : colors.text.dark} />
-            <Text className="text-text-dark font-semibold">{hasDoc ? "registration.pdf · tap to remove" : "Choose a file"}</Text>
+            <AppIcon name="document" size={20} color={hasDoc ? colors.brand.bright : tc.foreground} />
+            <Text className="text-foreground font-semibold">{hasDoc ? "registration.pdf · tap to remove" : "Choose a file"}</Text>
           </Pressable>
           <Helper>An IRS determination letter, a charity register entry or a certificate of registration. PDF, Word, JPG or PNG, up to 5MB. Only KSI's reviewers can open it.</Helper>
         </View>

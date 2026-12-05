@@ -21,6 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { compact } from "@/lib/format";
 
 const RED = colors.danger;
@@ -64,6 +65,7 @@ export function HeartButton({
   onPress?: () => void;
   size?: number;
 }) {
+  const tc = useThemeColors();
   const reduce = useReducedMotion();
   const pop = useSharedValue(1);
   const fill = useSharedValue(liked ? 1 : 0);
@@ -119,14 +121,14 @@ export function HeartButton({
           </>
         ) : null}
         <Animated.View style={popStyle}>
-          <AppIcon name="heart" size={size} color={liked ? RED : colors.text.dark} />
+          <AppIcon name="heart" size={size} color={liked ? RED : tc.foreground} />
           <Animated.View style={[{ position: "absolute", top: 0, left: 0 }, fillStyle]}>
             <AppIcon name="heart" size={size} color={RED} filled />
           </Animated.View>
         </Animated.View>
       </View>
       {count != null ? (
-        <Animated.Text style={[{ fontSize: 14, color: colors.text.dark }, countStyle]}>{compact(count)}</Animated.Text>
+        <Animated.Text style={[{ fontSize: 14, color: tc.foreground }, countStyle]}>{compact(count)}</Animated.Text>
       ) : null}
     </Pressable>
   );

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { type AppNotification, type NotificationType } from "@/features/activity/sample";
 import { useNotifications, useMyGiving } from "@/features/activity/useActivity";
@@ -18,22 +19,23 @@ const BADGE: Record<NotificationType, { icon: IconName; color: string }> = {
 };
 
 function NotificationRow({ n }: { n: AppNotification }) {
+  const tc = useThemeColors();
   const b = BADGE[n.type];
   return (
     <Pressable className="flex-row items-center gap-3 px-4 py-3" onPress={() => router.push(`/u/${n.actor.id}`)}>
       <View>
         <Avatar author={n.actor} size={44} />
         <View
-          className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center border-2 border-canvas-dark"
+          className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center border-2 border-background"
           style={{ backgroundColor: b.color }}
         >
           <AppIcon name={b.icon} size={11} color="#0a1410" filled />
         </View>
       </View>
-      <Text className="flex-1 text-[15px] text-text-dark">
+      <Text className="flex-1 text-[15px] text-foreground">
         <Text className="font-semibold">{n.actor.name} </Text>
         {n.text}
-        <Text className="text-text-muted"> · {n.time}</Text>
+        <Text className="text-muted"> · {n.time}</Text>
       </Text>
       {n.unread ? <View className="w-2 h-2 rounded-full bg-brand-bright" /> : null}
     </Pressable>
@@ -53,13 +55,14 @@ function EmptyState({
   cta?: string;
   onCta?: () => void;
 }) {
+  const tc = useThemeColors();
   return (
     <View className="items-center justify-center py-24 px-8 gap-3">
-      <View className="w-20 h-20 rounded-full items-center justify-center bg-white/5">
-        <AppIcon name={icon} size={30} color={colors.text.muted} />
+      <View className="w-20 h-20 rounded-full items-center justify-center bg-foreground/5">
+        <AppIcon name={icon} size={30} color={tc.muted} />
       </View>
-      <Text className="font-semibold text-lg text-text-dark">{title}</Text>
-      <Text className="text-center text-text-muted">{subtitle}</Text>
+      <Text className="font-semibold text-lg text-foreground">{title}</Text>
+      <Text className="text-center text-muted">{subtitle}</Text>
       {cta ? (
         <Pressable className="bg-gold rounded-full px-6 py-3 mt-2" onPress={onCta}>
           <Text className="text-brand-deep font-bold">{cta}</Text>
@@ -70,13 +73,14 @@ function EmptyState({
 }
 
 export default function Activity() {
+  const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<"notifications" | "giving">("notifications");
   const { notifications, markAllRead } = useNotifications();
   const gifts = useMyGiving();
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center px-3 h-12">
         <Pressable
@@ -84,9 +88,9 @@ export default function Activity() {
           className="w-9 h-9 items-center justify-center"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
-          <AppIcon name="back" size={24} color={colors.text.dark} />
+          <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
-        <Text className="flex-1 font-display text-2xl text-text-dark ml-1">Activity</Text>
+        <Text className="flex-1 font-display text-2xl text-foreground ml-1">Activity</Text>
         {tab === "notifications" ? (
           <Pressable hitSlop={8} onPress={markAllRead}>
             <Text className="font-semibold" style={{ color: colors.brand.bright }}>
@@ -97,14 +101,14 @@ export default function Activity() {
       </View>
 
       {/* Tabs */}
-      <View className="flex-row border-b border-brand-100">
+      <View className="flex-row border-b border-border">
         {(["notifications", "giving"] as const).map((t) => {
           const active = t === tab;
           return (
             <Pressable key={t} className="flex-1 items-center pb-3 pt-1" onPress={() => setTab(t)}>
               <Text
                 className={active ? "font-semibold" : "font-medium"}
-                style={{ color: active ? colors.text.dark : colors.text.muted }}
+                style={{ color: active ? tc.foreground : tc.muted }}
               >
                 {t === "notifications" ? "Notifications" : "My giving"}
               </Text>
@@ -127,8 +131,8 @@ export default function Activity() {
           gifts.map((g) => (
             <View key={g.id} className="flex-row items-center justify-between px-4 py-3">
               <View>
-                <Text className="font-semibold text-text-dark">{g.campaign}</Text>
-                <Text className="text-sm text-text-muted">{g.charity} · {g.date}</Text>
+                <Text className="font-semibold text-foreground">{g.campaign}</Text>
+                <Text className="text-sm text-muted">{g.charity} · {g.date}</Text>
               </View>
               <Text className="font-bold text-gold">{money(g.amount, g.currency, { cents: true })}</Text>
             </View>

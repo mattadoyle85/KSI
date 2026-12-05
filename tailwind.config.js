@@ -7,9 +7,18 @@
 module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
+        // Semantic, scheme-aware tokens (values in global.css :root / .dark).
+        // bg-background, text-foreground, border-border, bg-card, text-muted,
+        // and foreground/N overlays flip automatically between light and dark.
+        background: "rgb(var(--background) / <alpha-value>)",
+        foreground: "rgb(var(--foreground) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        border: "rgb(var(--border) / <alpha-value>)",
+        card: "rgb(var(--card) / <alpha-value>)",
         // Primary brand green (from live/notification theme)
         brand: {
           DEFAULT: "#1f7a4d",

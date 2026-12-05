@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
 import { processingFee } from "@/features/give/types";
@@ -13,6 +14,7 @@ import { useCampaign, donate } from "@/features/give/useCampaigns";
 const VERIFIED_BLUE = "#5b7cf0";
 
 export default function GiveSheet() {
+  const tc = useThemeColors();
   const { campaign, stream } = useLocalSearchParams<{ campaign: string; stream?: string }>();
   const campaignId = campaign ?? "camp";
   const insets = useSafeAreaInsets();
@@ -70,32 +72,32 @@ export default function GiveSheet() {
   };
 
   return (
-    <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center px-4 h-12">
         <Pressable
           hitSlop={8}
-          className="bg-white/10 rounded-full w-8 h-8 items-center justify-center"
+          className="bg-foreground/10 rounded-full w-8 h-8 items-center justify-center"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
-          <AppIcon name="close" size={20} color={colors.text.dark} />
+          <AppIcon name="close" size={20} color={tc.foreground} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 16 }}>
-        <Text className="font-display text-3xl leading-9 text-text-dark">Give to {c.title}</Text>
+        <Text className="font-display text-3xl leading-9 text-foreground">Give to {c.title}</Text>
 
         {/* Charity card */}
-        <View className="flex-row items-center gap-3 bg-white/5 border border-brand-100 rounded-2xl p-3">
+        <View className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-3">
           <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={44} />
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
-              <Text className="flex-1 font-semibold text-text-dark" numberOfLines={1}>
+              <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
                 {c.charity.name}
               </Text>
               {c.charity.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
             </View>
-            <Text className="text-xs text-text-muted">Reviewed and approved by KSI</Text>
+            <Text className="text-xs text-muted">Reviewed and approved by KSI</Text>
           </View>
         </View>
 
@@ -124,7 +126,7 @@ export default function GiveSheet() {
                 >
                   <Text
                     className="text-xl font-semibold"
-                    style={{ color: selected ? colors.gold.DEFAULT : colors.text.dark }}
+                    style={{ color: selected ? colors.gold.DEFAULT : tc.foreground }}
                   >
                     ${a}
                   </Text>
@@ -144,7 +146,7 @@ export default function GiveSheet() {
             >
               <Text
                 className="text-xl font-semibold"
-                style={{ color: custom ? colors.gold.DEFAULT : colors.text.dark }}
+                style={{ color: custom ? colors.gold.DEFAULT : tc.foreground }}
               >
                 Custom
               </Text>
@@ -153,13 +155,13 @@ export default function GiveSheet() {
         </View>
 
         {custom ? (
-          <View className="flex-row items-center bg-white/5 border border-brand-100 rounded-2xl px-4 h-14">
+          <View className="flex-row items-center bg-foreground/5 border border-border rounded-2xl px-4 h-14">
             <Text className="text-2xl font-display text-gold">$</Text>
             <TextInput
-              className="flex-1 ml-1 text-2xl text-text-dark font-semibold"
+              className="flex-1 ml-1 text-2xl text-foreground font-semibold"
               keyboardType="decimal-pad"
               placeholder="0"
-              placeholderTextColor={colors.text.muted}
+              placeholderTextColor={tc.muted}
               value={customText}
               onChangeText={setCustomText}
               autoFocus
@@ -168,25 +170,25 @@ export default function GiveSheet() {
         ) : null}
 
         {/* Message */}
-        <View className="bg-white/5 border border-brand-100 rounded-2xl p-3">
+        <View className="bg-foreground/5 border border-border rounded-2xl p-3">
           <TextInput
-            className="text-text-dark min-h-[88px]"
+            className="text-foreground min-h-[88px]"
             style={{ textAlignVertical: "top" }}
             multiline
             maxLength={200}
             placeholder="Add a message for the stream (optional)"
-            placeholderTextColor={colors.text.muted}
+            placeholderTextColor={tc.muted}
             value={message}
             onChangeText={setMessage}
           />
-          <Text className="text-right text-xs text-text-muted">{message.length}/200</Text>
+          <Text className="text-right text-xs text-muted">{message.length}/200</Text>
         </View>
 
         {/* Give anonymously */}
         <View className="flex-row items-center">
           <View className="flex-1 pr-3">
-            <Text className="font-semibold text-text-dark">Give anonymously</Text>
-            <Text className="text-sm text-text-muted">Your name stays off the stream and donor lists</Text>
+            <Text className="font-semibold text-foreground">Give anonymously</Text>
+            <Text className="text-sm text-muted">Your name stays off the stream and donor lists</Text>
           </View>
           <Switch
             value={anonymous}
@@ -209,22 +211,22 @@ export default function GiveSheet() {
             {coverFees ? <AppIcon name="check" size={16} color="#0a1410" /> : null}
           </View>
           <View className="flex-1">
-            <Text className="font-semibold text-text-dark">
+            <Text className="font-semibold text-foreground">
               Cover processing fees {fee > 0 ? `(+${money(fee, c.currency, { cents: true })})` : ""}
             </Text>
-            <Text className="text-sm text-text-muted">{charityShort} receives your full gift</Text>
+            <Text className="text-sm text-muted">{charityShort} receives your full gift</Text>
           </View>
         </Pressable>
       </ScrollView>
 
       {/* Sticky footer */}
       <View
-        className="flex-row items-center gap-3 px-4 pt-3 border-t border-brand-100 bg-canvas-dark"
+        className="flex-row items-center gap-3 px-4 pt-3 border-t border-border bg-background"
         style={{ paddingBottom: insets.bottom + 10 }}
       >
         <View>
-          <Text className="text-xs text-text-muted">Your gift</Text>
-          <Text className="text-xl font-bold text-text-dark">{money(gift, c.currency, { cents: true })}</Text>
+          <Text className="text-xs text-muted">Your gift</Text>
+          <Text className="text-xl font-bold text-foreground">{money(gift, c.currency, { cents: true })}</Text>
         </View>
         <Pressable
           className="flex-1 bg-gold rounded-full py-3.5 items-center active:opacity-90"

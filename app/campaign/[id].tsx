@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import { money, compact, colorFromId } from "@/lib/format";
 import { useCampaign } from "@/features/give/useCampaigns";
 import { confirmReport } from "@/features/social/report";
@@ -11,6 +12,7 @@ import { confirmReport } from "@/features/social/report";
 const VERIFIED_BLUE = "#5b7cf0";
 
 export default function CampaignDetail() {
+  const tc = useThemeColors();
   const { id, thanks } = useLocalSearchParams<{ id: string; thanks?: string }>();
   const campaignId = id ?? "camp";
   const insets = useSafeAreaInsets();
@@ -18,7 +20,7 @@ export default function CampaignDetail() {
   const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
 
   return (
-    <View className="flex-1 bg-canvas-dark">
+    <View className="flex-1 bg-background">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Header banner */}
         <View
@@ -32,9 +34,9 @@ export default function CampaignDetail() {
 
         <View className="p-4 gap-4">
           {thanks ? (
-            <View className="flex-row items-center gap-2 bg-brand/20 border border-brand-100 rounded-2xl px-4 py-3">
+            <View className="flex-row items-center gap-2 bg-brand/20 border border-border rounded-2xl px-4 py-3">
               <AppIcon name="heart" size={18} color={colors.gold.DEFAULT} filled />
-              <Text className="flex-1 text-text-dark font-semibold">
+              <Text className="flex-1 text-foreground font-semibold">
                 Thank you for your gift — it's counted below.
               </Text>
             </View>
@@ -46,37 +48,37 @@ export default function CampaignDetail() {
             onPress={() => router.push(`/u/${c.charity.id}`)}
           >
             <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={40} />
-            <Text className="flex-1 font-semibold text-text-dark" numberOfLines={1}>
+            <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
               {c.charity.name}
             </Text>
             {c.charity.verified ? <AppIcon name="verified" size={18} color={VERIFIED_BLUE} filled /> : null}
           </Pressable>
 
           {/* Days left pill */}
-          <View className="self-start bg-white/5 border border-brand-100 px-3 py-1 rounded-full">
-            <Text className="text-xs font-semibold tracking-wide text-text-muted">
+          <View className="self-start bg-foreground/5 border border-border px-3 py-1 rounded-full">
+            <Text className="text-xs font-semibold tracking-wide text-muted">
               {c.daysLeft} DAYS LEFT
             </Text>
           </View>
 
           {/* Title */}
-          <Text className="font-display text-3xl leading-9 text-text-dark">{c.title}</Text>
+          <Text className="font-display text-3xl leading-9 text-foreground">{c.title}</Text>
 
           {/* Progress card */}
-          <View className="bg-white/5 border border-brand-100 rounded-2xl p-4 gap-3">
+          <View className="bg-foreground/5 border border-border rounded-2xl p-4 gap-3">
             <Text className="text-2xl">
               <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
-              <Text className="text-text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
+              <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
             </Text>
-            <View className="h-2 rounded-full bg-brand-100 overflow-hidden">
+            <View className="h-2 rounded-full bg-border overflow-hidden">
               <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
             </View>
             <View className="flex-row gap-4">
-              <Text className="text-text-muted">
-                <Text className="font-bold text-text-dark">{compact(c.donors)}</Text> donors
+              <Text className="text-muted">
+                <Text className="font-bold text-foreground">{compact(c.donors)}</Text> donors
               </Text>
-              <Text className="text-text-muted">
-                <Text className="font-bold text-text-dark">{pct}%</Text> funded
+              <Text className="text-muted">
+                <Text className="font-bold text-foreground">{pct}%</Text> funded
               </Text>
             </View>
             <View className="flex-row gap-3 mt-1">
@@ -87,17 +89,17 @@ export default function CampaignDetail() {
                 <AppIcon name="heart" size={20} color="#0a1410" filled />
                 <Text className="text-brand-deep font-bold text-base">Give</Text>
               </Pressable>
-              <Pressable className="border border-brand-100 rounded-full py-3.5 px-6 flex-row items-center justify-center gap-2">
-                <AppIcon name="share" size={18} color={colors.text.dark} />
-                <Text className="text-text-dark font-semibold">Share</Text>
+              <Pressable className="border border-border rounded-full py-3.5 px-6 flex-row items-center justify-center gap-2">
+                <AppIcon name="share" size={18} color={tc.foreground} />
+                <Text className="text-foreground font-semibold">Share</Text>
               </Pressable>
             </View>
           </View>
 
           {/* Story */}
           <View className="gap-2 mt-2">
-            <Text className="font-semibold text-lg text-text-dark">The story</Text>
-            <Text className="text-[15px] leading-6 text-text-muted">{c.story}</Text>
+            <Text className="font-semibold text-lg text-foreground">The story</Text>
+            <Text className="text-[15px] leading-6 text-muted">{c.story}</Text>
           </View>
 
           {/* Report */}
@@ -105,8 +107,8 @@ export default function CampaignDetail() {
             className="flex-row items-center justify-center gap-2 mt-6 py-2"
             onPress={() => confirmReport("campaign", campaignId, "this campaign")}
           >
-            <AppIcon name="flag" size={16} color={colors.text.muted} />
-            <Text className="text-text-muted">Report this campaign</Text>
+            <AppIcon name="flag" size={16} color={tc.muted} />
+            <Text className="text-muted">Report this campaign</Text>
           </Pressable>
         </View>
       </ScrollView>

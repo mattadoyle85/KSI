@@ -16,18 +16,18 @@ export function Placeholder({
 }) {
   return (
     <ScrollView
-      className="flex-1 bg-canvas-light dark:bg-canvas-dark"
+      className="flex-1 bg-background"
       contentContainerClassName="p-6 gap-3"
     >
       <Text className="font-display text-3xl text-brand dark:text-gold-light">
         {title}
       </Text>
       {subtitle ? (
-        <Text className="font-sans text-base text-text-muted">{subtitle}</Text>
+        <Text className="font-sans text-base text-muted">{subtitle}</Text>
       ) : null}
-      <View className="h-px bg-brand-100 my-2" />
+      <View className="h-px bg-border my-2" />
       {children ?? (
-        <Text className="font-sans text-text-muted">
+        <Text className="font-sans text-muted">
           Rebuild this screen here.
         </Text>
       )}
