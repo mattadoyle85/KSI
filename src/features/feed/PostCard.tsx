@@ -13,6 +13,8 @@ import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
+import { HeartButton } from "./HeartButton";
+import { SaveButton } from "./SaveButton";
 import type { FeedItem } from "./types";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -180,10 +182,10 @@ export function PostCard({ item }: { item: FeedItem }) {
 
       {/* Action row: like / comment / share / save ........ Give */}
       <View className="flex-row items-center px-4 py-3 gap-5">
-        <Action icon="heart" count={likeCount} active={liked} onPress={toggleLike} />
+        <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
         <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
         <Action icon="share" onPress={onShare} />
-        <Action icon="bookmark" active={saved} activeColor={colors.gold.DEFAULT} onPress={toggleSave} />
+        <SaveButton saved={saved} onPress={toggleSave} />
         <View className="flex-1" />
         <Pressable
           className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"

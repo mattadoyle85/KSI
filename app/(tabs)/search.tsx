@@ -7,75 +7,38 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { colorFromId, compact, money } from "@/lib/format";
-import { sampleTiles, packColumns, sampleCharities } from "@/features/discover/sample";
+import { sampleTiles, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { useCampaignList } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
 import { useCharities } from "@/features/give/useCharities";
 import { useSearch } from "@/features/discover/useSearch";
 import { useExplore } from "@/features/discover/useExplore";
-import { Image } from "expo-image";
+import { MasonryGrid, type MasonryTile } from "@/features/discover/MasonryGrid";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
 const VERIFIED_BLUE = "#5b7cf0";
 
-function Tile({ id, ratio, kind }: { id: string; ratio: number; kind: string }) {
-  return (
-    <Pressable className="rounded-xl overflow-hidden mb-2" style={{ aspectRatio: 1 / ratio, backgroundColor: colorFromId(id) + "40" }}>
-      <View className="flex-1 items-center justify-center">
-        <AppIcon name={kind === "video" ? "clips" : "image"} size={28} color={colorFromId(id)} filled={kind === "video"} />
-      </View>
-      {kind !== "image" ? (
-        <View className="absolute top-2 right-2">
-          <AppIcon name={kind === "video" ? "clips" : "image"} size={16} color="#fff" filled />
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
-function ExploreTile({ item }: { item: import("@/features/feed/types").PostItem }) {
-  const uri = item.thumbnailUrl ?? item.imageUrl;
-  const isVideo = item.mediaType === "video";
-  return (
-    <Pressable className="w-1/3 p-0.5" onPress={() => router.push(`/p/${item.id}`)}>
-      <View className="aspect-square overflow-hidden bg-brand-deep items-end p-1.5" style={{ backgroundColor: colorFromId(item.id) + "30" }}>
-        {uri ? (
-          <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
-        ) : null}
-        {isVideo ? <AppIcon name="clips" size={16} color="#fff" filled /> : null}
-      </View>
-    </Pressable>
-  );
+const TILE_RATIOS = [1, 1.3, 0.82, 1.15, 1.45, 0.92];
+function ratioFor(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return TILE_RATIOS[h % TILE_RATIOS.length];
 }
 
 function PostsGrid() {
   const explore = useExplore();
-  if (explore && explore.length > 0) {
-    return (
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 10 }}>
-        <View className="flex-row flex-wrap">
-          {explore.map((p) => (
-            <ExploreTile key={p.id} item={p} />
-          ))}
-        </View>
-      </ScrollView>
-    );
-  }
-  const cols = packColumns(sampleTiles, 2);
-  return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>
-      <View className="flex-row gap-2">
-        {cols.map((col, i) => (
-          <View key={i} className="flex-1">
-            {col.map((t) => (
-              <Tile key={t.id} {...t} />
-            ))}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
-  );
+  const tiles: MasonryTile[] =
+    explore && explore.length > 0
+      ? explore.map((p) => ({
+          key: p.id,
+          ratio: ratioFor(p.id),
+          uri: p.thumbnailUrl ?? p.imageUrl ?? undefined,
+          isVideo: p.mediaType === "video",
+          onPress: () => router.push(`/p/${p.id}`),
+        }))
+      : sampleTiles.map((t) => ({ key: t.id, ratio: t.ratio, isVideo: t.kind === "video" }));
+  return <MasonryGrid tiles={tiles} columns={2} />;
 }
 
 function CampaignsList() {
