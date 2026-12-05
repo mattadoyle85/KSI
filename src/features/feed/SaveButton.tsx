@@ -7,7 +7,7 @@
  * Reanimated SVG path that draws in. Respects reduce-motion.
  */
 import { useEffect, useRef } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -31,7 +31,21 @@ const DASH = 10; // ~length of the check path, for the draw-in
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-export function SaveButton({ saved, onPress, size = 26 }: { saved: boolean; onPress?: () => void; size?: number }) {
+export function SaveButton({
+  saved,
+  onPress,
+  size = 26,
+  color,
+  label = false,
+}: {
+  saved: boolean;
+  onPress?: () => void;
+  size?: number;
+  /** Override the inactive icon + label color (e.g. white over video). Defaults to the theme foreground. */
+  color?: string;
+  /** Show a "Save" / "Saved" label under the icon (rail/over-video style). */
+  label?: boolean;
+}) {
   const tc = useThemeColors();
   const reduce = useReducedMotion();
   const rest = -size * 0.55; // ribbon parked above the slot
@@ -83,7 +97,7 @@ export function SaveButton({ saved, onPress, size = 26 }: { saved: boolean; onPr
     >
       <Animated.View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center", overflow: "hidden" }, tapStyle]}>
         {/* the slot (outline) */}
-        <AppIcon name="bookmark" size={size} color={saved ? GOLD : tc.foreground} />
+        <AppIcon name="bookmark" size={size} color={saved ? GOLD : color ?? tc.foreground} />
         {/* the ribbon that drops in */}
         <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" }, ribbonStyle]}>
           <AppIcon name="bookmark" size={size} color={GOLD} filled />
@@ -108,6 +122,11 @@ export function SaveButton({ saved, onPress, size = 26 }: { saved: boolean; onPr
           />
         </Svg>
       </Animated.View>
+      {label ? (
+        <Text style={{ color: color ?? tc.foreground, fontSize: 11, fontWeight: "500", marginTop: 2 }}>
+          {saved ? "Saved" : "Save"}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

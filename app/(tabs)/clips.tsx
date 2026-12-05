@@ -6,8 +6,12 @@ import { AppIcon } from "@/components/AppIcon";
 import { ActionRail } from "@/components/ActionRail";
 import { Avatar } from "@/components/Avatar";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { HeartButton } from "@/features/feed/HeartButton";
+import { SaveButton } from "@/features/feed/SaveButton";
 import { useClips } from "@/features/feed/useClips";
 import { useFollow } from "@/features/social/useFollow";
+import { api } from "@/lib/api";
+import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
 import type { PostItem } from "@/features/feed/types";
 import { compact } from "@/lib/format";
@@ -16,6 +20,36 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(true);
   const { following, toggle } = useFollow(item.author.id);
+  const [liked, setLiked] = useState(!!item.prayed);
+  const [likeCount, setLikeCount] = useState(item.prayerCount);
+  const [saved, setSaved] = useState(!!item.saved);
+
+  const toggleLike = async () => {
+    const next = !liked;
+    setLiked(next);
+    setLikeCount((c) => Math.max(0, c + (next ? 1 : -1))); // optimistic
+    if (!env.hasBackend) return;
+    try {
+      const r = await api.post<{ liked: boolean; likeCount: number }>(`/posts/${item.id}/like`);
+      setLiked(r.liked);
+      setLikeCount(r.likeCount);
+    } catch {
+      setLiked(!next);
+      setLikeCount((c) => Math.max(0, c + (next ? -1 : 1)));
+    }
+  };
+
+  const toggleSave = async () => {
+    const next = !saved;
+    setSaved(next);
+    if (!env.hasBackend) return;
+    try {
+      const r = await api.post<{ saved: boolean }>(`/posts/${item.id}/save`);
+      setSaved(r.saved);
+    } catch {
+      setSaved(!next);
+    }
+  };
 
   return (
     <View style={{ height }} className="bg-black">
@@ -49,10 +83,10 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
         <ActionRail
           actions={[
             { key: "give", icon: "give", label: "Give", gold: true, onPress: () => router.push(`/give/${item.id}`) },
-            { key: "like", icon: "heart", count: item.prayerCount },
+            { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: item.commentCount, onPress: () => router.push(`/comments/${item.id}`) },
             { key: "share", icon: "share", label: "Share" },
-            { key: "save", icon: "bookmark", label: "Save" },
+            { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} size={30} color="#ffffff" label /> },
           ]}
         />
       </View>

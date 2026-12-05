@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { View, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StreamStage, StreamHostRow, StreamVideo } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
 import { ActionRail } from "@/components/ActionRail";
+import { HeartButton } from "@/features/feed/HeartButton";
 import { useLiveChat } from "@/features/live/useLiveChat";
 import { useStream } from "@/features/live/useStream";
 
@@ -16,6 +18,13 @@ export default function LiveRoom() {
   // Prefer the realtime presence count once we have it; fall back to the
   // stream's reported viewers.
   const viewers = liveViewers || stream.viewers;
+  // Stream reactions are a local tally (no per-post persistence for a live room).
+  const [liked, setLiked] = useState(false);
+  const [reactions, setReactions] = useState(1240);
+  const react = () => {
+    setReactions((n) => n + (liked ? -1 : 1));
+    setLiked((v) => !v);
+  };
 
   const onGive = () => {
     if (stream.campaignId) router.push(`/give/${stream.campaignId}?stream=${streamId}`);
@@ -43,7 +52,7 @@ export default function LiveRoom() {
         <ActionRail
           actions={[
             { key: "give", icon: "give", label: "Give", gold: true, onPress: onGive },
-            { key: "like", icon: "heart", count: 1240, active: true },
+            { key: "like", node: <HeartButton liked={liked} count={reactions} onPress={react} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: messages.length },
             { key: "share", icon: "share", label: "Share" },
           ]}
