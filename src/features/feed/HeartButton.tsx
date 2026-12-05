@@ -59,11 +59,17 @@ export function HeartButton({
   count,
   onPress,
   size = 26,
+  vertical = false,
+  color,
 }: {
   liked: boolean;
   count?: number;
   onPress?: () => void;
   size?: number;
+  /** Stack the count under the icon (rail/over-video style) instead of beside it. */
+  vertical?: boolean;
+  /** Override the inactive icon + count color (e.g. white over video). Defaults to the theme foreground. */
+  color?: string;
 }) {
   const tc = useThemeColors();
   const reduce = useReducedMotion();
@@ -107,7 +113,7 @@ export function HeartButton({
   const countStyle = useAnimatedStyle(() => ({ transform: [{ scale: countPop.value }] }));
 
   return (
-    <Pressable className="flex-row items-center gap-1.5" hitSlop={6} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: liked }}>
+    <Pressable className={vertical ? "items-center gap-1" : "flex-row items-center gap-1.5"} hitSlop={6} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: liked }}>
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
         {!reduce ? (
           <>
@@ -121,14 +127,14 @@ export function HeartButton({
           </>
         ) : null}
         <Animated.View style={popStyle}>
-          <AppIcon name="heart" size={size} color={liked ? RED : tc.foreground} />
+          <AppIcon name="heart" size={size} color={liked ? RED : color ?? tc.foreground} />
           <Animated.View style={[{ position: "absolute", top: 0, left: 0 }, fillStyle]}>
             <AppIcon name="heart" size={size} color={RED} filled />
           </Animated.View>
         </Animated.View>
       </View>
       {count != null ? (
-        <Animated.Text style={[{ fontSize: 14, color: tc.foreground }, countStyle]}>{compact(count)}</Animated.Text>
+        <Animated.Text style={[{ fontSize: vertical ? 12 : 14, color: color ?? tc.foreground, fontWeight: vertical ? "600" : "400" }, countStyle]}>{compact(count)}</Animated.Text>
       ) : null}
     </Pressable>
   );
