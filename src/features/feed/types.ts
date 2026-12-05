@@ -27,6 +27,10 @@ export type FeedItemBase = {
 export type PostItem = FeedItemBase & {
   kind: "post";
   imageUrl?: string;
+  mediaType?: "image" | "video";
+  videoUrl?: string;
+  thumbnailUrl?: string;
+  mediaStatus?: string;
 };
 
 export type CampaignItem = FeedItemBase & {

@@ -1,7 +1,7 @@
 import { View, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { StreamStage, StreamHostRow } from "@/features/live/StreamStage";
+import { StreamStage, StreamHostRow, StreamVideo } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
 import { ActionRail } from "@/components/ActionRail";
 import { useLiveChat } from "@/features/live/useLiveChat";
@@ -26,7 +26,12 @@ export default function LiveRoom() {
       className="flex-1 bg-black"
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      {/* Video stage fills the screen; top row sits under the notch */}
+      {/* Full-screen live video, behind every overlay */}
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+        <StreamVideo stream={stream} />
+      </View>
+
+      {/* Top overlay row sits under the notch */}
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 4 }}>
         <StreamStage stream={stream} viewers={viewers} />
       </View>

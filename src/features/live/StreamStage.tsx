@@ -2,22 +2,31 @@ import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VideoPlayer } from "@/components/VideoPlayer";
 import { compact, relativeTime } from "@/lib/format";
 import { colors } from "@/theme/colors";
 import type { StreamInfo } from "./types";
 
 /**
- * The video "stage". In the offline scaffold this is a themed placeholder; drop
- * in an expo-video <VideoView> bound to stream.playbackUrl for real playback.
+ * Full-bleed live video surface (plays the HLS/MP4 playbackUrl), or a themed
+ * placeholder when there's no stream URL. Rendered as the backmost layer of the
+ * live room so the overlays sit on top of it.
  */
+export function StreamVideo({ stream }: { stream: StreamInfo }) {
+  if (stream.playbackUrl) {
+    return <VideoPlayer url={stream.playbackUrl} muted={false} contentFit="cover" style={{ flex: 1 }} />;
+  }
+  return (
+    <View className="flex-1 items-center justify-center bg-brand-deep">
+      <AppIcon name="live" size={64} color="#1f352a" />
+    </View>
+  );
+}
+
+/** The top overlay row (LIVE badge, viewers, close) shown over the video. */
 export function StreamStage({ stream, viewers }: { stream: StreamInfo; viewers: number }) {
   return (
     <>
-      {/* Placeholder video surface (fills the screen behind overlays) */}
-      <View className="absolute inset-0 items-center justify-center bg-brand-deep">
-        <AppIcon name="live" size={64} color="#1f352a" />
-      </View>
-
       {/* Top row: LIVE + viewers + close */}
       <View className="flex-row items-center justify-between px-3">
         <View className="flex-row items-center gap-2">
