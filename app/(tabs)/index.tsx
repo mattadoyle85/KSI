@@ -7,11 +7,13 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { PostCard } from "@/features/feed/PostCard";
 import { useFeed } from "@/features/feed/useFeed";
+import { useUnreadCount } from "@/features/activity/useUnread";
 import type { FeedItem } from "@/features/feed/types";
 
 export default function Home() {
   const insets = useSafeAreaInsets();
   const { items, loading, refreshing, refresh, loadMore } = useFeed();
+  const unread = useUnreadCount();
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
@@ -26,7 +28,11 @@ export default function Home() {
         <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
           <View>
             <AppIcon name="bell" size={24} color={colors.text.dark} />
-            <View className="absolute -top-0.5 -right-0.5 bg-danger rounded-full w-2.5 h-2.5" />
+            {unread > 0 ? (
+              <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
+                <Text className="text-white text-[10px] font-bold">{unread > 9 ? "9+" : unread}</Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
       </View>

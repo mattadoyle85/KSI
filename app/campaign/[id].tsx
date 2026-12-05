@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { money, compact, colorFromId } from "@/lib/format";
 import { useCampaign } from "@/features/give/useCampaigns";
+import { confirmReport } from "@/features/social/report";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
@@ -100,7 +101,10 @@ export default function CampaignDetail() {
           </View>
 
           {/* Report */}
-          <Pressable className="flex-row items-center justify-center gap-2 mt-6 py-2">
+          <Pressable
+            className="flex-row items-center justify-center gap-2 mt-6 py-2"
+            onPress={() => confirmReport("campaign", campaignId, "this campaign")}
+          >
             <AppIcon name="flag" size={16} color={colors.text.muted} />
             <Text className="text-text-muted">Report this campaign</Text>
           </Pressable>

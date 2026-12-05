@@ -9,6 +9,7 @@ import { colors } from "@/theme/colors";
 import { compact, colorFromId } from "@/lib/format";
 import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
+import { useSaved } from "@/features/profile/useSaved";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
@@ -24,7 +25,9 @@ function Stat({ n, label }: { n: number; label: string }) {
 export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
   const insets = useSafeAreaInsets();
   const { profile: p, following, toggleFollow } = useProfile(profileId, isOwn);
-  const [tab, setTab] = useState<"grid" | "clips">("grid");
+  const [tab, setTab] = useState<"grid" | "clips" | "saved">("grid");
+  const savedPosts = useSaved(isOwn);
+  const tabs: ("grid" | "clips" | "saved")[] = isOwn ? ["grid", "clips", "saved"] : ["grid", "clips"];
 
   return (
     <View className="flex-1 bg-canvas-dark" style={{ paddingTop: insets.top }}>
@@ -75,7 +78,10 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
 
           {/* Action button */}
           {isOwn ? (
-            <Pressable className="border border-brand-100 rounded-full py-2.5 items-center">
+            <Pressable
+              className="border border-brand-100 rounded-full py-2.5 items-center"
+              onPress={() => router.push("/profile/edit")}
+            >
               <Text className="font-semibold text-text-dark">Edit profile</Text>
             </Pressable>
           ) : (
@@ -100,12 +106,12 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
 
         {/* Tabs */}
         <View className="flex-row mt-5 border-b border-brand-100">
-          {(["grid", "clips"] as const).map((t) => {
+          {tabs.map((t) => {
             const active = t === tab;
             return (
               <Pressable key={t} className="flex-1 items-center pb-3" onPress={() => setTab(t)}>
                 <AppIcon
-                  name={t === "grid" ? "grid" : "clips"}
+                  name={t === "grid" ? "grid" : t === "clips" ? "clips" : "bookmark"}
                   size={24}
                   color={active ? colors.text.dark : colors.text.muted}
                   filled={active}
@@ -121,7 +127,28 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
           })}
         </View>
 
-        {/* Grid */}
+        {/* Saved grid */}
+        {tab === "saved" ? (
+          <View className="flex-row flex-wrap">
+            {savedPosts.map((s) => {
+              const uri = s.thumbnailUrl ?? s.imageUrl;
+              return (
+                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/comments/${s.id}`)}>
+                  <View className="aspect-square overflow-hidden items-end p-1.5" style={{ backgroundColor: colorFromId(s.id) + "30" }}>
+                    {uri ? (
+                      <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
+                    ) : null}
+                    {s.mediaType === "video" ? <AppIcon name="play" size={16} color="#fff" filled /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+            {savedPosts.length === 0 ? (
+              <Text className="text-center w-full text-text-muted py-16">No saved posts yet</Text>
+            ) : null}
+          </View>
+        ) : (
+        /* Posts grid */
         <View className="flex-row flex-wrap">
           {p.grid.map((g) => (
             <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)}>
@@ -144,6 +171,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             <Text className="text-center w-full text-text-muted py-16">No posts yet</Text>
           ) : null}
         </View>
+        )}
       </ScrollView>
     </View>
   );
