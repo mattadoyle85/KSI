@@ -21,6 +21,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 
 const GOLD = colors.gold.DEFAULT;
 const CUT = colors.canvas.light; // check "cuts into" the gold fill
@@ -31,6 +32,7 @@ const DASH = 10; // ~length of the check path, for the draw-in
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export function SaveButton({ saved, onPress, size = 26 }: { saved: boolean; onPress?: () => void; size?: number }) {
+  const tc = useThemeColors();
   const reduce = useReducedMotion();
   const rest = -size * 0.55; // ribbon parked above the slot
   const tap = useSharedValue(1);
@@ -81,7 +83,7 @@ export function SaveButton({ saved, onPress, size = 26 }: { saved: boolean; onPr
     >
       <Animated.View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center", overflow: "hidden" }, tapStyle]}>
         {/* the slot (outline) */}
-        <AppIcon name="bookmark" size={size} color={saved ? GOLD : colors.text.dark} />
+        <AppIcon name="bookmark" size={size} color={saved ? GOLD : tc.foreground} />
         {/* the ribbon that drops in */}
         <Animated.View style={[{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" }, ribbonStyle]}>
           <AppIcon name="bookmark" size={size} color={GOLD} filled />

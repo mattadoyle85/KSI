@@ -72,7 +72,7 @@ function Skeleton() {
   }, []);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
-    <Animated.View style={[{ aspectRatio: 0.8, borderRadius: 14, marginBottom: GAP, backgroundColor: "#ffffff22" }, style]} />
+    <Animated.View className="bg-foreground/10" style={[{ aspectRatio: 0.8, borderRadius: 14, marginBottom: GAP }, style]} />
   );
 }
 
