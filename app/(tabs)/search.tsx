@@ -37,7 +37,7 @@ function ExploreTile({ item }: { item: import("@/features/feed/types").PostItem 
   const uri = item.thumbnailUrl ?? item.imageUrl;
   const isVideo = item.mediaType === "video";
   return (
-    <Pressable className="w-1/3 p-0.5" onPress={() => router.push(`/comments/${item.id}`)}>
+    <Pressable className="w-1/3 p-0.5" onPress={() => router.push(`/p/${item.id}`)}>
       <View className="aspect-square overflow-hidden bg-brand-deep items-end p-1.5" style={{ backgroundColor: colorFromId(item.id) + "30" }}>
         {uri ? (
           <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />

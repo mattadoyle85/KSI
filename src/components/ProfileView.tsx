@@ -133,7 +133,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             {savedPosts.map((s) => {
               const uri = s.thumbnailUrl ?? s.imageUrl;
               return (
-                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/comments/${s.id}`)}>
+                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${s.id}`)}>
                   <View className="aspect-square overflow-hidden items-end p-1.5" style={{ backgroundColor: colorFromId(s.id) + "30" }}>
                     {uri ? (
                       <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
