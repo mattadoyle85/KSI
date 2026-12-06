@@ -8,6 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { HeartButton } from "@/features/feed/HeartButton";
 import { SaveButton } from "@/features/feed/SaveButton";
+import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useClips } from "@/features/feed/useClips";
 import { useFollow } from "@/features/social/useFollow";
 import { api } from "@/lib/api";
@@ -20,6 +21,7 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(true);
   const { following, toggle } = useFollow(item.author.id);
+  const give = useGiveSwoop();
   const [liked, setLiked] = useState(!!item.prayed);
   const [likeCount, setLikeCount] = useState(item.prayerCount);
   const [saved, setSaved] = useState(!!item.saved);
@@ -82,7 +84,7 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
       <View className="absolute right-3" style={{ bottom: insets.bottom + 110 }}>
         <ActionRail
           actions={[
-            { key: "give", icon: "give", label: "Give", gold: true, onPress: () => router.push(`/give/${item.id}`) },
+            { key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) },
             { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: item.commentCount, onPress: () => router.push(`/comments/${item.id}`) },
             { key: "share", icon: "share", label: "Share" },
