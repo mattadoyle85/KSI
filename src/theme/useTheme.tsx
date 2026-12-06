@@ -1,50 +1,75 @@
 /**
  * App theming. The visual tokens live in global.css (:root = light, .dark =
  * dark) and tailwind.config.js (bg-background, text-foreground, border-border,
- * bg-card, text-muted). NativeWind flips the .dark class from the active color
- * scheme; this provider lets the user pick Light / Dark / System and persists it.
+ * bg-card, text-muted). The user picks Light / Dark / System and we persist it.
+ *
+ * We resolve the active light/dark scheme ourselves rather than handing
+ * NativeWind "system": on the static web build NativeWind's own "system"
+ * resolution doesn't reliably follow prefers-color-scheme, which desynced the
+ * CSS `.dark` class from the JS colours (white icons on a light nav). Instead
+ * we compute the concrete scheme (saved mode, else the OS), push THAT to
+ * NativeWind so its className styles match, toggle the CSS `.dark` class to it
+ * on web, and serve the same value to useThemeColors — one source of truth.
+ * The pre-paint script in the exported HTML (scripts/inject-theme-head.mjs)
+ * resolves identically, so the first paint already matches.
  *
  * - useThemeMode(): the chosen mode + setter (for the Profile control).
  * - useThemeColors(): resolved hex values for places that need a plain color
  *   string instead of a className (icon `color` props, inline styles).
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Appearance, Platform } from "react-native";
 import { useColorScheme } from "nativewind";
 import { storage } from "@/lib/storage";
 
 export type ThemeMode = "light" | "dark" | "system";
+export type Scheme = "light" | "dark";
 const KEY = "theme.mode";
 
-type ThemeCtx = { mode: ThemeMode; setMode: (m: ThemeMode) => void };
+/** The OS scheme — matchMedia on web, Appearance elsewhere; defaults to light. */
+function systemScheme(): Scheme {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.matchMedia) {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    return "light";
+  }
+  return Appearance.getColorScheme() === "dark" ? "dark" : "light";
+}
+
+type ThemeCtx = { mode: ThemeMode; setMode: (m: ThemeMode) => void; scheme: Scheme };
 const ThemeContext = createContext<ThemeCtx | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { colorScheme, setColorScheme } = useColorScheme();
+  const { setColorScheme } = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>(() => (storage.getString(KEY) as ThemeMode) ?? "system");
+  const [sysScheme, setSysScheme] = useState<Scheme>(systemScheme);
 
-  // Apply on mount and whenever the chosen mode changes.
+  // Follow the OS while in "system" mode (and keep a current value otherwise).
   useEffect(() => {
-    setColorScheme(mode);
-  }, [mode, setColorScheme]);
+    const sub = Appearance.addChangeListener(() => setSysScheme(systemScheme()));
+    return () => sub.remove();
+  }, []);
 
-  // On static web, NativeWind resolves `colorScheme` (and our JS theme colours
-  // follow it) but does NOT toggle the `.dark` class that our CSS variables
-  // key off — so surfaces stay light while icons/nav turn dark. Keep the class
-  // (and the native form-control scheme) in sync with the resolved scheme here.
+  const scheme: Scheme = mode === "system" ? sysScheme : mode;
+
+  // One source of truth: hand NativeWind the concrete scheme (never "system",
+  // which it resolves unreliably on web), and mirror it to the CSS `.dark`
+  // class + the native form-control colour-scheme on web.
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined") return;
-    const root = document.documentElement;
-    root.classList.toggle("dark", colorScheme === "dark");
-    root.style.colorScheme = colorScheme === "dark" ? "dark" : "light";
-  }, [colorScheme]);
+    setColorScheme(scheme);
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark", scheme === "dark");
+      document.documentElement.style.colorScheme = scheme;
+    }
+  }, [scheme, setColorScheme]);
 
   const setMode = (m: ThemeMode) => {
     storage.set(KEY, m);
     setModeState(m);
   };
 
-  return <ThemeContext.Provider value={{ mode, setMode }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ mode, setMode, scheme }}>{children}</ThemeContext.Provider>;
 }
 
 export function useThemeMode(): ThemeCtx {
@@ -61,6 +86,6 @@ const DARK: ThemeColors = { background: "#151515", foreground: "#f2f2f2", muted:
 
 /** Resolved theme colors for the active scheme (re-renders on scheme change). */
 export function useThemeColors(): ThemeColors {
-  const { colorScheme } = useColorScheme();
-  return colorScheme === "dark" ? DARK : LIGHT;
+  const ctx = useContext(ThemeContext);
+  return (ctx?.scheme ?? "light") === "dark" ? DARK : LIGHT;
 }
