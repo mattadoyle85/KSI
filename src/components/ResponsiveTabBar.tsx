@@ -11,7 +11,9 @@ import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
+import { Avatar } from "@/components/Avatar";
 import type { IconName } from "@/components/icons";
+import { useAuth } from "@/lib/auth";
 import { useThemeColors } from "@/theme/useTheme";
 
 export const WIDE_BREAKPOINT = 1000;
@@ -42,6 +44,16 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const { colorScheme } = useColorScheme();
   const wide = width >= WIDE_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
+  const { user } = useAuth();
+  const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
+
+  // The profile tab shows the account's avatar (like Instagram), everything else an icon.
+  const glyph = (name: string, size: number, active: boolean) =>
+    name === "profile" ? (
+      <Avatar author={me} size={size + 4} ring={active ? "gold" : "none"} />
+    ) : (
+      <AppIcon name={META[name].icon} size={size} color={tc.foreground} filled={active} />
+    );
 
   const go = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
@@ -88,7 +100,7 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
                 backgroundColor: hovered ? tc.foreground + "0d" : "transparent",
               })}
             >
-              <AppIcon name={META[name].icon} size={26} color={tc.foreground} filled={active} />
+              {glyph(name, 26, active)}
               <Text style={{ fontSize: 16, color: tc.foreground, fontWeight: active ? "700" : "500" }}>{META[name].label}</Text>
             </Pressable>
           );
@@ -120,8 +132,19 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
         {ORDER.map((name) => {
           const active = name === activeName;
           return (
-            <Pressable key={name} onPress={() => go(name)} hitSlop={4} style={{ width: 54, alignItems: "center", justifyContent: "center", paddingVertical: 8 }}>
-              <AppIcon name={META[name].icon} size={25} color={active ? tc.foreground : tc.muted} filled={active} />
+            <Pressable key={name} onPress={() => go(name)} hitSlop={4} style={{ width: 52, alignItems: "center", justifyContent: "center" }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active ? tc.foreground + "1f" : "transparent",
+                }}
+              >
+                {glyph(name, 24, active)}
+              </View>
             </Pressable>
           );
         })}

@@ -44,8 +44,8 @@ export function useThemeMode(): ThemeCtx {
 // Plain color values mirroring global.css, for icon props / inline styles.
 export type ThemeColors = { background: string; foreground: string; muted: string; border: string; card: string };
 
-const LIGHT: ThemeColors = { background: "#fafbf7", foreground: "#0f1a14", muted: "#6b7280", border: "#e4e8e0", card: "#ffffff" };
-const DARK: ThemeColors = { background: "#0f1a14", foreground: "#fafbf7", muted: "#8a948f", border: "#1f352a", card: "#16261c" };
+const LIGHT: ThemeColors = { background: "#fcfcfc", foreground: "#0a0a0a", muted: "#6b6b6b", border: "#ececec", card: "#f4f4f4" };
+const DARK: ThemeColors = { background: "#151515", foreground: "#f2f2f2", muted: "#8f8f8f", border: "#262626", card: "#1c1c1c" };
 
 /** Resolved theme colors for the active scheme (re-renders on scheme change). */
 export function useThemeColors(): ThemeColors {
