@@ -33,6 +33,7 @@ import {
   Settings,
   Share2,
   Smile,
+  Sparkles,
   User,
   VolumeX,
   X,
@@ -71,7 +72,8 @@ export type IconName =
   | "document"
   | "smile"
   | "link"
-  | "mail";
+  | "mail"
+  | "sparkles";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -106,4 +108,5 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   smile: Smile,
   link: Link,
   mail: Mail,
+  sparkles: Sparkles,
 };

@@ -6,6 +6,8 @@
 import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
+import { AppIcon } from "@/components/AppIcon";
+import { colors } from "@/theme/colors";
 import { useAuth } from "@/lib/auth";
 import { useFollow } from "@/features/social/useFollow";
 import { useThemeColors } from "@/theme/useTheme";
@@ -43,9 +45,25 @@ function SuggestionRow({ s }: { s: (typeof SUGGESTED)[number] }) {
 
 export function SuggestionsColumn() {
   const { user } = useAuth();
+  const tc = useThemeColors();
   const handle = (user?.name ?? "demo").toLowerCase().replace(/\s+/g, "");
   return (
     <View style={{ paddingTop: 24 }}>
+      {/* Ask the assistant */}
+      <Pressable
+        onPress={() => router.push("/assistant")}
+        className="flex-row items-center gap-3 mb-5 rounded-2xl border border-border p-3"
+      >
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}>
+          <AppIcon name="sparkles" size={20} color={colors.brand.deep} filled />
+        </View>
+        <View className="flex-1">
+          <Text className="font-semibold text-sm text-foreground">Kingdom Seed Assistant</Text>
+          <Text className="text-xs text-muted" numberOfLines={1}>Find a cause, or ask about giving</Text>
+        </View>
+        <AppIcon name="chevron" size={18} color={tc.muted} />
+      </Pressable>
+
       {/* Current account */}
       <View className="flex-row items-center gap-3 mb-5">
         <Avatar author={{ id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle }} size={52} />

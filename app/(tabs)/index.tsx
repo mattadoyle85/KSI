@@ -65,16 +65,21 @@ export default function Home() {
           <Image source={require("../../assets/icon.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
           <Text className="font-display text-2xl text-foreground">Kingdom Seed</Text>
         </View>
-        <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
-          <View>
-            <AppIcon name="bell" size={24} color={tc.foreground} />
-            {unread > 0 ? (
-              <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
-                <Text className="text-white text-[10px] font-bold">{unread > 9 ? "9+" : unread}</Text>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
+        <View className="flex-row items-center gap-4">
+          <Pressable hitSlop={8} onPress={() => router.push("/assistant")}>
+            <AppIcon name="sparkles" size={23} color={tc.foreground} />
+          </Pressable>
+          <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
+            <View>
+              <AppIcon name="bell" size={24} color={tc.foreground} />
+              {unread > 0 ? (
+                <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
+                  <Text className="text-white text-[10px] font-bold">{unread > 9 ? "9+" : unread}</Text>
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+        </View>
       </View>
       {feed}
     </View>
