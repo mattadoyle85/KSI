@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
@@ -8,7 +8,8 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { compact, relativeTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
-import { EMOJI_ROW, type Comment } from "@/features/comments/sample";
+import { EmojiPicker } from "@/features/emoji/EmojiPicker";
+import { type Comment } from "@/features/comments/sample";
 import { useComments } from "@/features/comments/useComments";
 import type { Author } from "@/features/feed/types";
 
@@ -21,6 +22,7 @@ export default function Comments() {
 
   const { post: item, comments, send: sendComment } = useComments(postId);
   const [text, setText] = useState("");
+  const [showEmoji, setShowEmoji] = useState(false);
 
   const me: Author = { id: user?.id ?? "me", name: user?.name ?? "You", handle: "you" };
 
@@ -92,18 +94,15 @@ export default function Comments() {
       />
 
       {/* Emoji quick row */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18, alignItems: "center" }} className="border-t border-border max-h-14">
-        {EMOJI_ROW.map((e) => (
-          <Pressable key={e} onPress={() => setText((t) => t + e)}>
-            <Text style={{ fontSize: 26 }}>{e}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {showEmoji ? <EmojiPicker onSelect={(e) => setText((t) => t + e)} /> : null}
 
       {/* Add a comment */}
       <View className="flex-row items-center gap-3 px-4 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
         <Avatar author={me} size={34} />
-        <View className="flex-1 flex-row items-center bg-foreground/5 border border-border rounded-full px-4 h-11">
+        <View className="flex-1 flex-row items-center gap-2 bg-foreground/5 border border-border rounded-full px-4 h-11">
+          <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)}>
+            <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : tc.muted} />
+          </Pressable>
           <TextInput
             className="flex-1 text-foreground"
             placeholder="Add a comment"

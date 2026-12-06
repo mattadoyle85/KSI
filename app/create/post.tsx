@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable, TextInput, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { EmojiPicker } from "@/features/emoji/EmojiPicker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,6 +20,7 @@ export default function CreatePost() {
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
   const [busy, setBusy] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
 
   const hasMedia = !!media;
   const canPost = (hasMedia || caption.trim().length > 0) && !busy;
@@ -113,6 +115,14 @@ export default function CreatePost() {
           value={caption}
           onChangeText={setCaption}
         />
+        <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1">
+          <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : tc.muted} />
+        </Pressable>
+        {showEmoji ? (
+          <View className="rounded-2xl overflow-hidden border border-border mb-2">
+            <EmojiPicker height={240} onSelect={(e) => setCaption((c) => c + e)} />
+          </View>
+        ) : null}
 
         {/* Attach campaign */}
         <Pressable

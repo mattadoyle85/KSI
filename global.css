@@ -10,19 +10,20 @@
  * Brand colors (green, gold, danger) are fixed and live in tailwind.config.js.
  */
 @layer base {
+  /* Neutral greyscale surfaces (beui pro palette). Brand green/gold stay in tailwind.config.js. */
   :root {
-    --background: 250 251 247; /* #fafbf7 */
-    --foreground: 15 26 20;    /* #0f1a14 */
-    --muted: 107 114 128;      /* #6b7280 */
-    --border: 228 232 224;     /* #e4e8e0 */
-    --card: 255 255 255;       /* #ffffff */
+    --background: 252 252 252; /* #fcfcfc */
+    --foreground: 10 10 10;    /* #0a0a0a */
+    --muted: 107 107 107;      /* #6b6b6b */
+    --border: 236 236 236;     /* #ececec */
+    --card: 244 244 244;       /* #f4f4f4 */
   }
 
   .dark {
-    --background: 15 26 20;     /* #0f1a14 */
-    --foreground: 250 251 247;  /* #fafbf7 */
-    --muted: 138 148 143;       /* #8a948f — readable grey on dark */
-    --border: 31 53 42;         /* #1f352a */
-    --card: 22 38 28;           /* #16261c */
+    --background: 21 21 21;     /* #151515 */
+    --foreground: 242 242 242;  /* #f2f2f2 */
+    --muted: 143 143 143;       /* #8f8f8f */
+    --border: 38 38 38;         /* #262626 */
+    --card: 28 28 28;           /* #1c1c1c */
   }
 }

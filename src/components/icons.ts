@@ -30,6 +30,7 @@ import {
   Send,
   Settings,
   Share2,
+  Smile,
   User,
   VolumeX,
   X,
@@ -65,7 +66,8 @@ export type IconName =
   | "camera"
   | "globe"
   | "chevron"
-  | "document";
+  | "document"
+  | "smile";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -97,4 +99,5 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   globe: Globe,
   chevron: ChevronRight,
   document: FileText,
+  smile: Smile,
 };
