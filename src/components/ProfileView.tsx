@@ -58,7 +58,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
         <View className="px-4 pt-2 gap-4">
           {/* Avatar + stats */}
           <View className="flex-row items-center">

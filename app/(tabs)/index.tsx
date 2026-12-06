@@ -55,7 +55,7 @@ export default function Home() {
           }
           onEndReachedThreshold={0.5}
           onEndReached={loadMore}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: 110 }}
         />
       )}
     </View>
