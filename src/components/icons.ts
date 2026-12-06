@@ -21,6 +21,8 @@ import {
   HeartHandshake,
   Home,
   Image,
+  Link,
+  Mail,
   MessageCircle,
   MoreHorizontal,
   Play,
@@ -67,7 +69,9 @@ export type IconName =
   | "globe"
   | "chevron"
   | "document"
-  | "smile";
+  | "smile"
+  | "link"
+  | "mail";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -100,4 +104,6 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   chevron: ChevronRight,
   document: FileText,
   smile: Smile,
+  link: Link,
+  mail: Mail,
 };
