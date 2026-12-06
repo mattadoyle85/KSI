@@ -1,41 +1,22 @@
 import { Tabs } from "expo-router";
-import { View, StyleSheet } from "react-native";
-import { BlurView } from "expo-blur";
-import { useColorScheme } from "nativewind";
+import { View, useWindowDimensions } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
-import { useThemeColors } from "@/theme/useTheme";
+import { ResponsiveTabBar, WIDE_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
 
 /**
- * Bottom navigation: Home · Search · Create(+) · Clips · Profile. A frosted-glass
- * (blurred, translucent) bar that content scrolls under, with a neutral active
- * tint (the theme foreground, not a brand color) — Instagram-style.
+ * Navigation shell: a floating frosted-glass pill on phones, and a vertical left
+ * rail on wide web (Instagram-style). The bar itself is ResponsiveTabBar; here we
+ * mount it and pad the scene left by the rail width on wide screens.
  */
 export default function TabsLayout() {
-  const tc = useThemeColors();
-  const { colorScheme } = useColorScheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_BREAKPOINT;
   return (
     <Tabs
+      tabBar={(props) => <ResponsiveTabBar {...(props as any)} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: tc.foreground,
-        tabBarInactiveTintColor: tc.muted,
-        tabBarStyle: {
-          position: "absolute",
-          backgroundColor: "transparent",
-          borderTopColor: tc.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          elevation: 0,
-          height: 92,
-          paddingTop: 12,
-        },
-        tabBarBackground: () => (
-          <BlurView
-            tint={colorScheme === "dark" ? "dark" : "light"}
-            intensity={40}
-            style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "99" }]}
-          />
-        ),
-        tabBarLabelStyle: { fontFamily: "Figtree_500Medium", fontSize: 11, marginTop: 8 },
+        sceneStyle: { paddingLeft: wide ? RAIL_WIDTH : 0 },
       }}
     >
       <Tabs.Screen
