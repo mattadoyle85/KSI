@@ -1,11 +1,10 @@
 /**
- * Cross-platform icon (web / Android). Uses @expo/vector-icons as the fallback
- * for the Apple SF Symbols rendered on iOS (see AppIcon.ios.tsx). Same props on
- * every platform so call sites never branch.
+ * App icon — renders a Lucide icon (lucide.dev) by semantic name, the same on
+ * every platform. `filled` fills the shape for active states (liked heart, saved
+ * bookmark, etc.); otherwise it's a clean outline stroke.
  */
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ColorValue } from "react-native";
-import { ICONS, type IconName } from "./icons";
+import { LUCIDE, type IconName } from "./icons";
 
 export function AppIcon({
   name,
@@ -18,12 +17,7 @@ export function AppIcon({
   color?: ColorValue;
   filled?: boolean;
 }) {
-  const e = ICONS[name];
-  const vName = (filled && e.vFill ? e.vFill : e.v) as never;
-  const common = { size, color: color as string };
-  return e.lib === "mci" ? (
-    <MaterialCommunityIcons name={vName} {...common} />
-  ) : (
-    <Ionicons name={vName} {...common} />
-  );
+  const Icon = LUCIDE[name];
+  const c = (color as string) ?? "currentColor";
+  return <Icon size={size} color={c} strokeWidth={2} fill={filled ? c : "none"} />;
 }
