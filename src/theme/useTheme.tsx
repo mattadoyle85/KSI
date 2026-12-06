@@ -9,6 +9,7 @@
  *   string instead of a className (icon `color` props, inline styles).
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { useColorScheme } from "nativewind";
 import { storage } from "@/lib/storage";
 
@@ -19,13 +20,24 @@ type ThemeCtx = { mode: ThemeMode; setMode: (m: ThemeMode) => void };
 const ThemeContext = createContext<ThemeCtx | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { setColorScheme } = useColorScheme();
+  const { colorScheme, setColorScheme } = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>(() => (storage.getString(KEY) as ThemeMode) ?? "system");
 
   // Apply on mount and whenever the chosen mode changes.
   useEffect(() => {
     setColorScheme(mode);
   }, [mode, setColorScheme]);
+
+  // On static web, NativeWind resolves `colorScheme` (and our JS theme colours
+  // follow it) but does NOT toggle the `.dark` class that our CSS variables
+  // key off — so surfaces stay light while icons/nav turn dark. Keep the class
+  // (and the native form-control scheme) in sync with the resolved scheme here.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.classList.toggle("dark", colorScheme === "dark");
+    root.style.colorScheme = colorScheme === "dark" ? "dark" : "light";
+  }, [colorScheme]);
 
   const setMode = (m: ThemeMode) => {
     storage.set(KEY, m);
