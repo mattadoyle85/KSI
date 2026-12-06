@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { View, Text, FlatList, RefreshControl, ActivityIndicator, Pressable } from "react-native";
+import { View, Text, FlatList, RefreshControl, ActivityIndicator, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,21 +7,59 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
+import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
+import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
 import type { FeedItem } from "@/features/feed/types";
 
 export default function Home() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_BREAKPOINT;
   const { items, loading, refreshing, refresh, loadMore } = useFeed();
   const unread = useUnreadCount();
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
+  const feed = loading ? (
+    <View className="flex-1 items-center justify-center">
+      <ActivityIndicator color={colors.brand.bright} />
+    </View>
+  ) : (
+    <FlatList
+      data={items}
+      keyExtractor={(it) => it.id}
+      renderItem={renderItem}
+      showsVerticalScrollIndicator={false}
+      ItemSeparatorComponent={() => <View className="h-px bg-border" />}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={tc.foreground} colors={[colors.brand.bright]} />
+      }
+      onEndReachedThreshold={0.5}
+      onEndReached={loadMore}
+      contentContainerStyle={{ paddingBottom: 110 }}
+    />
+  );
+
+  // Wide web: Instagram-style centered feed with a right suggestions column.
+  if (wide) {
+    return (
+      <View className="flex-1 bg-background items-center" style={{ paddingTop: insets.top }}>
+        <View style={{ flex: 1, flexDirection: "row", width: "100%", maxWidth: 935, gap: 32, paddingHorizontal: 20 }}>
+          <View style={{ flex: 1, maxWidth: 600, minWidth: 0 }}>{feed}</View>
+          <View style={{ width: 320 }}>
+            <SuggestionsColumn />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Phones: top bar + full-width feed (the pill nav floats over it).
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      {/* Top bar: gold KS logo + wordmark + activity bell */}
       <View className="flex-row items-center justify-between px-4 h-14 border-b border-border">
         <View className="flex-row items-center gap-2.5">
           <Image source={require("../../assets/icon.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
@@ -38,26 +76,7 @@ export default function Home() {
           </View>
         </Pressable>
       </View>
-
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brand.bright} />
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(it) => it.id}
-          renderItem={renderItem}
-          showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View className="h-px bg-border" />}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#fff" colors={[colors.brand.bright]} />
-          }
-          onEndReachedThreshold={0.5}
-          onEndReached={loadMore}
-          contentContainerStyle={{ paddingBottom: 110 }}
-        />
-      )}
+      {feed}
     </View>
   );
 }

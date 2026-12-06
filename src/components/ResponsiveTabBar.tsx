@@ -1,0 +1,131 @@
+/**
+ * Responsive navigation (custom tab bar).
+ * - Narrow (phones / small web): a floating frosted-glass **pill** at the bottom.
+ * - Wide (desktop web ≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
+ *   labels), Instagram-web style. The tab screens pad their content by
+ *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
+ * Both honour the active route and the light/dark theme.
+ */
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BlurView } from "expo-blur";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColorScheme } from "nativewind";
+import { AppIcon } from "@/components/AppIcon";
+import type { IconName } from "@/components/icons";
+import { useThemeColors } from "@/theme/useTheme";
+
+export const WIDE_BREAKPOINT = 1000;
+export const RAIL_WIDTH = 240;
+
+const META: Record<string, { icon: IconName; label: string }> = {
+  index: { icon: "home", label: "Home" },
+  search: { icon: "search", label: "Search" },
+  create: { icon: "create", label: "Create" },
+  clips: { icon: "clips", label: "Clips" },
+  profile: { icon: "profile", label: "Profile" },
+};
+const ORDER = ["index", "search", "create", "clips", "profile"];
+
+/** Minimal shape of the custom-tab-bar props we use (expo-router nests the full types). */
+type TabBarProps = {
+  state: { index: number; routes: Array<{ key: string; name: string }> };
+  navigation: {
+    emit: (e: { type: "tabPress"; target: string; canPreventDefault: boolean }) => { defaultPrevented: boolean };
+    navigate: (name: string) => void;
+  };
+};
+
+export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const tc = useThemeColors();
+  const { colorScheme } = useColorScheme();
+  const wide = width >= WIDE_BREAKPOINT;
+  const activeName = state.routes[state.index]?.name;
+
+  const go = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    if (!route) return;
+    const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+    if (name !== activeName && !event.defaultPrevented) navigation.navigate(route.name);
+  };
+
+  if (wide) {
+    return (
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: RAIL_WIDTH,
+          backgroundColor: tc.background,
+          borderRightColor: tc.border,
+          borderRightWidth: StyleSheet.hairlineWidth,
+          paddingTop: insets.top + 20,
+          paddingHorizontal: 12,
+        }}
+      >
+        <Text
+          style={{ fontFamily: "YoungSerif_400Regular", fontSize: 24, color: tc.foreground, paddingHorizontal: 12, marginBottom: 28 }}
+          numberOfLines={1}
+        >
+          Kingdom Seed
+        </Text>
+        {ORDER.map((name) => {
+          const active = name === activeName;
+          return (
+            <Pressable
+              key={name}
+              onPress={() => go(name)}
+              style={({ hovered }: any) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 16,
+                paddingVertical: 12,
+                paddingHorizontal: 12,
+                borderRadius: 12,
+                backgroundColor: hovered ? tc.foreground + "0d" : "transparent",
+              })}
+            >
+              <AppIcon name={META[name].icon} size={26} color={tc.foreground} filled={active} />
+              <Text style={{ fontSize: 16, color: tc.foreground, fontWeight: active ? "700" : "500" }}>{META[name].label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+
+  // Narrow: floating frosted-glass pill.
+  return (
+    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          height: 60,
+          paddingHorizontal: 8,
+          borderRadius: 30,
+          overflow: "hidden",
+          borderColor: tc.border,
+          borderWidth: StyleSheet.hairlineWidth,
+        }}
+      >
+        <BlurView
+          tint={colorScheme === "dark" ? "dark" : "light"}
+          intensity={40}
+          style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "C0" }]}
+        />
+        {ORDER.map((name) => {
+          const active = name === activeName;
+          return (
+            <Pressable key={name} onPress={() => go(name)} hitSlop={4} style={{ width: 54, alignItems: "center", justifyContent: "center", paddingVertical: 8 }}>
+              <AppIcon name={META[name].icon} size={25} color={active ? tc.foreground : tc.muted} filled={active} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
