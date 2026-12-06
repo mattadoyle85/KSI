@@ -8,6 +8,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
 import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
+import { AssistantButton } from "@/features/assistant/AssistantButton";
 import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
 import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
@@ -66,9 +67,7 @@ export default function Home() {
           <Text className="font-display text-2xl text-foreground">Kingdom Seed</Text>
         </View>
         <View className="flex-row items-center gap-4">
-          <Pressable hitSlop={8} onPress={() => router.push("/assistant")}>
-            <AppIcon name="sparkles" size={23} color={tc.foreground} />
-          </Pressable>
+          <AssistantButton color={tc.foreground} />
           <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
             <View>
               <AppIcon name="bell" size={24} color={tc.foreground} />
