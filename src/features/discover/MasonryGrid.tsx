@@ -107,7 +107,7 @@ export function MasonryGrid({
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
-      contentContainerStyle={{ padding: contentPadding }}
+      contentContainerStyle={{ padding: contentPadding, paddingBottom: contentPadding + 100 }}
     >
       <View style={{ flexDirection: "row", gap: GAP }}>
         {cols.map((col, c) => (

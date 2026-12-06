@@ -52,7 +52,7 @@ function CampaignsList() {
   const live = useCampaignList();
   const campaigns = live ?? [sampleCampaign("camp-6"), sampleCampaign("camp-77")];
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110, gap: 12 }} showsVerticalScrollIndicator={false}>
       {campaigns.map((c) => {
         const pct = Math.min(100, Math.round((c.raised / c.goal) * 100));
         return (
@@ -79,7 +79,7 @@ function CharitiesList() {
     <FlatList
       data={data}
       keyExtractor={(c) => c.id}
-      contentContainerStyle={{ padding: 8 }}
+      contentContainerStyle={{ padding: 8, paddingBottom: 110 }}
       renderItem={({ item }) => (
         <Pressable
           className="flex-row items-center gap-3 px-4 py-3"
@@ -116,7 +116,7 @@ function StreamsGrid() {
       ? liveStreams.map((s) => ({ id: s.id, title: s.title, host: s.host.name, viewers: s.viewers }))
       : SAMPLE_STREAMS;
   return (
-    <ScrollView contentContainerStyle={{ padding: 12 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row flex-wrap -m-1">
         {streams.map((s) => (
           <View key={s.id} className="w-1/2 p-1">
@@ -153,7 +153,7 @@ function SearchResults({ query }: { query: string }) {
     return <Text className="text-muted px-4 py-8">No matches for “{query}”.</Text>;
   }
   return (
-    <ScrollView contentContainerStyle={{ paddingVertical: 8 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ paddingVertical: 8, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
       {results.people.length > 0 ? (
         <Text className="px-4 pt-3 pb-1 text-xs font-semibold uppercase text-muted">People</Text>
       ) : null}

@@ -1,29 +1,41 @@
 import { Tabs } from "expo-router";
-import { View } from "react-native";
+import { View, StyleSheet } from "react-native";
+import { BlurView } from "expo-blur";
+import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
-import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 
 /**
- * Bottom navigation matching the real app: Home · Search · Create(+) · Clips ·
- * Profile. Apple (SF Symbol) icons, vivid-mint active tint.
+ * Bottom navigation: Home · Search · Create(+) · Clips · Profile. A frosted-glass
+ * (blurred, translucent) bar that content scrolls under, with a neutral active
+ * tint (the theme foreground, not a brand color) — Instagram-style.
  */
 export default function TabsLayout() {
   const tc = useThemeColors();
+  const { colorScheme } = useColorScheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand.bright,
+        tabBarActiveTintColor: tc.foreground,
         tabBarInactiveTintColor: tc.muted,
         tabBarStyle: {
-          backgroundColor: tc.background,
+          position: "absolute",
+          backgroundColor: "transparent",
           borderTopColor: tc.border,
-          borderTopWidth: 1,
-          height: 88,
-          paddingTop: 8,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          elevation: 0,
+          height: 92,
+          paddingTop: 12,
         },
-        tabBarLabelStyle: { fontFamily: "Figtree_500Medium", fontSize: 11 },
+        tabBarBackground: () => (
+          <BlurView
+            tint={colorScheme === "dark" ? "dark" : "light"}
+            intensity={40}
+            style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "99" }]}
+          />
+        ),
+        tabBarLabelStyle: { fontFamily: "Figtree_500Medium", fontSize: 11, marginTop: 8 },
       }}
     >
       <Tabs.Screen
