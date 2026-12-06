@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { View, Text, Pressable, Share, Alert } from "react-native";
+import { View, Text, Pressable, Alert } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { ShareButton } from "@/components/ShareButton";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
@@ -117,15 +119,10 @@ export function PostCard({ item }: { item: FeedItem }) {
     }
   };
 
-  const onShare = async () => {
-    try {
-      await Share.share({
-        message: item.caption ? `${a.name}: ${item.caption}` : `${a.name} on Kingdom Seed`,
-      });
-      if (env.hasBackend && item.kind === "post") api.post(`/posts/${item.id}/share`).catch(() => {});
-    } catch {
-      /* user dismissed */
-    }
+  const shareLink = Linking.createURL(`p/${item.id}`);
+  const shareTitle = item.caption ? `${a.name}: ${item.caption}` : `${a.name} on Kingdom Seed`;
+  const onShared = () => {
+    if (env.hasBackend && item.kind === "post") api.post(`/posts/${item.id}/share`).catch(() => {});
   };
 
   const onDelete = () => {
@@ -186,7 +183,7 @@ export function PostCard({ item }: { item: FeedItem }) {
       <View className="flex-row items-center px-4 py-3 gap-5">
         <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
         <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
-        <Action icon="share" onPress={onShare} />
+        <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
         <SaveButton saved={saved} onPress={toggleSave} />
         <View className="flex-1" />
         <Pressable

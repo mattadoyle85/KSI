@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { View, KeyboardAvoidingView, Platform, type GestureResponderEvent } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
+import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StreamStage, StreamHostRow, StreamVideo } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
 import { ActionRail } from "@/components/ActionRail";
+import { ShareButton } from "@/components/ShareButton";
 import { HeartButton } from "@/features/feed/HeartButton";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useLiveChat } from "@/features/live/useLiveChat";
@@ -56,7 +58,18 @@ export default function LiveRoom() {
             { key: "give", icon: "give", label: "Give", gold: true, onPress: onGive },
             { key: "like", node: <HeartButton liked={liked} count={reactions} onPress={react} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: messages.length },
-            { key: "share", icon: "share", label: "Share" },
+            {
+              key: "share",
+              node: (
+                <ShareButton
+                  link={Linking.createURL(`live/${streamId}`)}
+                  title={`${stream.host?.name ?? "Live"} on Kingdom Seed`}
+                  color="#ffffff"
+                  size={30}
+                  label
+                />
+              ),
+            },
           ]}
         />
       </View>

@@ -1,11 +1,13 @@
 import { useRef, useState, useCallback } from "react";
 import { View, Text, Pressable, FlatList, useWindowDimensions, type ViewToken } from "react-native";
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { ActionRail } from "@/components/ActionRail";
 import { Avatar } from "@/components/Avatar";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { ShareButton } from "@/components/ShareButton";
 import { HeartButton } from "@/features/feed/HeartButton";
 import { SaveButton } from "@/features/feed/SaveButton";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
@@ -87,7 +89,18 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
             { key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) },
             { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: item.commentCount, onPress: () => router.push(`/comments/${item.id}`) },
-            { key: "share", icon: "share", label: "Share" },
+            {
+              key: "share",
+              node: (
+                <ShareButton
+                  link={Linking.createURL(`clip/${item.id}`)}
+                  title={`${item.author.handle} on Kingdom Seed`}
+                  color="#ffffff"
+                  size={30}
+                  label
+                />
+              ),
+            },
             { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} size={30} color="#ffffff" label /> },
           ]}
         />
