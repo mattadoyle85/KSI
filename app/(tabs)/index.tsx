@@ -12,6 +12,7 @@ import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { AssistantButton } from "@/features/assistant/AssistantButton";
 import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
+import { useUnreadDMs } from "@/features/messages/useMessages";
 import { useAuth } from "@/lib/auth";
 import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
 import type { FeedItem } from "@/features/feed/types";
@@ -27,6 +28,7 @@ export default function Home() {
   const wide = width >= WIDE_BREAKPOINT;
   const { items, loading, refreshing, refresh, loadMore, stories } = useFeed();
   const unread = useUnreadCount();
+  const dmUnread = useUnreadDMs();
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
@@ -84,6 +86,16 @@ export default function Home() {
               {unread > 0 ? (
                 <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
                   <Text className="text-white text-[10px] font-bold">{unread > 9 ? "9+" : unread}</Text>
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+          <Pressable hitSlop={8} onPress={() => router.push("/messages")} accessibilityLabel="Messages">
+            <View>
+              <AppIcon name="send" size={23} color={tc.foreground} />
+              {dmUnread > 0 ? (
+                <View className="absolute -top-1.5 -right-1.5 bg-danger rounded-full min-w-[16px] h-4 px-1 items-center justify-center">
+                  <Text className="text-white text-[10px] font-bold">{dmUnread > 9 ? "9+" : dmUnread}</Text>
                 </View>
               ) : null}
             </View>
