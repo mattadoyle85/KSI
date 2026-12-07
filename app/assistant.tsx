@@ -6,7 +6,7 @@
  * local script (src/features/assistant/engine.ts) — no backend AI yet, so a
  * banner says so. Honours light/dark and reduce-motion.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   View,
   Text,
@@ -15,10 +15,12 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  StyleSheet,
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
+  Easing,
   FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
@@ -26,6 +28,7 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
@@ -37,27 +40,78 @@ import { GREETING, reply, uid, type Block, type Message, type Step } from "@/fea
 
 const GREEN = colors.brand.bright;
 
+/* ---------------------------------------------------------------- bubbles */
+// beUI message-bubble look: round corners with a tail — the bottom corner on
+// the sender's own side tightens — and the surface pops out of that corner on
+// arrival. Solid (accent) for you, soft (card) for the assistant.
+const ROUND = 18;
+const TIGHT = 6;
+const BUBBLE_POP = { stiffness: 520, damping: 27, mass: 0.52 } as const;
+
+function bubbleRadii(mine: boolean) {
+  return mine
+    ? { borderTopLeftRadius: ROUND, borderBottomLeftRadius: ROUND, borderTopRightRadius: ROUND, borderBottomRightRadius: TIGHT }
+    : { borderTopRightRadius: ROUND, borderBottomRightRadius: ROUND, borderTopLeftRadius: ROUND, borderBottomLeftRadius: TIGHT };
+}
+
+function ChatBubble({ mine, tc, animateIn = false, children }: { mine: boolean; tc: ReturnType<typeof useThemeColors>; animateIn?: boolean; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const pop = animateIn && !reduce;
+  const scale = useSharedValue(pop ? 0.92 : 1);
+  const surfaceOp = useSharedValue(pop ? 0 : 1);
+  const contentOp = useSharedValue(pop ? 0 : 1);
+  useEffect(() => {
+    if (!pop) return;
+    scale.value = withSpring(1, BUBBLE_POP);
+    surfaceOp.value = withTiming(1, { duration: 120 });
+    contentOp.value = withDelay(40, withTiming(1, { duration: 120 }));
+  }, []);
+  const r = bubbleRadii(mine);
+  const surfaceStyle = useAnimatedStyle(() => ({ opacity: surfaceOp.value, transform: [{ scale: scale.value }] }));
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOp.value }));
+  return (
+    <View style={[{ maxWidth: 300, minWidth: 36, paddingHorizontal: 14, paddingVertical: 10, alignSelf: mine ? "flex-end" : "flex-start" }, r]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, r, { backgroundColor: mine ? GREEN : tc.card, transformOrigin: mine ? "100% 100%" : "0% 100%" }, surfaceStyle]}
+      />
+      <Animated.View style={contentStyle}>{children}</Animated.View>
+    </View>
+  );
+}
+
 /* ----------------------------------------------------------------- typing */
 
 function Dot({ i, color }: { i: number; color: string }) {
-  const v = useSharedValue(0);
+  const lift = useSharedValue(0);
   useEffect(() => {
-    v.value = withDelay(i * 150, withRepeat(withSequence(withTiming(1, { duration: 300 }), withTiming(0, { duration: 300 })), -1));
+    lift.value = withDelay(
+      i * 140,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 280, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 280, easing: Easing.in(Easing.quad) }),
+        ),
+        -1,
+      ),
+    );
   }, [i]);
-  const style = useAnimatedStyle(() => ({ opacity: 0.35 + v.value * 0.65, transform: [{ translateY: -v.value * 2 }] }));
-  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }, style]} />;
+  const style = useAnimatedStyle(() => ({ opacity: 0.4 + 0.6 * lift.value, transform: [{ translateY: -3 * lift.value }] }));
+  return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }, style]} />;
 }
 
 function Typing({ tc }: { tc: ReturnType<typeof useThemeColors> }) {
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
       <AssistantAvatar />
-      <View style={{ flexDirection: "row", gap: 4, backgroundColor: tc.card, borderRadius: 16, borderTopLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Dot i={0} color={tc.muted} />
-        <Dot i={1} color={tc.muted} />
-        <Dot i={2} color={tc.muted} />
-      </View>
-    </Animated.View>
+      <ChatBubble mine={false} tc={tc} animateIn>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 12 }}>
+          <Dot i={0} color={tc.muted} />
+          <Dot i={1} color={tc.muted} />
+          <Dot i={2} color={tc.muted} />
+        </View>
+      </ChatBubble>
+    </View>
   );
 }
 
@@ -195,9 +249,9 @@ function BlockView({
 }) {
   if (block.type === "text")
     return (
-      <View style={{ backgroundColor: tc.card, borderRadius: 16, borderTopLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 10, maxWidth: 320 }}>
+      <ChatBubble mine={false} tc={tc} animateIn>
         <TypeText text={block.text} color={tc.foreground} onTick={onTick} />
-      </View>
+      </ChatBubble>
     );
   if (block.type === "plan") return <PlanCard title={block.title} steps={block.steps} tc={tc} onTick={onTick} />;
   if (block.type === "campaign") return <CampaignCard id={block.id} reason={block.reason} tc={tc} />;
@@ -232,23 +286,23 @@ function MessageView({
   const mine = message.role === "user";
   if (mine)
     return (
-      <Animated.View entering={FadeInDown.springify().damping(18)} style={{ alignItems: "flex-end", paddingHorizontal: 16, marginTop: 12 }}>
-        <View style={{ backgroundColor: GREEN, borderRadius: 16, borderTopRightRadius: 4, paddingHorizontal: 14, paddingVertical: 10, maxWidth: 300 }}>
+      <View style={{ paddingHorizontal: 16, marginTop: 12 }}>
+        <ChatBubble mine tc={tc} animateIn>
           <Text style={{ color: colors.brand.deep, fontSize: 15, lineHeight: 22, fontWeight: "500" }}>
             {message.blocks[0].type === "text" ? message.blocks[0].text : ""}
           </Text>
-        </View>
-      </Animated.View>
+        </ChatBubble>
+      </View>
     );
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, marginTop: 12 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, marginTop: 12 }}>
       <AssistantAvatar />
       <View style={{ gap: 8, flex: 1 }}>
         {message.blocks.map((b, i) => (
           <BlockView key={i} block={b} tc={tc} onChip={onChip} onTick={onTick} />
         ))}
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
