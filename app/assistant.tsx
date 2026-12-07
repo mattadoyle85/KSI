@@ -37,6 +37,7 @@ import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { RunCard } from "@/features/assistant/RunCard";
+import { PartnerCard } from "@/features/assistant/PartnerCard";
 import { GREETING, reply, uid, type Block, type Message, type Step } from "@/features/assistant/engine";
 
 const GREEN = colors.brand.bright;
@@ -256,6 +257,7 @@ function BlockView({
     );
   if (block.type === "plan") return <PlanCard title={block.title} steps={block.steps} tc={tc} onTick={onTick} />;
   if (block.type === "run") return <RunCard title={block.title} steps={block.steps} campaignId={block.campaignId} amount={block.amount} tc={tc} onTick={onTick} />;
+  if (block.type === "partner") return <PartnerCard campaignId={block.campaignId} tiers={block.tiers} tc={tc} onTick={onTick} />;
   if (block.type === "campaign") return <CampaignCard id={block.id} reason={block.reason} tc={tc} />;
   if (block.type === "chips")
     return (

@@ -11,6 +11,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Eye,
   FileText,
   Film,
@@ -73,7 +74,8 @@ export type IconName =
   | "smile"
   | "link"
   | "mail"
-  | "sparkles";
+  | "sparkles"
+  | "crown";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -109,4 +111,5 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   link: Link,
   mail: Mail,
   sparkles: Sparkles,
+  crown: Crown,
 };
