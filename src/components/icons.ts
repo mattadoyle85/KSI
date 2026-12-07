@@ -5,6 +5,7 @@
  */
 import {
   BadgeCheck,
+  Ban,
   Bell,
   Bookmark,
   Camera,
@@ -35,6 +36,7 @@ import {
   Share2,
   Smile,
   Sparkles,
+  Trash2,
   User,
   VolumeX,
   X,
@@ -75,7 +77,9 @@ export type IconName =
   | "link"
   | "mail"
   | "sparkles"
-  | "crown";
+  | "crown"
+  | "block"
+  | "trash";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -112,4 +116,6 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   mail: Mail,
   sparkles: Sparkles,
   crown: Crown,
+  block: Ban,
+  trash: Trash2,
 };
