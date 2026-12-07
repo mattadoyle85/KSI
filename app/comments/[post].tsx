@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
+import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ShareSheet } from "@/components/ShareSheet";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
@@ -84,6 +86,9 @@ export default function Comments() {
   const inputRef = useRef<TextInput>(null);
 
   const me: Author = { id: user?.id ?? "me", name: user?.name ?? "You", handle: "you" };
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareLink = Linking.createURL(`p/${postId}`);
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
 
   const send = () => {
     const body = text.trim();
@@ -98,17 +103,21 @@ export default function Comments() {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
-      {/* Grabber + title */}
-      <View className="items-center pt-2">
-        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
-      </View>
-      <View className="flex-row items-center justify-center h-12 border-b border-border">
-        <Text className="font-semibold text-base text-foreground">Comments</Text>
-        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} style={{ position: "absolute", right: 16 }}>
-          <AppIcon name="close" size={22} color={tc.foreground} />
-        </Pressable>
-      </View>
+    <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }}>
+      {/* Tap the area above the sheet to dismiss, Instagram-style. */}
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close comments" />
+      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
+        <KeyboardAvoidingView className="bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ height: "92%", borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: "hidden" }}>
+          {/* Grabber + title */}
+          <View className="items-center pt-2">
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
+          </View>
+          <View className="flex-row items-center justify-center h-12 border-b border-border">
+            <Text className="font-semibold text-base text-foreground">Comments</Text>
+            <Pressable hitSlop={8} onPress={() => setShareOpen(true)} style={{ position: "absolute", right: 16 }} accessibilityLabel="Share this post">
+              <AppIcon name="send" size={22} color={tc.foreground} />
+            </Pressable>
+          </View>
 
       {/* Pinned post caption */}
       {item?.caption ? (
@@ -172,7 +181,10 @@ export default function Comments() {
           </Pressable>
         ) : null}
       </View>
-      <View style={{ height: insets.bottom + 8 }} />
-    </KeyboardAvoidingView>
+          <View style={{ height: insets.bottom + 8 }} />
+        </KeyboardAvoidingView>
+      </View>
+      <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} link={shareLink} title={item?.caption ?? "A post on Kingdom Seed"} />
+    </View>
   );
 }
