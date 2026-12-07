@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { View, Text, Pressable, Alert } from "react-native";
+import { View, Text, Pressable, Alert, StyleSheet } from "react-native";
 import { Image } from "expo-image";
+import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay, runOnJS } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
@@ -22,16 +24,36 @@ import type { FeedItem } from "./types";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
-/** The media block (contained portrait, rounded) with sound toggle + overlays. */
-function Media({ item }: { item: FeedItem }) {
+/**
+ * The media block (contained portrait, rounded) with sound toggle + overlays.
+ * On posts, double-tapping the media likes it (Instagram-style — always likes,
+ * never unlikes) and plays a heart burst. onDoubleLike is omitted for kinds
+ * where a single tap navigates (live/campaign).
+ */
+function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => void }) {
   const [muted, setMuted] = useState(true);
   const videoUrl = item.kind === "post" ? item.videoUrl : undefined;
   const uri = item.kind === "post" ? item.imageUrl : item.kind === "live" ? item.thumbnailUrl : undefined;
   const isVideoish = item.kind === "live" || !!videoUrl;
   const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
 
-  return (
-    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onPress}>
+  // Heart burst overlay (double-tap feedback).
+  const scale = useSharedValue(0);
+  const opacity = useSharedValue(0);
+  const burstStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
+  const playBurst = () => {
+    scale.value = 0;
+    opacity.value = 1;
+    scale.value = withSequence(withSpring(1, { damping: 11, stiffness: 190 }), withDelay(320, withTiming(1.22, { duration: 160 })));
+    opacity.value = withDelay(360, withTiming(0, { duration: 220 }));
+  };
+  const fireDouble = () => {
+    onDoubleLike?.();
+    playBurst();
+  };
+
+  const inner = (
+    <>
       {videoUrl ? (
         <VideoPlayer url={videoUrl} poster={uri} muted={muted} style={{ width: "100%", height: "100%" }} />
       ) : uri ? (
@@ -58,17 +80,55 @@ function Media({ item }: { item: FeedItem }) {
         </View>
       ) : null}
 
-      {isVideoish ? (
-        <Pressable
-          className="absolute bottom-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
-          onPress={() => setMuted((m) => !m)}
-        >
-          <AppIcon name="mute" size={18} color="#fff" filled />
-        </Pressable>
+      {onDoubleLike ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.burst, burstStyle]}>
+          <AppIcon name="heart" size={94} color="#fff" filled />
+        </Animated.View>
       ) : null}
+    </>
+  );
+
+  const muteBtn = isVideoish ? (
+    <Pressable
+      className="absolute bottom-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
+      onPress={() => setMuted((m) => !m)}
+    >
+      <AppIcon name="mute" size={18} color="#fff" filled />
+    </Pressable>
+  ) : null;
+
+  // Posts: double-tap to like. Mute button lives outside the gesture so its
+  // own taps aren't read as likes.
+  if (onDoubleLike) {
+    const doubleTap = Gesture.Tap().numberOfTaps(2).maxDelay(260).onStart(() => runOnJS(fireDouble)());
+    return (
+      <View className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }}>
+        <GestureDetector gesture={doubleTap}>
+          <View style={StyleSheet.absoluteFill}>{inner}</View>
+        </GestureDetector>
+        {muteBtn}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onPress}>
+      {inner}
+      {muteBtn}
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  burst: {
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 3 },
+  },
+});
 
 function Action({ icon, count, active, activeColor, onPress }: { icon: IconName; count?: number; active?: boolean; activeColor?: string; onPress?: () => void }) {
   const tc = useThemeColors();
@@ -105,6 +165,11 @@ export function PostCard({ item }: { item: FeedItem }) {
       setLiked(!next);
       setLikeCount((c) => Math.max(0, c + (next ? -1 : 1)));
     }
+  };
+
+  // Double-tap on the media always likes (never unlikes), Instagram-style.
+  const likeOnDoubleTap = () => {
+    if (!liked) toggleLike();
   };
 
   const toggleSave = async () => {
@@ -177,7 +242,7 @@ export function PostCard({ item }: { item: FeedItem }) {
         </Pressable>
       </View>
 
-      <Media item={item} />
+      <Media item={item} onDoubleLike={item.kind === "post" ? likeOnDoubleTap : undefined} />
 
       {/* Action row: like / comment / share / save ........ Give */}
       <View className="flex-row items-center px-4 py-3 gap-5">
