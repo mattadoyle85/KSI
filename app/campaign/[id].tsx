@@ -7,6 +7,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money, compact, colorFromId } from "@/lib/format";
 import { useCampaign } from "@/features/give/useCampaigns";
+import { GoalLiquid } from "@/features/give/GoalLiquid";
 import { confirmReport } from "@/features/social/report";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -66,20 +67,25 @@ export default function CampaignDetail() {
 
           {/* Progress card */}
           <View className="bg-foreground/5 border border-border rounded-2xl p-4 gap-3">
-            <Text className="text-2xl">
-              <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
-              <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
-            </Text>
-            <View className="h-2 rounded-full bg-border overflow-hidden">
-              <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
-            </View>
-            <View className="flex-row gap-4">
-              <Text className="text-muted">
-                <Text className="font-bold text-foreground">{compact(c.donors)}</Text> donors
-              </Text>
-              <Text className="text-muted">
-                <Text className="font-bold text-foreground">{pct}%</Text> funded
-              </Text>
+            <View className="flex-row items-center gap-4">
+              <View className="flex-1 gap-3">
+                <Text className="text-2xl">
+                  <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
+                  <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
+                </Text>
+                <View className="h-2 rounded-full bg-border overflow-hidden">
+                  <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
+                </View>
+                <View className="flex-row gap-4">
+                  <Text className="text-muted">
+                    <Text className="font-bold text-foreground">{compact(c.donors)}</Text> donors
+                  </Text>
+                  <Text className="text-muted">
+                    <Text className="font-bold text-foreground">{pct}%</Text> funded
+                  </Text>
+                </View>
+              </View>
+              <GoalLiquid pct={c.goal > 0 ? c.raised / c.goal : 0} label="funded" />
             </View>
             <View className="flex-row gap-3 mt-1">
               <Pressable
