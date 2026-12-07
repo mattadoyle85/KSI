@@ -14,7 +14,8 @@ export type Block =
   | { type: "campaign"; id: string; reason: string }
   | { type: "chips"; items: string[] }
   | { type: "run"; title: string; steps: string[]; campaignId: string; amount: number }
-  | { type: "partner"; campaignId: string; tiers: number[] };
+  | { type: "partner"; campaignId: string; tiers: number[] }
+  | { type: "settings" };
 
 export type Role = "user" | "assistant";
 export type Message = { id: string; role: Role; blocks: Block[] };
@@ -55,6 +56,14 @@ const INTENTS: Intent[] = [
         text: "Beautiful — becoming a monthly partner means your gift keeps going, month after month. Pick a level and hold to confirm.",
       },
       { type: "partner", campaignId: "camp-1", tiers: [10, 25, 50, 100] },
+    ],
+  },
+  {
+    // Preferences / settings: reminders, receipts, prayer prompts, appearance.
+    match: (q) => /\bsettings?\b|preferences?|\breminders?\b|notifications?|\btheme\b|appearance|dark mode|light mode/.test(q),
+    blocks: () => [
+      { type: "text", text: "Here are your preferences — changes save as you make them." },
+      { type: "settings" },
     ],
   },
   {
@@ -103,7 +112,7 @@ const INTENTS: Intent[] = [
         type: "text",
         text: "Kingdom Seed keeps no share of your gift. The only cost is card processing — Stripe's 2.9% + 30¢ — and it's shown to you before you confirm. Everything else reaches the campaign. You can give once or set up a monthly gift, and you'll get a receipt every time.",
       },
-      { type: "chips", items: ["Find a campaign to support", "Become a monthly partner"] },
+      { type: "chips", items: ["Find a campaign to support", "Become a monthly partner", "Adjust my preferences"] },
     ],
   },
   {

@@ -38,6 +38,7 @@ import { money } from "@/lib/format";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { RunCard } from "@/features/assistant/RunCard";
 import { PartnerCard } from "@/features/assistant/PartnerCard";
+import { SettingsCard } from "@/features/assistant/SettingsCard";
 import { WelcomeHero } from "@/features/assistant/WelcomeHero";
 import { GREETING, STARTERS, reply, uid, type Block, type Message, type Step } from "@/features/assistant/engine";
 
@@ -259,6 +260,7 @@ function BlockView({
   if (block.type === "plan") return <PlanCard title={block.title} steps={block.steps} tc={tc} onTick={onTick} />;
   if (block.type === "run") return <RunCard title={block.title} steps={block.steps} campaignId={block.campaignId} amount={block.amount} tc={tc} onTick={onTick} />;
   if (block.type === "partner") return <PartnerCard campaignId={block.campaignId} tiers={block.tiers} tc={tc} onTick={onTick} />;
+  if (block.type === "settings") return <SettingsCard tc={tc} />;
   if (block.type === "campaign") return <CampaignCard id={block.id} reason={block.reason} tc={tc} />;
   if (block.type === "chips")
     return (
