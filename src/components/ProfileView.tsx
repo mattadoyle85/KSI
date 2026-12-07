@@ -119,7 +119,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                   name={t === "grid" ? "grid" : t === "clips" ? "clips" : "bookmark"}
                   size={24}
                   color={active ? tc.foreground : tc.muted}
-                  filled={active}
+                  strokeWidth={active ? 2.4 : 2}
                 />
                 {active ? (
                   <View

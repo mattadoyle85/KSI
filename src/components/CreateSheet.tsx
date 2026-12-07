@@ -25,7 +25,7 @@ import { useThemeColors } from "@/theme/useTheme";
 
 const OPTIONS: { key: string; label: string; icon: IconName; href: string }[] = [
   { key: "post", label: "Post", icon: "grid", href: "/create/post" },
-  { key: "story", label: "Story", icon: "camera", href: "/create/post" },
+  { key: "story", label: "Story", icon: "camera", href: "/create/story" },
   { key: "clip", label: "Clip", icon: "clips", href: "/create/clip" },
   { key: "live", label: "Live", icon: "live", href: "/create/live" },
   { key: "fundraiser", label: "Fundraiser", icon: "give", href: "/organisations" },

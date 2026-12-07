@@ -1,0 +1,165 @@
+/**
+ * Story creation — a full-screen composer, Instagram-style. Start from a photo
+ * or video from your library, or a text story on an on-brand gradient. Add a
+ * line of text, then share it to "Your story" (a send pill at the bottom). The
+ * story is saved to the in-memory store so it's viewable from the rail straight
+ * away; a real backend upload can slot in where noted.
+ */
+import { useRef, useState } from "react";
+import { View, Text, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { Avatar } from "@/components/Avatar";
+import { AppIcon } from "@/components/AppIcon";
+import { VideoPlayer } from "@/components/VideoPlayer";
+import { colors } from "@/theme/colors";
+import { useAuth } from "@/lib/auth";
+import { pickMedia, type PickedMedia } from "@/features/create/upload";
+import { StoryBg } from "@/features/stories/StoryBg";
+import { addMyStory, STORY_GRADIENTS, STORY_TEXT_COLORS } from "@/features/stories/draft";
+
+export default function CreateStory() {
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const me = { id: user?.id ?? "demo", name: user?.name ?? "You", handle: "you" };
+  const [media, setMedia] = useState<PickedMedia | null>(null);
+  const [bg, setBg] = useState(0);
+  const [color, setColor] = useState(0);
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  const inputRef = useRef<TextInput>(null);
+
+  const textColor = STORY_TEXT_COLORS[color];
+  const canShare = !!media || text.trim().length > 0;
+
+  const addMedia = async () => {
+    try {
+      const picked = await pickMedia("all");
+      if (picked) {
+        setMedia(picked);
+        setEditing(false);
+      }
+    } catch {
+      Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
+    }
+  };
+
+  const share = () => {
+    if (!canShare) return;
+    // A real build would upload media here (see features/create/upload) and
+    // post the story; the demo saves it locally so it's immediately viewable.
+    if (media) {
+      addMyStory({ kind: media.type, uri: media.uri, text: text.trim() || undefined, textColor });
+    } else {
+      addMyStory({ kind: "text", bg: STORY_GRADIENTS[bg], text: text.trim(), textColor });
+    }
+    // Back to the feed — the new "Your story" ring is the confirmation.
+    router.replace("/(tabs)");
+  };
+
+  const focusText = () => {
+    setEditing(true);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  return (
+    <View className="flex-1 bg-black">
+      {/* Backdrop: media, or a gradient for text stories */}
+      {media ? (
+        media.type === "video" ? (
+          <VideoPlayer url={media.uri} muted={false} style={StyleSheet.absoluteFill} />
+        ) : (
+          <Image source={{ uri: media.uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
+        )
+      ) : (
+        <StoryBg colors={STORY_GRADIENTS[bg]} />
+      )}
+
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        {/* Top bar */}
+        <View className="flex-row items-center justify-between px-3" style={{ paddingTop: insets.top + 6 }}>
+          <Pressable hitSlop={10} onPress={() => router.back()} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+            <AppIcon name="close" size={24} color="#fff" />
+          </Pressable>
+          <View className="flex-row gap-2">
+            <Pressable hitSlop={10} onPress={focusText} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+              <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
+            </Pressable>
+            <Pressable hitSlop={10} onPress={addMedia} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+              <AppIcon name="image" size={22} color="#fff" />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Centre: the editable story text */}
+        <Pressable className="flex-1 items-center justify-center px-8" onPress={focusText}>
+          {editing || text.length > 0 ? (
+            <TextInput
+              ref={inputRef}
+              value={text}
+              onChangeText={setText}
+              onBlur={() => setEditing(false)}
+              placeholder={media ? "Add a caption…" : "Type something…"}
+              placeholderTextColor={media ? "rgba(255,255,255,0.7)" : textColor + "99"}
+              multiline
+              style={{
+                color: textColor,
+                fontSize: 30,
+                lineHeight: 38,
+                fontWeight: "800",
+                textAlign: "center",
+                textShadowColor: "rgba(0,0,0,0.35)",
+                textShadowRadius: 10,
+                width: "100%",
+              }}
+            />
+          ) : (
+            <Animated.View entering={FadeIn} className="items-center gap-2">
+              <AppIcon name={media ? "smile" : "create"} size={30} color="rgba(255,255,255,0.85)" />
+              <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{media ? "Tap to add text" : "Tap to type, or add a photo"}</Text>
+            </Animated.View>
+          )}
+        </Pressable>
+
+        {/* Tool rows */}
+        <View style={{ paddingBottom: insets.bottom + 10, gap: 14 }}>
+          {/* Text colours (shown while typing) */}
+          {editing || text.length > 0 ? (
+            <View className="flex-row justify-center gap-3">
+              {STORY_TEXT_COLORS.map((c, idx) => (
+                <Pressable key={c} onPress={() => setColor(idx)} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: idx === color ? 3 : 2, borderColor: idx === color ? colors.brand.bright : "rgba(255,255,255,0.6)" }} />
+              ))}
+            </View>
+          ) : null}
+
+          {/* Background swatches (text stories only) */}
+          {!media ? (
+            <View className="flex-row justify-center gap-3 px-4">
+              {STORY_GRADIENTS.map((g, idx) => (
+                <Pressable key={g.join()} onPress={() => setBg(idx)} style={{ width: 34, height: 34, borderRadius: 17, overflow: "hidden", borderWidth: idx === bg ? 3 : 0, borderColor: "#fff" }}>
+                  <StoryBg colors={g} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          {/* Share to Your story */}
+          <View className="flex-row items-center justify-end px-4 pt-1">
+            <Pressable
+              onPress={share}
+              disabled={!canShare}
+              className="flex-row items-center gap-2.5 rounded-full pl-1.5 pr-4 py-1.5"
+              style={{ backgroundColor: canShare ? "#fff" : "rgba(255,255,255,0.4)" }}
+            >
+              <Avatar author={me} size={34} ring="none" />
+              <Text style={{ color: colors.brand.deep, fontWeight: "800", fontSize: 15 }}>Your story</Text>
+              <AppIcon name="send" size={18} color={colors.brand.deep} filled />
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
