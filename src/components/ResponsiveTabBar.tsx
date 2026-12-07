@@ -7,7 +7,7 @@
  * Both honour the active route and the light/dark theme.
  */
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
@@ -20,6 +20,33 @@ import { useThemeColors } from "@/theme/useTheme";
 
 export const WIDE_BREAKPOINT = 1000;
 export const RAIL_WIDTH = 240;
+
+/**
+ * Web-only "liquid glass": an SVG displacement filter that refracts (warps) the
+ * content behind the nav pill, applied via backdrop-filter, plus saturation so
+ * colours bleed through. Injected once. Where backdrop url() filters aren't
+ * supported (e.g. some Safari builds) it degrades to the blur+saturate glass.
+ */
+function injectGlassCss() {
+  if (Platform.OS !== "web" || typeof document === "undefined") return;
+  if (document.getElementById("ksi-glass-defs")) return;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("id", "ksi-glass-defs");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+  svg.innerHTML = `
+    <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
+      <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
+      <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  document.body.appendChild(svg);
+  const style = document.createElement("style");
+  style.id = "ksi-glass-style";
+  style.textContent = `#ksi-nav-glass{backdrop-filter:blur(13px) saturate(185%) brightness(1.05) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(13px) saturate(185%) brightness(1.05)!important;}`;
+  document.head.appendChild(style);
+}
+injectGlassCss();
 
 const META: Record<string, { icon: IconName; label: string }> = {
   index: { icon: "home", label: "Home" },
@@ -138,14 +165,19 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 8,
           borderRadius: 30,
           overflow: "hidden",
-          borderColor: tc.border,
-          borderWidth: StyleSheet.hairlineWidth,
+          // No border line — the glass reads from its own refraction + a soft
+          // specular edge and a lift shadow instead.
+          ...Platform.select({
+            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.45), inset 0 -1px 1.5px rgba(0,0,0,0.10), 0 10px 34px rgba(0,0,0,0.20)" },
+            default: { shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
+          }),
         }}
       >
         <BlurView
           tint={colorScheme === "dark" ? "dark" : "light"}
-          intensity={40}
-          style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "C0" }]}
+          intensity={64}
+          nativeID="ksi-nav-glass"
+          style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "40" }]}
         />
         {ORDER.map((name) => {
           const active = name === activeName;
