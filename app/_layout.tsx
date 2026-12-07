@@ -48,6 +48,7 @@ function RootNavigator() {
         <Stack.Screen name="messages/[id]" />
         <Stack.Screen name="messages/new" options={{ presentation: "modal" }} />
         <Stack.Screen name="create/post" options={{ presentation: "modal" }} />
+        <Stack.Screen name="create/story" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="create/clip" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="create/live" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />

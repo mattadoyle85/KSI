@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
+import { useMyStory } from "@/features/stories/draft";
 import type { Author, Story } from "./types";
 
 /** A soft fade at the left/right edge of the rail, so stories melt off the edge
@@ -33,6 +34,7 @@ function EdgeFade({ side, color }: { side: "left" | "right"; color: string }) {
  */
 export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
   const tc = useThemeColors();
+  const { has: hasMyStory } = useMyStory();
   if (!me && !stories.length) return null;
   return (
     <View className="py-3 border-b border-border">
@@ -42,15 +44,21 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
         contentContainerClassName="px-4 gap-4"
       >
         {me ? (
-          <Pressable className="items-center w-16" onPress={() => router.push("/create/post")}>
+          <Pressable
+            className="items-center w-16"
+            onPress={() => router.push(hasMyStory ? "/story/me" : "/create/story")}
+          >
             <View>
-              <Avatar author={me} size={60} ring="none" />
-              <View
+              <Avatar author={me} size={60} ring={hasMyStory ? "brand" : "none"} />
+              {/* The + badge always opens the creator (even when you already have a story). */}
+              <Pressable
+                hitSlop={6}
+                onPress={() => router.push("/create/story")}
                 className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center"
                 style={{ backgroundColor: colors.brand.bright, borderWidth: 2, borderColor: tc.background }}
               >
                 <AppIcon name="create" size={12} color={colors.brand.deep} strokeWidth={3} />
-              </View>
+              </Pressable>
             </View>
             <Text numberOfLines={1} className="text-xs font-medium text-foreground mt-1.5 w-full text-center">
               Your story
