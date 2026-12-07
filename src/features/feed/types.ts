@@ -29,6 +29,8 @@ export type FeedItemBase = {
 export type PostItem = FeedItemBase & {
   kind: "post";
   imageUrl?: string;
+  /** Multiple images → a swipeable carousel (falls back to imageUrl when 0–1). */
+  images?: string[];
   mediaType?: "image" | "video";
   videoUrl?: string;
   thumbnailUrl?: string;

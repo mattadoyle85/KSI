@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Pressable, TextInput, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, Pressable, TextInput, ScrollView, Alert, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
 import { EmojiPicker } from "@/features/emoji/EmojiPicker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -10,29 +10,43 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
-import { pickMedia, uploadVideo, uploadImage, createPost, type PickedMedia } from "@/features/create/upload";
+import { pickMedia, pickImages, uploadVideo, uploadImage, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function CreatePost() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const [media, setMedia] = useState<PickedMedia | null>(null);
+  const [media, setMedia] = useState<PickedMedia[]>([]);
+  const [cw, setCw] = useState(0);
+  const [page, setPage] = useState(0);
   const [caption, setCaption] = useState("");
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
   const [busy, setBusy] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
 
-  const hasMedia = !!media;
+  const isVideo = media[0]?.type === "video";
+  const hasMedia = media.length > 0;
   const canPost = (hasMedia || caption.trim().length > 0) && !busy;
 
-  const addMedia = async () => {
+  const addPhotos = async () => {
     try {
-      const picked = await pickMedia("all");
-      if (picked) setMedia(picked);
+      const imgs = await pickImages(10);
+      if (imgs.length) setMedia((prev) => [...prev.filter((m) => m.type === "image"), ...imgs].slice(0, 10));
     } catch {
       Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
     }
   };
+
+  const addVideo = async () => {
+    try {
+      const v = await pickMedia("videos");
+      if (v) setMedia([v]);
+    } catch {
+      Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
+    }
+  };
+
+  const removeAt = (i: number) => setMedia((prev) => prev.filter((_, j) => j !== i));
 
   const post = async () => {
     if (!env.hasBackend) {
@@ -41,12 +55,12 @@ export default function CreatePost() {
     }
     setBusy(true);
     try {
-      if (media?.type === "video") {
-        const uploadId = await uploadVideo(media);
+      if (isVideo) {
+        const uploadId = await uploadVideo(media[0]);
         await createPost({ caption: caption.trim() || undefined, uploadId, visibility: audience === "Everyone" ? "public" : "followers" });
-      } else if (media?.type === "image") {
-        const url = await uploadImage(media);
-        await createPost({ caption: caption.trim() || undefined, mediaUrl: url, mediaType: "image" });
+      } else if (media.length) {
+        const urls = await Promise.all(media.map((m) => uploadImage(m)));
+        await createPost({ caption: caption.trim() || undefined, mediaUrl: urls[0], mediaUrls: urls, mediaType: "image" });
       } else {
         await createPost({ caption: caption.trim() || undefined });
       }
@@ -74,35 +88,65 @@ export default function CreatePost() {
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
         {/* Media */}
-        {media ? (
-          <View className="rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }}>
-            {media.type === "video" ? (
-              <VideoPlayer url={media.uri} muted style={{ width: "100%", height: "100%" }} />
+        {hasMedia ? (
+          <View className="rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onLayout={(e) => setCw(e.nativeEvent.layout.width)}>
+            {isVideo ? (
+              <VideoPlayer url={media[0]?.uri ?? ""} muted style={{ width: "100%", height: "100%" }} />
             ) : (
-              <Image source={{ uri: media.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                style={StyleSheet.absoluteFill}
+                scrollEventThrottle={16}
+                onScroll={(e) => {
+                  if (cw > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / cw));
+                }}
+              >
+                {media.map((m, i) => (
+                  <Image key={i} source={{ uri: m.uri }} style={{ width: cw || 1, height: "100%" }} contentFit="cover" />
+                ))}
+              </ScrollView>
             )}
-            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" onPress={() => setMedia(null)}>
+
+            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" onPress={() => removeAt(isVideo ? 0 : page)}>
               <AppIcon name="close" size={18} color="#fff" />
             </Pressable>
+
+            {!isVideo && media.length > 1 ? (
+              <>
+                <View style={{ position: "absolute", top: 12, left: 12, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>{page + 1}/{media.length}</Text>
+                </View>
+                <View pointerEvents="none" style={{ position: "absolute", bottom: 10, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 }}>
+                  {media.map((_, i) => (
+                    <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? "#fff" : "rgba(255,255,255,0.5)" }} />
+                  ))}
+                </View>
+              </>
+            ) : null}
+
+            {!isVideo ? (
+              <Pressable className="absolute bottom-3 right-3 bg-black/55 rounded-full pl-2 pr-3 h-8 flex-row items-center gap-1" onPress={addPhotos}>
+                <AppIcon name="create" size={14} color="#fff" strokeWidth={3} />
+                <Text className="text-white text-xs font-semibold">Add</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
-          <Pressable
-            className="rounded-2xl items-center justify-center gap-3 border border-dashed border-border"
-            style={{ aspectRatio: 4 / 5 }}
-            onPress={addMedia}
-          >
-            <View className="flex-row gap-6">
-              <View className="items-center gap-1">
+          <View className="rounded-2xl items-center justify-center gap-3 border border-dashed border-border" style={{ aspectRatio: 4 / 5 }}>
+            <View className="flex-row gap-8">
+              <Pressable className="items-center gap-1" onPress={addPhotos}>
                 <AppIcon name="image" size={30} color={colors.brand.bright} />
-                <Text className="text-muted text-xs">Photo</Text>
-              </View>
-              <View className="items-center gap-1">
+                <Text className="text-muted text-xs">Photos</Text>
+              </Pressable>
+              <Pressable className="items-center gap-1" onPress={addVideo}>
                 <AppIcon name="clips" size={30} color={colors.brand.bright} />
                 <Text className="text-muted text-xs">Video</Text>
-              </View>
+              </Pressable>
             </View>
-            <Text className="text-muted">Add a photo or video</Text>
-          </Pressable>
+            <Text className="text-muted">Add photos or a video</Text>
+          </View>
         )}
 
         {/* Caption */}
