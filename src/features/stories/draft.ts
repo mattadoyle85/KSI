@@ -61,3 +61,34 @@ export function useMyStory() {
   );
   return { frames, has: frames.length > 0 };
 }
+
+/**
+ * Which authors' stories you've viewed this session — so the rail ring greys
+ * out (seen) after you open one, Instagram-style. No backend yet.
+ */
+const SEEN = new Set<string>();
+let seenVersion = 0;
+const seenListeners = new Set<() => void>();
+
+export function markStorySeen(authorId: string) {
+  if (!authorId || SEEN.has(authorId)) return;
+  SEEN.add(authorId);
+  seenVersion++;
+  seenListeners.forEach((l) => l());
+}
+
+export function isStorySeen(authorId: string) {
+  return SEEN.has(authorId);
+}
+
+/** Subscribe the rail to seen-state changes (returns a version counter). */
+export function useSeenStories() {
+  return useSyncExternalStore(
+    (cb) => {
+      seenListeners.add(cb);
+      return () => seenListeners.delete(cb);
+    },
+    () => seenVersion,
+    () => seenVersion,
+  );
+}

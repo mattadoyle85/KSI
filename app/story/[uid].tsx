@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { StoryBg } from "@/features/stories/StoryBg";
-import { useMyStory } from "@/features/stories/draft";
+import { useMyStory, markStorySeen } from "@/features/stories/draft";
 import { colors } from "@/theme/colors";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -74,6 +74,11 @@ export default function StoryViewer() {
   }, [isMe, mine.frames, fetched]);
 
   const author: Author | null = isMe ? { id: user?.id ?? "demo", name: user?.name ?? "Your story", handle: "you" } : fetchedAuthor;
+
+  // Opening someone's story marks it seen, so the rail ring greys out.
+  useEffect(() => {
+    if (!isMe && authorUid) markStorySeen(authorUid);
+  }, [isMe, authorUid]);
 
   // Auto-advance with a progress bar.
   useEffect(() => {
