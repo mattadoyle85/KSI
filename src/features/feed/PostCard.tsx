@@ -8,6 +8,7 @@ import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { ShareButton } from "@/components/ShareButton";
+import { PostMenuSheet } from "@/components/PostMenuSheet";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
@@ -149,6 +150,7 @@ export function PostCard({ item }: { item: FeedItem }) {
   const [likeCount, setLikeCount] = useState(item.prayerCount);
   const [saved, setSaved] = useState(!!item.saved);
   const [deleted, setDeleted] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
   const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
 
@@ -209,16 +211,23 @@ export function PostCard({ item }: { item: FeedItem }) {
     ]);
   };
 
-  const onMore = () => {
-    if (isOwn) {
-      Alert.alert("Post options", undefined, [
-        { text: "Delete post", style: "destructive", onPress: onDelete },
-        { text: "Cancel", style: "cancel" },
-      ]);
-    } else {
-      const kind = item.kind === "campaign" ? "campaign" : "post";
-      confirmReport(kind, item.id, item.kind === "campaign" ? "this campaign" : "this post");
-    }
+  const onReport = () => {
+    const kind = item.kind === "campaign" ? "campaign" : "post";
+    confirmReport(kind, item.id, item.kind === "campaign" ? "this campaign" : "this post");
+  };
+
+  const onBlock = () => {
+    Alert.alert(`Block ${a.name}?`, `They won't be able to find your profile or posts, and you won't see theirs. They won't be told.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Block",
+        style: "destructive",
+        onPress: () => {
+          setDeleted(true); // hide their post from the feed straight away
+          if (env.hasBackend && item.kind === "post") api.post(`/users/${a.id}/block`).catch(() => {});
+        },
+      },
+    ]);
   };
 
   if (deleted) return null;
@@ -237,7 +246,7 @@ export function PostCard({ item }: { item: FeedItem }) {
           </View>
           <Text className="text-xs text-muted">{relativeTime(item.createdAt)}</Text>
         </Pressable>
-        <Pressable hitSlop={8} onPress={onMore}>
+        <Pressable hitSlop={8} onPress={() => setMenuOpen(true)}>
           <AppIcon name="more" size={22} color={tc.foreground} />
         </Pressable>
       </View>
@@ -282,6 +291,17 @@ export function PostCard({ item }: { item: FeedItem }) {
           </Pressable>
         ) : null}
       </View>
+
+      <PostMenuSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        link={shareLink}
+        isOwn={isOwn}
+        authorName={a.name}
+        onReport={onReport}
+        onBlock={onBlock}
+        onDelete={onDelete}
+      />
     </View>
   );
 }
