@@ -11,13 +11,16 @@ export function AppIcon({
   size = 24,
   color,
   filled,
+  strokeWidth = 2,
 }: {
   name: IconName;
   size?: number;
   color?: ColorValue;
   filled?: boolean;
+  /** Outline weight; bump it slightly for an emphasised (e.g. active) icon. */
+  strokeWidth?: number;
 }) {
   const Icon = LUCIDE[name];
   const c = (color as string) ?? "currentColor";
-  return <Icon size={size} color={c} strokeWidth={2} fill={filled ? c : "none"} />;
+  return <Icon size={size} color={c} strokeWidth={strokeWidth} fill={filled ? c : "none"} />;
 }

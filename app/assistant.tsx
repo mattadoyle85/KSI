@@ -38,7 +38,8 @@ import { money } from "@/lib/format";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { RunCard } from "@/features/assistant/RunCard";
 import { PartnerCard } from "@/features/assistant/PartnerCard";
-import { GREETING, reply, uid, type Block, type Message, type Step } from "@/features/assistant/engine";
+import { WelcomeHero } from "@/features/assistant/WelcomeHero";
+import { GREETING, STARTERS, reply, uid, type Block, type Message, type Step } from "@/features/assistant/engine";
 
 const GREEN = colors.brand.bright;
 
@@ -365,9 +366,17 @@ export default function Assistant() {
       </View>
 
       <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: 16, paddingTop: 4 }} keyboardShouldPersistTaps="handled" onContentSizeChange={toEnd}>
-        {messages.map((m) => (
-          <MessageView key={m.id} message={m} tc={tc} onChip={send} onTick={toEnd} />
-        ))}
+        {messages.length === 1 && !typing ? (
+          <WelcomeHero
+            subtitle="Find a cause to support, learn how giving works, or pray together."
+            chips={STARTERS}
+            onChip={send}
+            tc={tc}
+          />
+        ) : (
+          // The hero stands in for the greeting, so skip it once the thread starts.
+          messages.slice(1).map((m) => <MessageView key={m.id} message={m} tc={tc} onChip={send} onTick={toEnd} />)
+        )}
         {typing ? <Typing tc={tc} /> : null}
       </ScrollView>
 

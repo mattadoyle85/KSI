@@ -48,11 +48,14 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
   // The profile tab shows the account's avatar (like Instagram), everything else an icon.
+  // Icons stay as outlines (filling some Lucide glyphs — e.g. Film — turns them
+  // into unreadable solid shapes); the active tab is shown by the highlighted
+  // rounded background behind it, not by filling the glyph.
   const glyph = (name: string, size: number, active: boolean) =>
     name === "profile" ? (
       <Avatar author={me} size={size + 4} ring={active ? "gold" : "none"} />
     ) : (
-      <AppIcon name={META[name].icon} size={size} color={tc.foreground} filled={active} />
+      <AppIcon name={META[name].icon} size={size} color={tc.foreground} strokeWidth={active ? 2.4 : 2} />
     );
 
   const go = (name: string) => {
