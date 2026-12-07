@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
@@ -17,6 +18,29 @@ import type { DMMessage } from "@/features/messages/sample";
 const GREEN = colors.brand.bright;
 const ROUND = 18;
 const TIGHT = 6;
+
+/** A single pulsing dot in the typing indicator. */
+function Dot({ delay, color }: { delay: number; color: string }) {
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withDelay(delay, withRepeat(withSequence(withTiming(1, { duration: 380 }), withTiming(0, { duration: 380 })), -1, false));
+  }, []);
+  const style = useAnimatedStyle(() => ({ opacity: 0.3 + v.value * 0.7, transform: [{ translateY: -2 * v.value }] }));
+  return <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }, style]} />;
+}
+
+/** "They're typing" bubble, left-aligned like an incoming message. */
+function TypingBubble({ tc }: { tc: ReturnType<typeof useThemeColors> }) {
+  return (
+    <View style={{ alignItems: "flex-start", marginTop: 4, paddingHorizontal: 12 }}>
+      <View style={{ flexDirection: "row", gap: 4, backgroundColor: tc.card, paddingHorizontal: 14, paddingVertical: 11, borderTopLeftRadius: ROUND, borderTopRightRadius: ROUND, borderBottomRightRadius: ROUND, borderBottomLeftRadius: TIGHT }}>
+        <Dot delay={0} color={tc.muted} />
+        <Dot delay={150} color={tc.muted} />
+        <Dot delay={300} color={tc.muted} />
+      </View>
+    </View>
+  );
+}
 
 function Bubble({ m, tc }: { m: DMMessage; tc: ReturnType<typeof useThemeColors> }) {
   const mine = m.from === "me";
@@ -36,12 +60,14 @@ export default function DMThread() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { convo, messages, send } = useThread(id ?? "");
+  const { convo, messages, send, seen, typing } = useThread(id ?? "");
   const [text, setText] = useState("");
   const scroller = useRef<ScrollView>(null);
   const toEnd = () => requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: true }));
 
-  useEffect(() => { toEnd(); }, [messages.length]);
+  useEffect(() => { toEnd(); }, [messages.length, typing]);
+
+  const lastIsMine = messages.length > 0 && messages[messages.length - 1].from === "me";
 
   const submit = () => {
     const body = text.trim();
@@ -80,6 +106,10 @@ export default function DMThread() {
 
       <ScrollView ref={scroller} contentContainerStyle={{ paddingVertical: 10 }} showsVerticalScrollIndicator={false} onContentSizeChange={toEnd} keyboardShouldPersistTaps="handled">
         {messages.map((m) => <Bubble key={m.id} m={m} tc={tc} />)}
+        {lastIsMine && seen && !typing ? (
+          <Text style={{ alignSelf: "flex-end", color: tc.muted, fontSize: 11, marginTop: 3, marginRight: 14 }}>Seen</Text>
+        ) : null}
+        {typing ? <TypingBubble tc={tc} /> : null}
       </ScrollView>
 
       {/* Composer */}
