@@ -44,6 +44,9 @@ function RootNavigator() {
         <Stack.Screen name="campaign/[id]" />
         <Stack.Screen name="give/[campaign]" options={{ presentation: "modal" }} />
         <Stack.Screen name="comments/[post]" options={{ presentation: "transparentModal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="messages/index" />
+        <Stack.Screen name="messages/[id]" />
+        <Stack.Screen name="messages/new" options={{ presentation: "modal" }} />
         <Stack.Screen name="create/post" options={{ presentation: "modal" }} />
         <Stack.Screen name="create/clip" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="create/live" options={{ presentation: "fullScreenModal" }} />

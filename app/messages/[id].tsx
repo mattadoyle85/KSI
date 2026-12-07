@@ -1,0 +1,109 @@
+/**
+ * A direct-message thread. Your messages sit right in the accent green, theirs
+ * left in a card bubble (beUI-style tail on the bottom corner). A composer at
+ * the bottom appends to the in-memory store. No backend yet.
+ */
+import { useEffect, useRef, useState } from "react";
+import { View, Text, Pressable, ScrollView, TextInput, KeyboardAvoidingView, Platform } from "react-native";
+import { useLocalSearchParams, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "@/components/Avatar";
+import { AppIcon } from "@/components/AppIcon";
+import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
+import { useThread } from "@/features/messages/useMessages";
+import type { DMMessage } from "@/features/messages/sample";
+
+const GREEN = colors.brand.bright;
+const ROUND = 18;
+const TIGHT = 6;
+
+function Bubble({ m, tc }: { m: DMMessage; tc: ReturnType<typeof useThemeColors> }) {
+  const mine = m.from === "me";
+  const radii = mine
+    ? { borderTopLeftRadius: ROUND, borderBottomLeftRadius: ROUND, borderTopRightRadius: ROUND, borderBottomRightRadius: TIGHT }
+    : { borderTopRightRadius: ROUND, borderBottomRightRadius: ROUND, borderTopLeftRadius: ROUND, borderBottomLeftRadius: TIGHT };
+  return (
+    <View style={{ alignItems: mine ? "flex-end" : "flex-start", marginTop: 4, paddingHorizontal: 12 }}>
+      <View style={[{ maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 9, backgroundColor: mine ? GREEN : tc.card }, radii]}>
+        <Text style={{ color: mine ? colors.brand.deep : tc.foreground, fontSize: 15, lineHeight: 21, fontWeight: mine ? "500" : "400" }}>{m.text}</Text>
+      </View>
+    </View>
+  );
+}
+
+export default function DMThread() {
+  const tc = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { convo, messages, send } = useThread(id ?? "");
+  const [text, setText] = useState("");
+  const scroller = useRef<ScrollView>(null);
+  const toEnd = () => requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: true }));
+
+  useEffect(() => { toEnd(); }, [messages.length]);
+
+  const submit = () => {
+    const body = text.trim();
+    if (!body) return;
+    setText("");
+    send(body);
+  };
+
+  if (!convo) {
+    return (
+      <View className="flex-1 bg-background items-center justify-center" style={{ paddingTop: insets.top }}>
+        <Text className="text-muted">Conversation not found.</Text>
+        <Pressable className="mt-3" onPress={() => router.replace("/messages")}><Text style={{ color: GREEN, fontWeight: "600" }}>Back to inbox</Text></Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
+      {/* Header */}
+      <View className="flex-row items-center gap-3 px-3 h-14 border-b border-border">
+        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/messages"))} className="p-1">
+          <AppIcon name="back" size={26} color={tc.foreground} />
+        </Pressable>
+        <Pressable className="flex-row items-center gap-3 flex-1" onPress={() => router.push(`/u/${convo.user.id}`)}>
+          <Avatar author={convo.user} size={36} ring="none" />
+          <View>
+            <View className="flex-row items-center gap-1">
+              <Text style={{ color: tc.foreground, fontSize: 15, fontWeight: "700" }} numberOfLines={1}>{convo.user.name}</Text>
+              {convo.user.verified ? <AppIcon name="verified" size={13} color="#5b7cf0" filled /> : null}
+            </View>
+            {convo.online ? <Text style={{ color: tc.muted, fontSize: 12 }}>Active now</Text> : null}
+          </View>
+        </Pressable>
+      </View>
+
+      <ScrollView ref={scroller} contentContainerStyle={{ paddingVertical: 10 }} showsVerticalScrollIndicator={false} onContentSizeChange={toEnd} keyboardShouldPersistTaps="handled">
+        {messages.map((m) => <Bubble key={m.id} m={m} tc={tc} />)}
+      </ScrollView>
+
+      {/* Composer */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 6, paddingBottom: insets.bottom + 8, borderTopWidth: 1, borderTopColor: tc.border }}>
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: tc.foreground + "0d", borderWidth: 1, borderColor: tc.border, borderRadius: 22, paddingHorizontal: 16, minHeight: 44 }}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder="Message…"
+            placeholderTextColor={tc.muted}
+            style={{ flex: 1, color: tc.foreground, fontSize: 15, paddingVertical: Platform.OS === "web" ? 10 : 0 }}
+            onSubmitEditing={submit}
+            returnKeyType="send"
+            multiline
+          />
+        </View>
+        <Pressable
+          onPress={submit}
+          disabled={!text.trim()}
+          style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: text.trim() ? GREEN : tc.border }}
+        >
+          <AppIcon name="send" size={20} color={text.trim() ? colors.brand.deep : tc.muted} />
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
