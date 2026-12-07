@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import type { Author } from "@/features/feed/types";
-import type { AppNotification, Gift, NotificationType } from "./sample";
+import type { AppNotification, Gift, NotificationType, NotificationGroup } from "./sample";
 import { sampleNotifications, sampleGifts } from "./sample";
 
 type ApiNotification = {
@@ -16,10 +16,24 @@ type ApiNotification = {
   text: string;
   time: string;
   unread: boolean;
+  group?: string;
 };
 
 const KNOWN: NotificationType[] = ["like", "comment", "follow", "gift"];
 const asType = (t: string): NotificationType => (KNOWN.includes(t as NotificationType) ? (t as NotificationType) : "like");
+const GROUPS: NotificationGroup[] = ["today", "week", "earlier"];
+const asGroup = (g?: string): NotificationGroup => (GROUPS.includes(g as NotificationGroup) ? (g as NotificationGroup) : "earlier");
+
+/** Bucket a relative time string ("2m", "3h", "1d", "2w") into a section. */
+function groupFromTime(time: string): NotificationGroup {
+  const m = /^(\d+)\s*(m|min|h|hr|d|w|mo|y)/i.exec(time.trim());
+  if (!m) return "earlier";
+  const n = Number(m[1]);
+  const unit = m[2].toLowerCase();
+  if (unit === "m" || unit === "min" || unit === "h" || unit === "hr") return "today";
+  if (unit === "d") return n < 7 ? "week" : "earlier";
+  return "earlier";
+}
 
 export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>(env.hasBackend ? [] : sampleNotifications);
@@ -32,7 +46,7 @@ export function useNotifications() {
         const list = await api.get<ApiNotification[]>("/notifications");
         if (active)
           setNotifications(
-            list.map((n) => ({ id: n.id, type: asType(n.type), actor: n.actor, text: n.text, time: n.time, unread: n.unread }))
+            list.map((n) => ({ id: n.id, type: asType(n.type), actor: n.actor, text: n.text, time: n.time, unread: n.unread, group: n.group ? asGroup(n.group) : groupFromTime(n.time) }))
           );
       } catch {
         /* keep empty */
