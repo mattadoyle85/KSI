@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { View, Text, Pressable, Alert, StyleSheet } from "react-native";
+import { View, Text, Pressable, Alert, StyleSheet, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay } from "react-native-reanimated";
 import { router } from "expo-router";
@@ -34,6 +34,10 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
   const [muted, setMuted] = useState(true);
   const videoUrl = item.kind === "post" ? item.videoUrl : undefined;
   const uri = item.kind === "post" ? item.imageUrl : item.kind === "live" ? item.thumbnailUrl : undefined;
+  // Multiple images → a swipeable carousel (not for video posts).
+  const images = item.kind === "post" && !videoUrl && item.images && item.images.length > 1 ? item.images : null;
+  const [cw, setCw] = useState(0);
+  const [page, setPage] = useState(0);
   const isVideoish = item.kind === "live" || !!videoUrl;
   const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
 
@@ -57,6 +61,21 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
     <>
       {videoUrl ? (
         <VideoPlayer url={videoUrl} poster={uri} muted={muted} style={{ width: "100%", height: "100%" }} />
+      ) : images ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={StyleSheet.absoluteFill}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            if (cw > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / cw));
+          }}
+        >
+          {images.map((u, i) => (
+            <Image key={i} source={{ uri: u }} style={{ width: cw || 1, height: "100%" }} contentFit="cover" />
+          ))}
+        </ScrollView>
       ) : uri ? (
         <Image source={{ uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
       ) : (
@@ -64,6 +83,19 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
           <AppIcon name={item.kind === "live" ? "live" : item.kind === "campaign" ? "give" : "comment"} size={56} color={colorFromId(item.id)} />
         </View>
       )}
+
+      {images ? (
+        <>
+          <View style={{ position: "absolute", top: 12, right: 12, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>{page + 1}/{images.length}</Text>
+          </View>
+          <View pointerEvents="none" style={{ position: "absolute", bottom: 10, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 }}>
+            {images.map((_, i) => (
+              <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? "#fff" : "rgba(255,255,255,0.5)" }} />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {item.kind === "live" ? (
         <View className="absolute top-3 left-3 flex-row items-center bg-danger px-2 py-1 rounded-full gap-1.5">
@@ -114,7 +146,12 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
   };
 
   return (
-    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onDoubleLike ? handleTap : onPress}>
+    <Pressable
+      className="mx-3 rounded-2xl overflow-hidden bg-brand-deep"
+      style={{ aspectRatio: 4 / 5 }}
+      onLayout={(e) => setCw(e.nativeEvent.layout.width)}
+      onPress={onDoubleLike ? handleTap : onPress}
+    >
       {inner}
       {muteBtn}
     </Pressable>
@@ -152,6 +189,7 @@ export function PostCard({ item }: { item: FeedItem }) {
   const [saved, setSaved] = useState(!!item.saved);
   const [deleted, setDeleted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [capExpanded, setCapExpanded] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
   const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
 
@@ -279,10 +317,17 @@ export function PostCard({ item }: { item: FeedItem }) {
           </Text>
         ) : null}
         {item.caption ? (
-          <Text className="text-[15px] leading-5 text-foreground">
-            <Text className="font-semibold">{a.name} </Text>
-            {item.caption}
-          </Text>
+          <View>
+            <Text numberOfLines={capExpanded ? undefined : 2} className="text-[15px] leading-5 text-foreground">
+              <Text className="font-semibold">{a.name} </Text>
+              {item.caption}
+            </Text>
+            {!capExpanded && (item.caption.length > 120 || item.caption.includes("\n")) ? (
+              <Pressable hitSlop={4} onPress={() => setCapExpanded(true)}>
+                <Text className="text-sm text-muted">more</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
         {item.commentCount > 0 ? (
           <Pressable onPress={() => router.push(`/comments/${item.id}`)}>

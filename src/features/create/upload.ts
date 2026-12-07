@@ -25,6 +25,18 @@ export async function pickMedia(kind: "all" | "images" | "videos" = "all"): Prom
   return { uri: a.uri, type: a.type === "video" ? "video" : "image", mimeType: a.mimeType };
 }
 
+/** Pick up to `limit` images for a carousel post (images only; videos stay single). */
+export async function pickImages(limit = 10): Promise<PickedMedia[]> {
+  const res = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    quality: 1,
+  });
+  if (res.canceled || !res.assets?.length) return [];
+  return res.assets.map((a) => ({ uri: a.uri, type: "image" as const, mimeType: a.mimeType }));
+}
+
 type DirectUpload = { uploadId: string; uploadUrl: string };
 
 /** Start a direct video upload and PUT the bytes to the provider (skipped for the stub). */
@@ -58,6 +70,8 @@ type CreatePostBody = {
   caption?: string;
   uploadId?: string;
   mediaUrl?: string;
+  /** Carousel: several image URLs in order. */
+  mediaUrls?: string[];
   mediaType?: "image" | "video";
   visibility?: string;
 };
