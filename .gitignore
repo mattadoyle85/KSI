@@ -31,3 +31,7 @@ assets/reference-from-apk/
 # web export build artifact
 /dist/
 /dist-pages/
+
+# beUI Pro skill files (re-install with: npx skills add starc007/ui-components --skill beui-pro)
+.agents/
+.claude/skills/
