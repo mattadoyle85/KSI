@@ -7,20 +7,28 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
+import { StoryRail } from "@/features/feed/StoryRail";
 import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { AssistantButton } from "@/features/assistant/AssistantButton";
 import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
+import { useAuth } from "@/lib/auth";
 import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
 import type { FeedItem } from "@/features/feed/types";
+
+// Instagram-style fixed feed column: media is capped to this width and centred
+// rather than stretched to fill a tablet / desktop screen.
+const FEED_MAX = 470;
 
 export default function Home() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
-  const { items, loading, refreshing, refresh, loadMore } = useFeed();
+  const { items, loading, refreshing, refresh, loadMore, stories } = useFeed();
   const unread = useUnreadCount();
+  const { user } = useAuth();
+  const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
@@ -33,6 +41,7 @@ export default function Home() {
       data={items}
       keyExtractor={(it) => it.id}
       renderItem={renderItem}
+      ListHeaderComponent={<StoryRail stories={stories} me={me} />}
       showsVerticalScrollIndicator={false}
       ItemSeparatorComponent={() => <View className="h-px bg-border" />}
       refreshControl={
@@ -41,6 +50,7 @@ export default function Home() {
       onEndReachedThreshold={0.5}
       onEndReached={loadMore}
       contentContainerStyle={{ paddingBottom: 110 }}
+      style={{ flex: 1, width: "100%", maxWidth: FEED_MAX, alignSelf: "center" }}
     />
   );
 
@@ -49,7 +59,7 @@ export default function Home() {
     return (
       <View className="flex-1 bg-background items-center" style={{ paddingTop: insets.top }}>
         <View style={{ flex: 1, flexDirection: "row", width: "100%", maxWidth: 935, gap: 32, paddingHorizontal: 20 }}>
-          <View style={{ flex: 1, maxWidth: 600, minWidth: 0 }}>{feed}</View>
+          <View style={{ flex: 1, maxWidth: FEED_MAX, minWidth: 0 }}>{feed}</View>
           <View style={{ width: 320 }}>
             <SuggestionsColumn />
           </View>

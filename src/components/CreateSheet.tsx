@@ -1,0 +1,118 @@
+/**
+ * Create sheet — the bottom sheet that slides up from the + in the nav, the way
+ * Instagram's does. A dim backdrop fades in, the sheet springs up from the
+ * bottom with a grab handle, and the create options sit in a list; tap one to
+ * go there, tap the backdrop or drag the handle down to dismiss. Honours
+ * reduce-motion.
+ */
+import { useEffect, useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { AppIcon } from "@/components/AppIcon";
+import type { IconName } from "@/components/icons";
+import { useThemeColors } from "@/theme/useTheme";
+
+const OPTIONS: { key: string; label: string; icon: IconName; href: string }[] = [
+  { key: "post", label: "Post", icon: "grid", href: "/create/post" },
+  { key: "story", label: "Story", icon: "camera", href: "/create/post" },
+  { key: "clip", label: "Clip", icon: "clips", href: "/create/clip" },
+  { key: "live", label: "Live", icon: "live", href: "/create/live" },
+  { key: "fundraiser", label: "Fundraiser", icon: "give", href: "/organisations" },
+];
+
+const SHEET_SPRING = { damping: 30, stiffness: 300, mass: 0.8 } as const;
+
+export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const tc = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const reduce = useReducedMotion();
+  const [mounted, setMounted] = useState(visible);
+  const y = useSharedValue(height);
+  const bd = useSharedValue(0);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      bd.value = withTiming(1, { duration: 200 });
+      y.value = reduce ? 0 : withSpring(0, SHEET_SPRING);
+    } else if (mounted) {
+      bd.value = withTiming(0, { duration: 180 });
+      y.value = withTiming(height, { duration: 220, easing: Easing.in(Easing.cubic) }, (f) => {
+        if (f) runOnJS(setMounted)(false);
+      });
+    }
+  }, [visible]);
+
+  const pan = Gesture.Pan()
+    .onUpdate((e) => {
+      y.value = Math.max(0, e.translationY);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 110 || e.velocityY > 800) runOnJS(onClose)();
+      else y.value = withSpring(0, SHEET_SPRING);
+    });
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const bdStyle = useAnimatedStyle(() => ({ opacity: bd.value }));
+
+  if (!mounted) return null;
+
+  const pick = (href: string) => {
+    onClose();
+    router.push(href as never);
+  };
+
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.55)" }, bdStyle]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close create menu" />
+      </Animated.View>
+      <Animated.View
+        style={[
+          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: tc.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 10, paddingTop: 8 },
+          sheetStyle,
+        ]}
+      >
+        <GestureDetector gesture={pan}>
+          <View style={{ paddingTop: 4, paddingBottom: 8, alignItems: "center" }}>
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
+            <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 17, marginTop: 12 }}>Create</Text>
+          </View>
+        </GestureDetector>
+        <View style={{ marginTop: 4 }}>
+          {OPTIONS.map((o, i) => (
+            <Pressable
+              key={o.key}
+              onPress={() => pick(o.href)}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 18,
+                paddingHorizontal: 24,
+                paddingVertical: 16,
+                borderTopWidth: i > 0 ? StyleSheet.hairlineWidth : 0,
+                borderTopColor: tc.border,
+                backgroundColor: pressed ? tc.foreground + "0d" : "transparent",
+              })}
+            >
+              <AppIcon name={o.icon} size={26} color={tc.foreground} />
+              <Text style={{ color: tc.foreground, fontSize: 17 }}>{o.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Animated.View>
+    </Modal>
+  );
+}
