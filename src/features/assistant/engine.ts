@@ -12,7 +12,8 @@ export type Block =
   | { type: "text"; text: string }
   | { type: "plan"; title: string; steps: Step[] }
   | { type: "campaign"; id: string; reason: string }
-  | { type: "chips"; items: string[] };
+  | { type: "chips"; items: string[] }
+  | { type: "run"; title: string; steps: string[]; campaignId: string; amount: number };
 
 export type Role = "user" | "assistant";
 export type Message = { id: string; role: Role; blocks: Block[] };
@@ -116,15 +117,30 @@ const INTENTS: Intent[] = [
     ],
   },
   {
-    // Give an amount (demo).
-    match: (q) => has(q, "$", "give 2", "give 5", "give 1", "donate 2", "amount"),
-    blocks: () => [
-      {
-        type: "text",
-        text: "Wonderful. I'll take you to the giving page to confirm — you'll choose your amount and payment there, and nothing is charged until you tap Give.",
-      },
-      { type: "campaign", id: "camp-77", reason: "Tap Give to open this campaign and confirm your gift." },
-    ],
+    // Give a specific amount, or set up a gift: run the gift prep + hold-to-give.
+    match: (q) => /\$\s?\d|\bgive\b[^.]*\d|\bmonthly\b|set up a (gift|donation)/.test(q),
+    blocks: (q) => {
+      const n = q.match(/\d+/);
+      const amount = n ? Math.max(1, Math.min(1000, parseInt(n[0], 10))) : 25;
+      return [
+        {
+          type: "text",
+          text: `Let's get that ready. I'll prepare a $${amount} gift to Clean water for Turkana — then you hold the button to confirm. Nothing is sent until you do.`,
+        },
+        {
+          type: "run",
+          title: `Preparing your $${amount} gift`,
+          steps: [
+            "Opened Clean water for Turkana",
+            "Confirmed the charity is verified",
+            `Set your amount to $${amount}`,
+            "Ready — hold to confirm",
+          ],
+          campaignId: "camp-77",
+          amount,
+        },
+      ];
+    },
   },
 ];
 
