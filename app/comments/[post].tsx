@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
-import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { ShareSheet } from "@/components/ShareSheet";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
@@ -79,6 +81,7 @@ export default function Comments() {
   const { post } = useLocalSearchParams<{ post: string }>();
   const postId = post ?? "";
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { user } = useAuth();
 
   const { post: item, comments, send: sendComment } = useComments(postId);
@@ -89,6 +92,23 @@ export default function Comments() {
   const [shareOpen, setShareOpen] = useState(false);
   const shareLink = Linking.createURL(`p/${postId}`);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+
+  // Swipe the sheet down (from the grabber/header) to dismiss, Instagram-style.
+  const ty = useSharedValue(0);
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: ty.value }] }));
+  const dragToClose = Gesture.Pan()
+    .onUpdate((e) => {
+      ty.value = Math.max(0, e.translationY);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 120 || e.velocityY > 900) {
+        ty.value = withTiming(height, { duration: 200, easing: Easing.in(Easing.cubic) }, (f) => {
+          if (f) runOnJS(close)();
+        });
+      } else {
+        ty.value = withSpring(0, { damping: 30, stiffness: 300, mass: 0.8 });
+      }
+    });
 
   const send = () => {
     const body = text.trim();
@@ -106,18 +126,22 @@ export default function Comments() {
     <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }}>
       {/* Tap the area above the sheet to dismiss, Instagram-style. */}
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close comments" />
-      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
+      <Animated.View pointerEvents="box-none" style={[{ flex: 1, justifyContent: "flex-end" }, sheetStyle]}>
         <KeyboardAvoidingView className="bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ height: "92%", borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: "hidden" }}>
-          {/* Grabber + title */}
-          <View className="items-center pt-2">
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
-          </View>
-          <View className="flex-row items-center justify-center h-12 border-b border-border">
-            <Text className="font-semibold text-base text-foreground">Comments</Text>
-            <Pressable hitSlop={8} onPress={() => setShareOpen(true)} style={{ position: "absolute", right: 16 }} accessibilityLabel="Share this post">
-              <AppIcon name="send" size={22} color={tc.foreground} />
-            </Pressable>
-          </View>
+          {/* Grabber + title — drag this area down to dismiss. */}
+          <GestureDetector gesture={dragToClose}>
+            <View>
+              <View className="items-center pt-2">
+                <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
+              </View>
+              <View className="flex-row items-center justify-center h-12 border-b border-border">
+                <Text className="font-semibold text-base text-foreground">Comments</Text>
+                <Pressable hitSlop={8} onPress={() => setShareOpen(true)} style={{ position: "absolute", right: 16 }} accessibilityLabel="Share this post">
+                  <AppIcon name="send" size={22} color={tc.foreground} />
+                </Pressable>
+              </View>
+            </View>
+          </GestureDetector>
 
       {/* Pinned post caption */}
       {item?.caption ? (
@@ -183,7 +207,7 @@ export default function Comments() {
       </View>
           <View style={{ height: insets.bottom + 8 }} />
         </KeyboardAvoidingView>
-      </View>
+      </Animated.View>
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} link={shareLink} title={item?.caption ?? "A post on Kingdom Seed"} />
     </View>
   );

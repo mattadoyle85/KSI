@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, Text, Pressable, Alert, StyleSheet } from "react-native";
 import { Image } from "expo-image";
-import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay, runOnJS } from "react-native-reanimated";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay } from "react-native-reanimated";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
@@ -39,6 +38,7 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
   const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
 
   // Heart burst overlay (double-tap feedback).
+  const lastTap = useRef(0);
   const scale = useSharedValue(0);
   const opacity = useSharedValue(0);
   const burstStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
@@ -98,22 +98,23 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
     </Pressable>
   ) : null;
 
-  // Posts: double-tap to like. Mute button lives outside the gesture so its
-  // own taps aren't read as likes.
-  if (onDoubleLike) {
-    const doubleTap = Gesture.Tap().numberOfTaps(2).maxDelay(260).onStart(() => runOnJS(fireDouble)());
-    return (
-      <View className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }}>
-        <GestureDetector gesture={doubleTap}>
-          <View style={StyleSheet.absoluteFill}>{inner}</View>
-        </GestureDetector>
-        {muteBtn}
-      </View>
-    );
-  }
+  // Posts: double-tap to like, detected by timing two quick taps. A plain
+  // Pressable (unlike a GestureDetector) lets a drag become a feed scroll, so
+  // touching the picture never blocks scrolling. Non-post media keeps its
+  // single-tap navigation.
+  const handleTap = () => {
+    if (!onDoubleLike) return;
+    const now = Date.now();
+    if (now - lastTap.current < 280) {
+      lastTap.current = 0;
+      fireDouble();
+    } else {
+      lastTap.current = now;
+    }
+  };
 
   return (
-    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onPress}>
+    <Pressable className="mx-3 rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onPress={onDoubleLike ? handleTap : onPress}>
       {inner}
       {muteBtn}
     </Pressable>
