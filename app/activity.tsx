@@ -7,8 +7,8 @@ import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
-import { money } from "@/lib/format";
-import { type AppNotification, type NotificationType } from "@/features/activity/sample";
+import { money, colorFromId } from "@/lib/format";
+import { type AppNotification, type NotificationType, type NotificationGroup, GROUP_LABELS } from "@/features/activity/sample";
 import { useNotifications, useMyGiving } from "@/features/activity/useActivity";
 
 const BADGE: Record<NotificationType, { icon: IconName; color: string }> = {
@@ -18,11 +18,49 @@ const BADGE: Record<NotificationType, { icon: IconName; color: string }> = {
   gift: { icon: "give", color: colors.gold.DEFAULT },
 };
 
+/** Follow-back button on follow notifications (local toggle in the demo). */
+function FollowButton() {
+  const tc = useThemeColors();
+  const [following, setFollowing] = useState(false);
+  return (
+    <Pressable
+      onPress={() => setFollowing((v) => !v)}
+      style={{
+        paddingHorizontal: 16,
+        height: 32,
+        borderRadius: 8,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: following ? "transparent" : colors.brand.bright,
+        borderWidth: following ? 1 : 0,
+        borderColor: tc.border,
+      }}
+    >
+      <Text style={{ color: following ? tc.foreground : colors.brand.deep, fontWeight: "700", fontSize: 13 }}>
+        {following ? "Following" : "Follow"}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Stand-in post thumbnail for like/comment rows (demo has no real media). */
+function Thumb({ id }: { id: string }) {
+  return (
+    <View style={{ width: 44, height: 44, borderRadius: 6, overflow: "hidden", backgroundColor: colorFromId(id) + "33", alignItems: "center", justifyContent: "center" }}>
+      <AppIcon name="image" size={16} color={colorFromId(id)} />
+    </View>
+  );
+}
+
 function NotificationRow({ n }: { n: AppNotification }) {
   const tc = useThemeColors();
   const b = BADGE[n.type];
   return (
-    <Pressable className="flex-row items-center gap-3 px-4 py-3" onPress={() => router.push(`/u/${n.actor.id}`)}>
+    <Pressable
+      className="flex-row items-center gap-3 px-4 py-3"
+      style={{ backgroundColor: n.unread ? colors.brand.bright + "14" : "transparent" }}
+      onPress={() => router.push(`/u/${n.actor.id}`)}
+    >
       <View>
         <Avatar author={n.actor} size={44} />
         <View
@@ -37,9 +75,13 @@ function NotificationRow({ n }: { n: AppNotification }) {
         {n.text}
         <Text className="text-muted"> · {n.time}</Text>
       </Text>
-      {n.unread ? <View className="w-2 h-2 rounded-full bg-brand-bright" /> : null}
+      {n.type === "follow" ? <FollowButton /> : n.type === "like" || n.type === "comment" ? <Thumb id={n.id} /> : null}
     </Pressable>
   );
+}
+
+function SectionHeader({ label }: { label: string }) {
+  return <Text className="px-4 pt-4 pb-1 text-base font-bold text-foreground">{label}</Text>;
 }
 
 function EmptyState({
@@ -123,7 +165,16 @@ export default function Activity() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}>
         {tab === "notifications" ? (
           notifications.length ? (
-            notifications.map((n) => <NotificationRow key={n.id} n={n} />)
+            (["today", "week", "earlier"] as NotificationGroup[]).map((g) => {
+              const rows = notifications.filter((n) => n.group === g);
+              if (!rows.length) return null;
+              return (
+                <View key={g}>
+                  <SectionHeader label={GROUP_LABELS[g]} />
+                  {rows.map((n) => <NotificationRow key={n.id} n={n} />)}
+                </View>
+              );
+            })
           ) : (
             <EmptyState icon="bell" title="No notifications yet" subtitle="Likes, comments and new followers show here." />
           )
