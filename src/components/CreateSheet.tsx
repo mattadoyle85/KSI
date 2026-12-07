@@ -81,7 +81,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: tc.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 10, paddingTop: 8 },
+          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: tc.card, borderRadius: 24, overflow: "hidden", paddingBottom: 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >

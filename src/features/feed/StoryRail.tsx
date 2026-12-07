@@ -1,10 +1,29 @@
-import { ScrollView, Pressable, View, Text } from "react-native";
+import { ScrollView, Pressable, StyleSheet, View, Text } from "react-native";
 import { router } from "expo-router";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import type { Author, Story } from "./types";
+
+/** A soft fade at the left/right edge of the rail, so stories melt off the edge
+ *  the way Instagram's do rather than hard-cutting. */
+function EdgeFade({ side, color }: { side: "left" | "right"; color: string }) {
+  const id = `story-fade-${side}`;
+  const left = side === "left";
+  return (
+    <Svg pointerEvents="none" width={28} height="100%" style={[styles.fade, left ? { left: 0 } : { right: 0 }]}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={color} stopOpacity={left ? 1 : 0} />
+          <Stop offset="1" stopColor={color} stopOpacity={left ? 0 : 1} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
 
 /**
  * Horizontal rail of stories at the top of the feed, Instagram-style: your own
@@ -74,6 +93,12 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
           );
         })}
       </ScrollView>
+      <EdgeFade side="left" color={tc.background} />
+      <EdgeFade side="right" color={tc.background} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fade: { position: "absolute", top: 0, bottom: 0 },
+});
