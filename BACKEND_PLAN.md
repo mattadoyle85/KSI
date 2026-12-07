@@ -237,5 +237,94 @@ WS layer, security review.
 
 ---
 
+## 13. Reconciliation with the current client (Dec 2026)
+
+The client has grown since the endpoint map in `src/lib/api.ts` was reconstructed.
+An audit of every `api.*` call and in-memory store in the app today surfaces
+these **additions the backend must also serve**. (The typed map in `api.ts` is
+still the base; these extend it.)
+
+### 13a. Direct messaging — new subsystem, not yet in the plan
+The app has a full DMs/inbox UI (`app/messages/*`, `src/features/messages/*`)
+backed only by an in-memory store — there is **no API or realtime contract for
+it yet**. It needs:
+
+- **Tables:** `conversations` (id, created_at), `conversation_participants`
+  (conversation_id, user_id, last_read_at, muted), `dm_messages`
+  (conversation_id, sender_id, body, created_at, read_at). 1:1 to start; the
+  participant table leaves room for groups.
+- **REST:** `GET /conversations` (inbox, latest message + unread per row),
+  `GET /conversations/{id}/messages?cursor=`, `POST /conversations/{id}/messages`,
+  `POST /conversations` (start/find with a user), `POST /conversations/{id}/read`.
+- **Realtime (STOMP):** subscribe `/user/queue/messages` (inbound DMs + read
+  receipts); send `/app/dm.send` (or POST + server push). Unread badge on the
+  home header reads from the inbox summary.
+- Respect **blocks** (below): blocked users can't open or send a conversation.
+
+### 13b. Stories — creation + lifecycle (plan only had `GET /stories`)
+Story **creation** (`app/create/story.tsx`) and "your story" are in-memory only.
+Add:
+
+- **Tables:** `stories` (author_id, created_at, expires_at = +24h),
+  `story_frames` (story_id, ordinal, kind [image|video|text], media_key?,
+  bg_gradient?, text?, text_color?), `story_views` (story_id, viewer_id, seen_at).
+- **REST:** `POST /stories` (create from uploaded media key, or a text/gradient
+  frame), `GET /stories` (rail: others' unexpired stories + seen-state + your
+  own), `GET /stories/{authorId}` (frames to play), `POST /stories/{id}/view`.
+- Expiry is a read-time filter on `expires_at` (plus a cleanup job).
+
+### 13c. Endpoints the client calls that aren't in the map
+- **Posts:** `POST /posts` (create), `GET /posts/{id}`, `DELETE /posts/{id}`,
+  `POST /posts/{id}/save` (bookmark), `POST /posts/{id}/share` (share count).
+  (`/posts/{id}/like` and `/posts/{id}/comments` were already listed.)
+- **Profiles/follow:** `GET /users/{id}/profile`, `GET /users/{id}/posts`,
+  `POST /users/{id}/follow` (toggle). Reconcile with the map's `/users/{id}`.
+- **Block:** `POST /users/{id}/block` — needs a `blocks` table (blocker_id,
+  blocked_id) and filtering of blocked users out of feed, comments, search, DMs.
+- **Report:** `POST /reports` `{ targetType: post|clip|comment|user|campaign,
+  targetId, reason? }` — the intake for the moderation queue (§9).
+- **Search:** `GET /search?q=` — users + campaigns + charities (+ handles).
+- **Clips:** `GET /clips` — the vertical video feed.
+- **Giving/listing:** `GET /campaigns` (list), `POST /campaigns/{id}/donate`
+  (the PaymentIntent create in §7), `GET /me/donations` (history/export).
+
+### 13d. Money math is already in the client — mirror it, don't trust it
+Fee gross-up `(amount + 0.30) / (1 − 0.029)` and the donor-covers-fees toggle
+live in the give flow; recompute server-side as the source of truth (§7).
+
+---
+
+## 14. KSI ownership & infrastructure constraints (gate Phase 0)
+
+Per the standing security constraints on this project, these are decisions/
+blockers **before** any infra is stood up — they are the team's (Shawn's) to
+make, not something to provision unilaterally:
+
+1. **Every cloud account is KSI-owned, Matt gets user-level access.** The GCP/AWS
+   project, the Firebase project, the Stripe account, object storage, and the
+   live-stream provider must all be created under KSI ownership; secrets live in
+   **KSI's password manager**, never in this repo, `.env` commits, email, or chat.
+2. **DNS / the `api.` subdomain is a real blocker.** The backend needs
+   `api.kingdomseedinternational.org` (REST + `wss://…/ws`). The domain's
+   nameservers are currently a parking provider (`ns1/ns2.dns-parking.com`) and
+   **must not be changed**, and email records (MX/SPF/DKIM/DMARC) **must not be
+   touched** without Shawn's written OK. So: decide where authoritative DNS will
+   live and who adds the single `api` record — this blocks a live staging URL.
+3. **Keep the current site + app running** until Shawn approves turning them off;
+   stand the new backend up alongside (staging first), don't cut over.
+4. **Stripe ownership & compliance:** KSI is the platform account; charities are
+   Connect connected accounts. Donations + PII mean PCI-SAQ-A (via Stripe) and a
+   privacy/retention policy — a compliance review belongs in Phase 2.
+5. **Firebase project:** a new KSI-owned project (not the original
+   `kingdom-seed-international`) with its own `google-services.json` /
+   `GoogleService-Info.plist`; the app swaps these in per environment.
+
+**Net:** the engineering plan (§1–13) is ready to build; what's missing is not
+design but **ownership + DNS decisions**. Phase 0 can't produce a live staging
+URL until #1 and #2 are settled.
+
+---
+
 *The client in this repo is the living API contract — `src/lib/api.ts` and
-`src/lib/ws.ts` define exactly what the backend must serve.*
+`src/lib/ws.ts` define exactly what the backend must serve, and §13 lists what
+the current app calls beyond that map.*
