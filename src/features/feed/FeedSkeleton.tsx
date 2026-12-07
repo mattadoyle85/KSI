@@ -44,18 +44,28 @@ function SkeletonCard({ color, shimmer }: { color: string; shimmer: any }) {
   );
 }
 
-export function FeedSkeleton() {
+/** Shared pulsing shimmer + the theme's placeholder colour. */
+function useShimmer() {
   const tc = useThemeColors();
   const reduce = useReducedMotion();
-  const color = tc.foreground + "14";
   const v = useSharedValue(reduce ? 0.7 : 0.5);
-
   useEffect(() => {
     if (reduce) return;
     v.value = withRepeat(withTiming(1, { duration: 750, easing: Easing.inOut(Easing.ease) }), -1, true);
   }, [reduce]);
-
   const shimmer = useAnimatedStyle(() => ({ opacity: v.value }));
+  return { color: tc.foreground + "14", shimmer };
+}
+
+/** A single placeholder post card (e.g. the single-post screen while it loads). */
+export function PostCardSkeleton() {
+  const { color, shimmer } = useShimmer();
+  return <SkeletonCard color={color} shimmer={shimmer} />;
+}
+
+export function FeedSkeleton() {
+  const tc = useThemeColors();
+  const { color, shimmer } = useShimmer();
 
   return (
     <View style={{ flex: 1 }}>

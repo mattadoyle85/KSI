@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { PostCard } from "@/features/feed/PostCard";
-import { colors } from "@/theme/colors";
+import { PostCardSkeleton } from "@/features/feed/FeedSkeleton";
 import { useThemeColors } from "@/theme/useTheme";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -50,9 +50,7 @@ export default function Post() {
       </View>
 
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brand.bright} />
-        </View>
+        <PostCardSkeleton />
       ) : item ? (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
           <PostCard item={item} />
