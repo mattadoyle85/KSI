@@ -13,7 +13,8 @@ export type Block =
   | { type: "plan"; title: string; steps: Step[] }
   | { type: "campaign"; id: string; reason: string }
   | { type: "chips"; items: string[] }
-  | { type: "run"; title: string; steps: string[]; campaignId: string; amount: number };
+  | { type: "run"; title: string; steps: string[]; campaignId: string; amount: number }
+  | { type: "partner"; campaignId: string; tiers: number[] };
 
 export type Role = "user" | "assistant";
 export type Message = { id: string; role: Role; blocks: Block[] };
@@ -46,6 +47,17 @@ const has = (q: string, ...words: string[]) => words.some((w) => q.includes(w));
 
 const INTENTS: Intent[] = [
   {
+    // Become a monthly giving partner (recurring): partner tiers + hold-to-give.
+    match: (q) => /\bpartner\b|\bmonthly\b|recurring|every month|\bsponsor\b|each month/.test(q),
+    blocks: () => [
+      {
+        type: "text",
+        text: "Beautiful — becoming a monthly partner means your gift keeps going, month after month. Pick a level and hold to confirm.",
+      },
+      { type: "partner", campaignId: "camp-1", tiers: [10, 25, 50, 100] },
+    ],
+  },
+  {
     // Find / suggest a campaign to give to.
     match: (q) => has(q, "campaign", "support", "give to", "donate", "cause", "find", "suggest", "recommend"),
     blocks: () => [
@@ -67,7 +79,7 @@ const INTENTS: Intent[] = [
         id: "camp-77",
         reason: "Clean water for 4,000 people in Turkana — close to its goal, with 23 days left.",
       },
-      { type: "chips", items: ["Show me another", "How does giving work?", "Give $25"] },
+      { type: "chips", items: ["Show me another", "Give $25", "Become a monthly partner"] },
     ],
   },
   {
@@ -91,7 +103,7 @@ const INTENTS: Intent[] = [
         type: "text",
         text: "Kingdom Seed keeps no share of your gift. The only cost is card processing — Stripe's 2.9% + 30¢ — and it's shown to you before you confirm. Everything else reaches the campaign. You can give once or set up a monthly gift, and you'll get a receipt every time.",
       },
-      { type: "chips", items: ["Find a campaign to support", "Where do my gifts go?"] },
+      { type: "chips", items: ["Find a campaign to support", "Become a monthly partner"] },
     ],
   },
   {
@@ -117,8 +129,8 @@ const INTENTS: Intent[] = [
     ],
   },
   {
-    // Give a specific amount, or set up a gift: run the gift prep + hold-to-give.
-    match: (q) => /\$\s?\d|\bgive\b[^.]*\d|\bmonthly\b|set up a (gift|donation)/.test(q),
+    // Give a specific one-time amount: run the gift prep + hold-to-give.
+    match: (q) => /\$\s?\d|\bgive\b[^.]*\d/.test(q),
     blocks: (q) => {
       const n = q.match(/\d+/);
       const amount = n ? Math.max(1, Math.min(1000, parseInt(n[0], 10))) : 25;

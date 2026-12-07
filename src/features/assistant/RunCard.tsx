@@ -72,7 +72,7 @@ function RunningBar({ tc }: { tc: ThemeColors }) {
  * Press and hold to confirm. A fill sweeps across while held and drains back if
  * you let go early; holding to the end fires onConfirm.
  */
-function HoldToGive({ label, holdLabel, bg, fg, duration = 650, onConfirm }: {
+export function HoldToGive({ label, holdLabel, bg, fg, duration = 650, onConfirm }: {
   label: string;
   holdLabel: string;
   bg: string;
