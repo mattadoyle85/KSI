@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { View, Text, FlatList, RefreshControl, ActivityIndicator, Pressable, useWindowDimensions } from "react-native";
+import { View, Text, FlatList, RefreshControl, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
 import { StoryRail } from "@/features/feed/StoryRail";
+import { FeedSkeleton } from "@/features/feed/FeedSkeleton";
 import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { AssistantButton } from "@/features/assistant/AssistantButton";
 import { useFeed } from "@/features/feed/useFeed";
@@ -35,9 +36,7 @@ export default function Home() {
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
   const feed = loading ? (
-    <View className="flex-1 items-center justify-center">
-      <ActivityIndicator color={colors.brand.bright} />
-    </View>
+    <FeedSkeleton />
   ) : (
     <FlatList
       data={items}
