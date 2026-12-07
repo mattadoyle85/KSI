@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { type LayoutRectangle, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient, Pattern, RadialGradient, Rect, Stop } from "react-native-svg";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -69,16 +69,40 @@ function PartnerPass({ charity, value, detail }: { charity: string; value: strin
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={[styles.card, cardStyle]}
     >
-      {/* Foil gradient */}
+      {/* Edge-lit aurora (beUI's paywall look, rebuilt with SVG): a gold light
+          pours from the top-right, a green rim from the lower-left and along the
+          bottom edge, over a dark field with a faint dot pattern for texture. */}
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
-          <LinearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={GOLD} stopOpacity="0.30" />
-            <Stop offset="0.45" stopColor="#1c2b22" stopOpacity="0" />
-            <Stop offset="1" stopColor={GREEN} stopOpacity="0.22" />
+          <RadialGradient id="side" cx="0.98" cy="0.04" r="0.95">
+            <Stop offset="0" stopColor={GOLD} stopOpacity="0.6" />
+            <Stop offset="0.45" stopColor={GOLD} stopOpacity="0.14" />
+            <Stop offset="1" stopColor={GOLD} stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="rim" cx="-0.05" cy="1.02" r="1">
+            <Stop offset="0" stopColor={GREEN} stopOpacity="0.55" />
+            <Stop offset="0.5" stopColor={GREEN} stopOpacity="0.12" />
+            <Stop offset="1" stopColor={GREEN} stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="pool" cx="0.52" cy="0.42" r="0.85">
+            <Stop offset="0" stopColor="#1f4538" stopOpacity="0.5" />
+            <Stop offset="1" stopColor="#1f4538" stopOpacity="0" />
+          </RadialGradient>
+          <LinearGradient id="edge" x1="0" y1="1" x2="0" y2="0.62">
+            <Stop offset="0" stopColor={GREEN} stopOpacity="0.55" />
+            <Stop offset="1" stopColor={GREEN} stopOpacity="0" />
           </LinearGradient>
+          <Pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse">
+            <Circle cx="1" cy="1" r="1" fill="#ffffff" fillOpacity="0.05" />
+          </Pattern>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#foil)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="#0a1511" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#pool)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#side)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#rim)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#dots)" />
+        <Rect x="0" y="62%" width="100%" height="38%" fill="url(#edge)" />
+        <Rect x="0" y="99.3%" width="100%" height="2" fill={GREEN} fillOpacity="0.55" />
       </Svg>
       {/* Sweeping sheen */}
       {!reduce ? (
