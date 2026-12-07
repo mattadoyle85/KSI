@@ -6,12 +6,14 @@
  *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
  * Both honour the active route and the light/dark theme.
  */
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
 import { Avatar } from "@/components/Avatar";
+import { CreateSheet } from "@/components/CreateSheet";
 import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { useThemeColors } from "@/theme/useTheme";
@@ -58,15 +60,25 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
       <AppIcon name={META[name].icon} size={size} color={tc.foreground} strokeWidth={active ? 2.4 : 2} />
     );
 
+  const [createOpen, setCreateOpen] = useState(false);
+
   const go = (name: string) => {
+    // The + opens a slide-up Create sheet (Instagram-style) rather than a screen.
+    if (name === "create") {
+      setCreateOpen(true);
+      return;
+    }
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
     const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (name !== activeName && !event.defaultPrevented) navigation.navigate(route.name);
   };
 
+  const sheet = <CreateSheet visible={createOpen} onClose={() => setCreateOpen(false)} />;
+
   if (wide) {
     return (
+      <>
       <View
         style={{
           position: "absolute",
@@ -109,11 +121,14 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           );
         })}
       </View>
+      {sheet}
+      </>
     );
   }
 
   // Narrow: floating frosted-glass pill.
   return (
+    <>
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
       <View
         style={{
@@ -153,5 +168,7 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
         })}
       </View>
     </View>
+    {sheet}
+    </>
   );
 }
