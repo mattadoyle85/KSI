@@ -5,7 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
-import { useMyStory } from "@/features/stories/draft";
+import { useMyStory, useSeenStories, isStorySeen } from "@/features/stories/draft";
 import type { Author, Story } from "./types";
 
 /** A soft fade at the left/right edge of the rail, so stories melt off the edge
@@ -35,6 +35,7 @@ function EdgeFade({ side, color }: { side: "left" | "right"; color: string }) {
 export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
   const tc = useThemeColors();
   const { has: hasMyStory } = useMyStory();
+  useSeenStories(); // re-render the rail when a story is marked seen
   if (!me && !stories.length) return null;
   return (
     <View className="py-3 border-b border-border">
@@ -67,6 +68,7 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
         ) : null}
         {stories.map((s) => {
           const live = s.author.isLive;
+          const seen = s.seen || isStorySeen(s.author.id);
           return (
             <Pressable
               key={s.id}
@@ -81,7 +83,7 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
                 <Avatar
                   author={s.author}
                   size={60}
-                  ring={live ? "gold" : s.seen ? "none" : "brand"}
+                  ring={live ? "gold" : seen ? "none" : "brand"}
                 />
                 {live ? (
                   <View className="absolute -bottom-1 self-center bg-danger px-1.5 rounded-full">
