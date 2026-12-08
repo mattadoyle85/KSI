@@ -51,11 +51,11 @@ function RootNavigator() {
         <Stack.Screen name="create/story" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="create/clip" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="create/live" options={{ presentation: "fullScreenModal" }} />
-        <Stack.Screen name="charity/[id]" options={{ headerShown: true, title: "Charity" }} />
+        <Stack.Screen name="charity/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="live/[id]" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
-        <Stack.Screen name="p/[id]" options={{ headerShown: true, title: "Post" }} />
-        <Stack.Screen name="u/[userId]" options={{ headerShown: true, title: "Profile" }} />
+        <Stack.Screen name="p/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="u/[userId]" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
