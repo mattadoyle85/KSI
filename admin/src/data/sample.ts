@@ -19,6 +19,11 @@ export type User = {
 export type OrgStatus = "approved" | "pending" | "rejected";
 export type StripeStatus = "active" | "onboarding" | "restricted" | "none";
 
+// Mirrors a Stripe Connect account's requirements: what the charity still owes
+// before charges/payouts enable. Real values come from the Accounts API later.
+export type ReqStatus = "complete" | "due" | "past_due" | "pending";
+export type Requirement = { label: string; status: ReqStatus };
+
 export type Organization = {
   id: string;
   name: string;
@@ -29,7 +34,26 @@ export type Organization = {
   raisedCents: number;
   campaigns: number;
   appliedAt: string;
+  /** Stripe Connect account id (null until onboarding starts). */
+  stripeAccountId: string | null;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  /** Set when Stripe has paused the account; shown as a warning. */
+  disabledReason?: string;
+  requirements: Requirement[];
 };
+
+/** The standard Connect requirement set, with per-org status overrides. */
+function reqs(overrides: Partial<Record<string, ReqStatus>> = {}): Requirement[] {
+  const base: [string, ReqStatus][] = [
+    ["Business / charity verification document", "complete"],
+    ["Representative identity (ID)", "complete"],
+    ["Bank account (payout destination)", "complete"],
+    ["Tax ID / registration number", "complete"],
+    ["Terms of service acceptance", "complete"],
+  ];
+  return base.map(([label, status]) => ({ label, status: overrides[label] ?? status }));
+}
 
 export type PostStatus = "live" | "removed";
 export type Post = {
@@ -63,13 +87,13 @@ export const users: User[] = [
 ];
 
 export const organizations: Organization[] = [
-  { id: "o1", name: "Living Wells", country: "Kenya", type: "Water / sanitation", status: "approved", stripe: "active", raisedCents: 4820000, campaigns: 3, appliedAt: "2026-09-10" },
-  { id: "o2", name: "Hope Chapel", country: "Nigeria", type: "Church", status: "approved", stripe: "active", raisedCents: 1290000, campaigns: 2, appliedAt: "2026-08-21" },
-  { id: "o3", name: "River Church", country: "UK", type: "Church", status: "approved", stripe: "onboarding", raisedCents: 365000, campaigns: 1, appliedAt: "2026-06-12" },
-  { id: "o4", name: "Hope Mission", country: "Uganda", type: "Relief / food", status: "approved", stripe: "active", raisedCents: 2140000, campaigns: 4, appliedAt: "2026-10-15" },
-  { id: "o5", name: "New Dawn Shelter", country: "Ghana", type: "Shelter", status: "pending", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-12-05" },
-  { id: "o6", name: "Bright Futures", country: "Kenya", type: "Education", status: "pending", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-12-06" },
-  { id: "o7", name: "QuickCash Loans", country: "—", type: "Unverified / flagged", status: "rejected", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-11-30" },
+  { id: "o1", name: "Living Wells", country: "Kenya", type: "Water / sanitation", status: "approved", stripe: "active", raisedCents: 4820000, campaigns: 3, appliedAt: "2026-09-10", stripeAccountId: "acct_1PQ…Lw", chargesEnabled: true, payoutsEnabled: true, requirements: reqs() },
+  { id: "o2", name: "Hope Chapel", country: "Nigeria", type: "Church", status: "approved", stripe: "active", raisedCents: 1290000, campaigns: 2, appliedAt: "2026-08-21", stripeAccountId: "acct_1PR…Hc", chargesEnabled: true, payoutsEnabled: true, requirements: reqs() },
+  { id: "o3", name: "River Church", country: "UK", type: "Church", status: "approved", stripe: "onboarding", raisedCents: 365000, campaigns: 1, appliedAt: "2026-06-12", stripeAccountId: "acct_1PS…Rk", chargesEnabled: true, payoutsEnabled: false, requirements: reqs({ "Bank account (payout destination)": "due", "Tax ID / registration number": "due" }) },
+  { id: "o4", name: "Hope Mission", country: "Uganda", type: "Relief / food", status: "approved", stripe: "active", raisedCents: 2140000, campaigns: 4, appliedAt: "2026-10-15", stripeAccountId: "acct_1PT…Ug", chargesEnabled: true, payoutsEnabled: false, disabledReason: "A verification document is past due", requirements: reqs({ "Representative identity (ID)": "past_due", "Business / charity verification document": "pending" }) },
+  { id: "o5", name: "New Dawn Shelter", country: "Ghana", type: "Shelter", status: "pending", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-12-05", stripeAccountId: null, chargesEnabled: false, payoutsEnabled: false, requirements: reqs({ "Business / charity verification document": "due", "Representative identity (ID)": "due", "Bank account (payout destination)": "due", "Tax ID / registration number": "due", "Terms of service acceptance": "due" }) },
+  { id: "o6", name: "Bright Futures", country: "Kenya", type: "Education", status: "pending", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-12-06", stripeAccountId: null, chargesEnabled: false, payoutsEnabled: false, requirements: reqs({ "Business / charity verification document": "due", "Representative identity (ID)": "due", "Bank account (payout destination)": "due", "Tax ID / registration number": "due", "Terms of service acceptance": "due" }) },
+  { id: "o7", name: "QuickCash Loans", country: "—", type: "Unverified / flagged", status: "rejected", stripe: "none", raisedCents: 0, campaigns: 0, appliedAt: "2026-11-30", stripeAccountId: null, chargesEnabled: false, payoutsEnabled: false, requirements: reqs({ "Business / charity verification document": "due", "Representative identity (ID)": "due", "Bank account (payout destination)": "due", "Tax ID / registration number": "due", "Terms of service acceptance": "due" }) },
 ];
 
 export const posts: Post[] = [

@@ -2,23 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Palette matched to beUI Pro (pro.beui.dev/app) dark mode: neutral grays,
+   blue primary (#0276db), teal accent (#00dadb), red danger, green success. */
 :root {
-  --background: 160 30% 6%;
-  --foreground: 150 10% 96%;
-  --card: 162 24% 8%;
-  --muted: 158 18% 12%;
-  --muted-foreground: 150 8% 60%;
-  --border: 156 14% 18%;
-  --input: 156 14% 18%;
-  --ring: 152 55% 42%;
-  --primary: 152 58% 34%;
-  --primary-foreground: 150 40% 97%;
-  --destructive: 0 72% 56%;
+  --background: 0 0% 8%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 11%;
+  --muted: 0 0% 11%;
+  --muted-foreground: 0 0% 53%;
+  --border: 0 0% 16%;
+  --input: 0 0% 16%;
+  --ring: 208 98% 43%;
+  --primary: 208 98% 43%;
+  --primary-foreground: 0 0% 100%;
+  --destructive: 358 84% 57%;
   --destructive-foreground: 0 0% 100%;
-  --success: 150 55% 46%;
-  --success-foreground: 150 55% 50%;
-  --accent: 44 66% 56%;
-  --gold: 44 66% 56%;
+  --success: 154 100% 37%;
+  --success-foreground: 143 58% 63%;
+  --accent: 180 100% 43%;
+  --gold: 40 90% 55%;
   color-scheme: dark;
 }
 
