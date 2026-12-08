@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { BadgeCheck, Search } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { BadgeCheck, Search, Check, X, AlertTriangle } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { users as seed, type User, type Role, type AccountStatus } from "@/data/sample";
@@ -14,6 +14,11 @@ const statusTone: Record<AccountStatus, "green" | "red" | "amber"> = {
   active: "green",
   suspended: "red",
   pending: "amber",
+};
+const statusIcon: Record<AccountStatus, ReactNode> = {
+  active: <Check />,
+  suspended: <X />,
+  pending: <AlertTriangle />,
 };
 const roleLabel: Record<Role, string> = {
   user: "User",
@@ -43,7 +48,7 @@ const columns: TableColumn<User>[] = [
   },
   { key: "email", header: "Email", width: "24%", cell: (u) => <span className="truncate text-muted-foreground">{u.email}</span> },
   { key: "role", header: "Role", cell: (u) => <Badge tone={roleTone[u.role]}>{roleLabel[u.role]}</Badge> },
-  { key: "status", header: "Status", cell: (u) => <Badge tone={statusTone[u.status]}>{u.status}</Badge> },
+  { key: "status", header: "Status", cell: (u) => <Badge tone={statusTone[u.status]} icon={statusIcon[u.status]}>{u.status}</Badge> },
   { key: "posts", header: "Posts", sortable: true, align: "right", cell: (u) => <span className="tabular-nums">{u.posts}</span> },
   { key: "joined", header: "Joined", sortable: true, align: "right", cell: (u) => <span className="text-muted-foreground">{u.joined}</span> },
 ];

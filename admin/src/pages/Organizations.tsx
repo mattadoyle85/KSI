@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2, Circle } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,8 @@ const stripeTone: Record<StripeStatus, "green" | "amber" | "red" | "neutral"> = 
   restricted: "red",
   none: "neutral",
 };
+const statusIcon: Record<OrgStatus, React.ReactNode> = { approved: <Check />, pending: <AlertTriangle />, rejected: <X /> };
+const stripeIcon: Record<StripeStatus, React.ReactNode> = { active: <Check />, onboarding: <AlertTriangle />, restricted: <X />, none: <Circle /> };
 const reqTone: Record<ReqStatus, "green" | "amber" | "red" | "blue"> = {
   complete: "green",
   due: "amber",
@@ -78,8 +80,8 @@ export function OrganizationsPage() {
         ),
       },
       { key: "type", header: "Type", width: "15%", cell: (o) => <span className="truncate text-muted-foreground">{o.type}</span> },
-      { key: "status", header: "Status", cell: (o) => <Badge tone={statusTone[o.status]}>{o.status}</Badge> },
-      { key: "stripe", header: "Stripe", cell: (o) => <Badge tone={stripeTone[o.stripe]}>{o.stripe}</Badge> },
+      { key: "status", header: "Status", cell: (o) => <Badge tone={statusTone[o.status]} icon={statusIcon[o.status]}>{o.status}</Badge> },
+      { key: "stripe", header: "Stripe", cell: (o) => <Badge tone={stripeTone[o.stripe]} icon={stripeIcon[o.stripe]}>{o.stripe}</Badge> },
       {
         key: "funding",
         header: "Funding",
@@ -186,8 +188,8 @@ function OrgDrawer({
             </div>
             <div className="divide-y divide-border rounded-xl border border-border px-3">
               <Row label="Account ID" value={<span className="font-mono text-xs">{org.stripeAccountId ?? "Not created"}</span>} />
-              <Row label="Review status" value={<Badge tone={statusTone[org.status]}>{org.status}</Badge>} />
-              <Row label="Onboarding" value={<Badge tone={stripeTone[org.stripe]}>{org.stripe}</Badge>} />
+              <Row label="Review status" value={<Badge tone={statusTone[org.status]} icon={statusIcon[org.status]}>{org.status}</Badge>} />
+              <Row label="Onboarding" value={<Badge tone={stripeTone[org.stripe]} icon={stripeIcon[org.stripe]}>{org.stripe}</Badge>} />
               <Row label="Charges enabled" value={org.chargesEnabled ? <span className="text-success-foreground">Yes</span> : "No"} />
               <Row label="Payouts enabled" value={org.payoutsEnabled ? <span className="text-success-foreground">Yes</span> : "No"} />
             </div>
