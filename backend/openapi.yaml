@@ -1,0 +1,288 @@
+openapi: 3.1.0
+info:
+  title: KSI API
+  version: 0.1.0
+  description: >
+    The contract the KSI app and admin console speak. Reconstructed from the
+    client (src/lib/api.ts) and BACKEND_WORK_PLAN.md. The local mock in
+    backend/mock implements this; the production server (Phase 2) should match
+    it so the client works unchanged.
+servers:
+  - url: http://localhost:4000
+    description: Local mock
+  - url: https://api.kingdomseedinternational.org
+    description: Production (Phase 2)
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: users
+  - name: feed
+  - name: stories
+  - name: posts
+  - name: engagement
+  - name: notifications
+  - name: discovery
+  - name: giving
+  - name: moderation
+  - name: admin
+
+paths:
+  /auth/dev-login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Dev-only login (mock) — returns a token + the demo user.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { token: { type: string }, user: { $ref: "#/components/schemas/User" } } } } } }
+
+  /users/me:
+    get:
+      tags: [users]
+      summary: The signed-in user.
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } } }
+    patch:
+      tags: [users]
+      summary: Update profile fields.
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } } }
+  /users/me/interests:
+    patch:
+      tags: [users]
+      summary: Set interests.
+      responses: { "200": { description: OK } }
+  /users/{id}/profile:
+    get:
+      tags: [users]
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } } }
+  /users/{id}/posts:
+    get:
+      tags: [users]
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Post" } } } } } }
+  /users/{id}/follow:
+    post:
+      tags: [users]
+      summary: Toggle following a user.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { following: { type: boolean } } } } } } }
+  /users/{id}/block:
+    post:
+      tags: [users, moderation]
+      summary: Block a user (filtered everywhere server-side).
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK } }
+
+  /feed:
+    get:
+      tags: [feed]
+      summary: Home feed, cursor-paginated.
+      parameters: [{ name: cursor, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Post" } }, nextCursor: { type: [string, "null"] } } } } } } }
+  /clips:
+    get: { tags: [feed, discovery], summary: Vertical video feed., responses: { "200": { description: OK } } }
+
+  /stories:
+    get:
+      tags: [stories]
+      summary: Story rail (unexpired, + your own, with seen-state).
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Story" } } } } } }
+    post:
+      tags: [stories]
+      summary: Create a story frame (media or text/gradient).
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/StoryFrame" } } } }
+      responses: { "201": { description: Created } }
+  /stories/{authorId}:
+    get:
+      tags: [stories]
+      parameters: [{ name: authorId, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StoryFrame" } } } } } }
+  /stories/{id}/view:
+    post: { tags: [stories], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+
+  /posts:
+    post:
+      tags: [posts]
+      summary: Create a post (single media or an images[] carousel).
+      requestBody: { content: { application/json: { schema: { type: object, properties: { caption: { type: string }, mediaUrl: { type: string }, mediaUrls: { type: array, items: { type: string } }, mediaType: { type: string, enum: [image, video] }, uploadId: { type: string }, visibility: { type: string } } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } } }
+  /posts/{id}:
+    get: { tags: [posts], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }, "404": { description: Not found } } }
+    delete: { tags: [posts], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+  /posts/{id}/like:
+    post:
+      tags: [engagement]
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { liked: { type: boolean }, likeCount: { type: integer } } } } } } }
+  /posts/{id}/save:
+    post: { tags: [engagement], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { saved: { type: boolean } } } } } } } }
+  /posts/{id}/share:
+    post: { tags: [engagement], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+  /posts/{id}/comments:
+    get: { tags: [engagement], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Comment" } } } } } } }
+    post:
+      tags: [engagement]
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string }, parentId: { type: string } } } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Comment" } } } } }
+
+  /notifications:
+    get: { tags: [notifications], responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Notification" } } } } } } }
+  /notifications/unread-count:
+    get: { tags: [notifications], responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { count: { type: integer } } } } } } } }
+  /notifications/read-all:
+    post: { tags: [notifications], responses: { "200": { description: OK } } }
+
+  /search:
+    get:
+      tags: [discovery]
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses: { "200": { description: OK } }
+
+  /campaigns:
+    get: { tags: [giving], responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Campaign" } } } } } } }
+  /campaigns/{id}:
+    get: { tags: [giving], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } } } } }
+  /campaigns/{id}/donate:
+    post:
+      tags: [giving]
+      summary: Create a donation (Stripe PaymentIntent on the connected account).
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { amountCents: { type: integer }, feeCovered: { type: boolean }, anonymous: { type: boolean }, message: { type: string } } } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { status: { type: string }, chargedCents: { type: integer }, feeCents: { type: integer }, donation: { type: object } } } } } } }
+  /me/donations:
+    get: { tags: [giving], responses: { "200": { description: OK } } }
+  /charities:
+    get: { tags: [giving], responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Charity" } } } } } } }
+  /charities/{id}:
+    get: { tags: [giving], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Charity" } } } } } }
+
+  /reports:
+    post:
+      tags: [moderation]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { targetType: { type: string, enum: [post, clip, comment, user, campaign] }, targetId: { type: string }, reason: { type: string } } } } } }
+      responses: { "201": { description: Created } }
+
+  /admin/overview:
+    get: { tags: [admin], responses: { "200": { description: OK } } }
+  /admin/users:
+    get: { tags: [admin], responses: { "200": { description: OK } } }
+  /admin/organizations:
+    get: { tags: [admin], responses: { "200": { description: OK } } }
+  /admin/organizations/{id}/approve:
+    post: { tags: [admin], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+  /admin/organizations/{id}/reject:
+    post: { tags: [admin], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+  /admin/posts:
+    get: { tags: [admin], responses: { "200": { description: OK } } }
+  /admin/posts/{id}:
+    delete: { tags: [admin, moderation], parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: OK } } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: Firebase ID token }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+  schemas:
+    Author:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        handle: { type: string }
+        verified: { type: boolean }
+        isLive: { type: boolean }
+        avatarUrl: { type: string }
+    User:
+      allOf:
+        - $ref: "#/components/schemas/Author"
+        - type: object
+          properties:
+            email: { type: string }
+            bio: { type: string }
+            interests: { type: array, items: { type: string } }
+    Profile:
+      allOf:
+        - $ref: "#/components/schemas/Author"
+        - type: object
+          properties:
+            posts: { type: integer }
+            followers: { type: integer }
+            following: { type: integer }
+            isFollowing: { type: boolean }
+            isBlocked: { type: boolean }
+    Post:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [post] }
+        author: { $ref: "#/components/schemas/Author" }
+        createdAt: { type: string, format: date-time }
+        caption: { type: string }
+        imageUrl: { type: string }
+        images: { type: array, items: { type: string } }
+        mediaType: { type: string, enum: [image, video] }
+        videoUrl: { type: string }
+        thumbnailUrl: { type: string }
+        prayerCount: { type: integer }
+        commentCount: { type: integer }
+        shareCount: { type: integer }
+        prayed: { type: boolean }
+        saved: { type: boolean }
+    Comment:
+      type: object
+      properties:
+        id: { type: string }
+        postId: { type: string }
+        author: { $ref: "#/components/schemas/Author" }
+        body: { type: string }
+        parentId: { type: string }
+        likes: { type: integer }
+        createdAt: { type: string, format: date-time }
+    Story:
+      type: object
+      properties:
+        id: { type: string }
+        author: { $ref: "#/components/schemas/Author" }
+        seen: { type: boolean }
+    StoryFrame:
+      type: object
+      properties:
+        kind: { type: string, enum: [image, video, text] }
+        uri: { type: string }
+        bg: { type: array, items: { type: string } }
+        text: { type: string }
+        textColor: { type: string }
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [like, comment, follow, gift] }
+        actor: { $ref: "#/components/schemas/Author" }
+        text: { type: string }
+        time: { type: string }
+        unread: { type: boolean }
+        group: { type: string, enum: [today, week, earlier] }
+    Campaign:
+      type: object
+      properties:
+        id: { type: string }
+        charityId: { type: string }
+        title: { type: string }
+        story: { type: string }
+        goalCents: { type: integer }
+        raisedCents: { type: integer }
+        currency: { type: string }
+        status: { type: string }
+    Charity:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        country: { type: string }
+        type: { type: string }
+        status: { type: string, enum: [approved, pending, rejected] }
+        stripeAccountId: { type: [string, "null"] }
+        chargesEnabled: { type: boolean }
+        payoutsEnabled: { type: boolean }
