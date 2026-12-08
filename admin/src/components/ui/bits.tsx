@@ -25,17 +25,20 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 type Tone = "neutral" | "green" | "amber" | "red" | "blue";
+// Pill colors matched to beUI Pro's AnimatedBadge (pro.beui.dev/app):
+// bordered rounded-full, 10% tinted bg, status-colored text.
 const TONES: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground border-border",
-  green: "bg-primary/15 text-success-foreground border-primary/30",
-  amber: "bg-gold/15 text-gold border-gold/30",
-  red: "bg-destructive/15 text-destructive border-destructive/30",
-  blue: "bg-accent/10 text-accent border-accent/25",
+  neutral: "border-border bg-card text-muted-foreground",
+  green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+  amber: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+  red: "border-destructive/30 bg-destructive/10 text-destructive",
+  blue: "border-primary/30 bg-muted text-primary",
 };
 
-export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+export function Badge({ tone = "neutral", icon, children }: { tone?: Tone; icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium capitalize", TONES[tone])}>
+    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium capitalize", TONES[tone])}>
+      {icon ? <span className="[&_svg]:size-3">{icon}</span> : null}
       {children}
     </span>
   );
