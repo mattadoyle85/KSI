@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { LogOut, Database, Loader2 } from "lucide-react";
+import { LogOut, Database, Loader2, ExternalLink } from "lucide-react";
+
+/** The live KSI app (GitHub Pages demo) — opened from the "Open app" header button. */
+const APP_URL = "https://mattadoyle85.github.io/KSI/";
 import { Sidebar, type PageKey } from "@/components/Sidebar";
 import { Avatar } from "@/components/ui/bits";
 import { useAuth } from "@/lib/auth";
@@ -74,6 +77,14 @@ export default function App() {
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
           <div className="flex items-center gap-2.5">
+            <a
+              href={APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mr-1 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            >
+              <ExternalLink className="h-4 w-4" /> Open app
+            </a>
             <div className="text-right leading-tight">
               <div className="text-sm font-medium">{displayName}</div>
               <div className="text-xs text-muted-foreground">Admin</div>
