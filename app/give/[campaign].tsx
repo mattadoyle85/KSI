@@ -49,13 +49,18 @@ export default function GiveSheet() {
 
     setSubmitting(true);
     try {
-      await donate(campaignId, {
+      const result = await donate(campaignId, {
         amountCents: Math.round(gift * 100),
         coverFees,
         anonymous,
         message: message.trim() || undefined,
         streamId: stream || undefined,
       });
+      // Real backend returns a Stripe PaymentIntent client secret. The on-device
+      // card confirmation (StripeProvider + confirmPayment via
+      // @stripe/stripe-react-native) is wired in the native/live-test pass; the
+      // demo/static build echoes a succeeded donation with no clientSecret.
+      void result.clientSecret;
       if (stream) {
         // Gift made inside a live room — the gift broadcasts into the chat, so
         // go back to the stream rather than the campaign page.

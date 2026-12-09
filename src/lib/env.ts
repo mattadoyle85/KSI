@@ -14,6 +14,12 @@ const STATIC_DATA = process.env.EXPO_PUBLIC_STATIC_DATA ?? "";
 
 export const env = {
   apiUrl: process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API,
+  /**
+   * True when a real API URL is configured (not the placeholder). Giving /
+   * charity / account calls route to it even when the feed is served from the
+   * baked snapshot, so donations hit real campaigns + Stripe Connect.
+   */
+  apiConfigured: (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) !== DEFAULT_API,
   wsUrl: process.env.EXPO_PUBLIC_WS_URL ?? "wss://api.your-domain.org/ws",
   /** Baked snapshot base path, or "" for a live backend. */
   staticData: STATIC_DATA,

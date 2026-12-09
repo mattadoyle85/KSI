@@ -57,12 +57,25 @@ async function staticRequest<T>(path: string, method: string, body?: BodyInit | 
   return new Promise<T>(() => {});
 }
 
+// Paths for the giving / charity / account subsystem. In a hybrid build (baked
+// feed + real backend) these go to the live API so donations target real
+// campaigns and run through Stripe Connect; everything else stays static.
+const LIVE_BACKEND_PREFIXES = ["/campaigns", "/charities", "/users/me", "/stripe-connect", "/withdrawals", "/payouts"];
+function isLiveBackendPath(path: string): boolean {
+  if (path.endsWith("/donate")) return true;
+  return LIVE_BACKEND_PREFIXES.some(
+    (p) => path === p || path.startsWith(p + "/") || path.startsWith(p + "?")
+  );
+}
+
 async function request<T>(
   path: string,
   init: RequestInit & { auth?: boolean } = {}
 ): Promise<T> {
   const { auth = true, headers, ...rest } = init;
-  if (env.staticData) {
+  // Baked-snapshot demo: serve reads statically — UNLESS a real backend is
+  // configured and this is a giving/charity/account path, which must go live.
+  if (env.staticData && !(env.apiConfigured && isLiveBackendPath(path))) {
     return staticRequest<T>(path, (rest.method ?? "GET").toUpperCase(), rest.body ?? null);
   }
   const token = auth ? tokenStore.get() : null;
