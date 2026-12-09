@@ -1,14 +1,36 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, Text, Pressable, ScrollView, Alert } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { firebaseAuth } from "@/lib/firebaseAuth";
 import { colors } from "@/theme/colors";
 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
   const { continueAsGuest } = useAuth();
+
+  // When Firebase is configured, these sign in for real; otherwise the demo
+  // build enters as a guest. Sign-in success flips the navigator to the tabs
+  // via the AuthProvider, so there's no manual navigation here.
+  const onGoogle = async () => {
+    if (!env.firebaseEnabled) return continueAsGuest();
+    try {
+      await firebaseAuth.google();
+    } catch (e: any) {
+      if (e?.code !== "auth/popup-closed-by-user") Alert.alert("Google sign-in failed", String(e?.message ?? e));
+    }
+  };
+  const onApple = async () => {
+    if (!env.firebaseEnabled) return continueAsGuest();
+    try {
+      await firebaseAuth.apple();
+    } catch (e: any) {
+      if (e?.code !== "ERR_REQUEST_CANCELED") Alert.alert("Apple sign-in failed", String(e?.message ?? e));
+    }
+  };
 
   return (
     <View className="flex-1 bg-background">
@@ -30,7 +52,7 @@ export default function Welcome() {
         <View className="gap-3 mt-10">
           <Pressable
             className="flex-row items-center justify-center gap-3 border border-border rounded-full py-4"
-            onPress={continueAsGuest}
+            onPress={onGoogle}
           >
             <FontAwesome name="google" size={20} color="#fff" />
             <Text className="text-foreground font-semibold text-base">Continue with Google</Text>
@@ -38,7 +60,7 @@ export default function Welcome() {
 
           <Pressable
             className="flex-row items-center justify-center gap-3 bg-white rounded-full py-4"
-            onPress={continueAsGuest}
+            onPress={onApple}
           >
             <FontAwesome name="apple" size={22} color="#000" />
             <Text className="text-black font-semibold text-base">Continue with Apple</Text>

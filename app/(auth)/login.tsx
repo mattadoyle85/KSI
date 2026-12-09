@@ -3,6 +3,8 @@ import { View, Text, TextInput, Pressable, Alert } from "react-native";
 import { Link } from "expo-router";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { env } from "@/lib/env";
+import { firebaseAuth } from "@/lib/firebaseAuth";
 
 export default function Login() {
   const { signIn } = useAuth();
@@ -13,12 +15,17 @@ export default function Login() {
   const onSubmit = async () => {
     setBusy(true);
     try {
-      // TODO: point this at your backend's login endpoint.
-      const { token } = await api.post<{ token: string }>(
-        "/auth/login",
-        { email, password }
-      );
-      await signIn(token);
+      if (env.firebaseEnabled) {
+        // Firebase owns the session; AuthProvider's listener does the rest.
+        await firebaseAuth.email(email, password);
+      } else {
+        // Backend-token mode: exchange credentials for a session token.
+        const { token } = await api.post<{ token: string }>(
+          "/auth/login",
+          { email, password }
+        );
+        await signIn(token);
+      }
     } catch {
       Alert.alert("Sign in failed", "Check your details and try again.");
     } finally {
