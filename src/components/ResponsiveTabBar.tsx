@@ -1,15 +1,16 @@
 /**
  * Responsive navigation (custom tab bar).
- * - Narrow (phones / small web): a flat, full-width **bottom bar** flush to the
- *   screen edge with a hairline top divider — the Instagram iOS treatment.
+ * - Narrow (phones / small web): a floating frosted-glass **pill** at the bottom.
  * - Wide (desktop web ≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
  *   labels), Instagram-web style. The tab screens pad their content by
  *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
  * Both honour the active route and the light/dark theme.
  */
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
 import { Avatar } from "@/components/Avatar";
 import { CreateSheet } from "@/components/CreateSheet";
@@ -19,6 +20,33 @@ import { useThemeColors } from "@/theme/useTheme";
 
 export const WIDE_BREAKPOINT = 1000;
 export const RAIL_WIDTH = 240;
+
+/**
+ * Web-only "liquid glass": an SVG displacement filter that refracts (warps) the
+ * content behind the nav pill, applied via backdrop-filter, plus saturation so
+ * colours bleed through. Injected once. Where backdrop url() filters aren't
+ * supported (e.g. some Safari builds) it degrades to the blur+saturate glass.
+ */
+function injectGlassCss() {
+  if (Platform.OS !== "web" || typeof document === "undefined") return;
+  if (document.getElementById("ksi-glass-defs")) return;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("id", "ksi-glass-defs");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+  svg.innerHTML = `
+    <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
+      <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
+      <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  document.body.appendChild(svg);
+  const style = document.createElement("style");
+  style.id = "ksi-glass-style";
+  style.textContent = `#ksi-nav-glass{backdrop-filter:blur(13px) saturate(185%) brightness(1.05) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(13px) saturate(185%) brightness(1.05)!important;}`;
+  document.head.appendChild(style);
+}
+injectGlassCss();
 
 const META: Record<string, { icon: IconName; label: string }> = {
   index: { icon: "home", label: "Home" },
@@ -42,41 +70,22 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tc = useThemeColors();
+  const { colorScheme } = useColorScheme();
   const wide = width >= WIDE_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
-  // The profile tab shows the account's avatar (like Instagram): a thin ring is
-  // drawn around it when active. Everything else is a glyph — the active tab is
-  // shown by filling the home glyph and a slightly heavier stroke (filling some
-  // Lucide glyphs — e.g. Film — turns them into unreadable solid shapes, so
-  // Search/Clips stay outlines).
-  const glyph = (name: string, size: number, active: boolean) => {
-    if (name === "profile") {
-      return (
-        <View
-          style={{
-            borderRadius: 999,
-            borderWidth: active ? 2 : 0,
-            borderColor: tc.foreground,
-            padding: active ? 1.5 : 0,
-          }}
-        >
-          <Avatar author={me} size={size} />
-        </View>
-      );
-    }
-    return (
-      <AppIcon
-        name={META[name].icon}
-        size={size}
-        color={tc.foreground}
-        filled={name === "index" && active}
-        strokeWidth={active ? 2.3 : 1.9}
-      />
+  // The profile tab shows the account's avatar (like Instagram), everything else an icon.
+  // Icons stay as outlines (filling some Lucide glyphs — e.g. Film — turns them
+  // into unreadable solid shapes); the active tab is shown by the highlighted
+  // rounded background behind it, not by filling the glyph.
+  const glyph = (name: string, size: number, active: boolean) =>
+    name === "profile" ? (
+      <Avatar author={me} size={size + 4} ring={active ? "gold" : "none"} />
+    ) : (
+      <AppIcon name={META[name].icon} size={size} color={tc.foreground} strokeWidth={active ? 2.4 : 2} />
     );
-  };
 
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -144,36 +153,52 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
     );
   }
 
-  // Narrow: a flat, full-width bottom bar (Instagram iOS). Flush to the bottom
-  // edge with a hairline top divider; icons are evenly spread and sit above the
-  // home-indicator safe area.
+  // Narrow: floating frosted-glass pill.
   return (
     <>
-    <View
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        flexDirection: "row",
-        alignItems: "center",
-        backgroundColor: tc.background,
-        borderTopColor: tc.border,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        paddingTop: 10,
-        paddingBottom: Math.max(insets.bottom, 10),
-      }}
-    >
-      {ORDER.map((name) => (
-        <Pressable
-          key={name}
-          onPress={() => go(name)}
-          hitSlop={6}
-          style={{ flex: 1, alignItems: "center", justifyContent: "center", height: 30 }}
-        >
-          {glyph(name, 26, name === activeName)}
-        </Pressable>
-      ))}
+    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          height: 60,
+          paddingHorizontal: 8,
+          borderRadius: 30,
+          overflow: "hidden",
+          // No border line — the glass reads from its own refraction + a soft
+          // specular edge and a lift shadow instead.
+          ...Platform.select({
+            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.45), inset 0 -1px 1.5px rgba(0,0,0,0.10), 0 10px 34px rgba(0,0,0,0.20)" },
+            default: { shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
+          }),
+        }}
+      >
+        <BlurView
+          tint={colorScheme === "dark" ? "dark" : "light"}
+          intensity={64}
+          nativeID="ksi-nav-glass"
+          style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "40" }]}
+        />
+        {ORDER.map((name) => {
+          const active = name === activeName;
+          return (
+            <Pressable key={name} onPress={() => go(name)} hitSlop={4} style={{ width: 52, alignItems: "center", justifyContent: "center" }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active ? tc.foreground + "1f" : "transparent",
+                }}
+              >
+                {glyph(name, 24, active)}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
     {sheet}
     </>
