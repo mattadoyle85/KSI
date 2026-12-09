@@ -17,7 +17,7 @@ import { useExplore } from "@/features/discover/useExplore";
 import { MasonryGrid, type MasonryTile } from "@/features/discover/MasonryGrid";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
-const VERIFIED_BLUE = "#5b7cf0";
+const VERIFIED_BLUE = colors.verified;
 
 const TILE_RATIOS = [1, 1.3, 0.82, 1.15, 1.45, 0.92];
 function ratioFor(id: string): number {
@@ -213,8 +213,8 @@ export default function Search() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <Text className="font-display text-3xl text-foreground px-4 pt-2 pb-3">Discover</Text>
 
-      <View className="mx-4 flex-row items-center gap-2 bg-foreground/5 border border-border rounded-2xl px-3 h-12">
-        <AppIcon name="search" size={20} color={tc.muted} />
+      <View className="mx-4 flex-row items-center gap-2.5 bg-foreground/[0.06] rounded-xl px-3.5 h-11">
+        <AppIcon name="search" size={19} color={tc.muted} />
         <TextInput
           className="flex-1 text-foreground"
           placeholder="Search people, charities and causes"
@@ -238,7 +238,7 @@ export default function Search() {
                   <Text className={active ? "font-semibold" : "font-medium"} style={{ color: active ? tc.foreground : tc.muted }}>
                     {s}
                   </Text>
-                  {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: colors.brand.bright }} /> : null}
+                  {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: tc.foreground }} /> : null}
                 </Pressable>
               );
             })}

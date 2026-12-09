@@ -3,6 +3,7 @@ import { View, Text, Pressable, FlatList, useWindowDimensions, type ViewToken } 
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { AppIcon } from "@/components/AppIcon";
 import { ActionRail } from "@/components/ActionRail";
 import { Avatar } from "@/components/Avatar";
@@ -18,6 +19,24 @@ import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
 import type { PostItem } from "@/features/feed/types";
 import { compact } from "@/lib/format";
+
+/** A vertical black→transparent gradient scrim (Instagram Reels style) so white
+ *  labels stay legible over bright video. `edge` picks which end is darkest. */
+function Scrim({ edge, height, opacity = 0.55 }: { edge: "top" | "bottom"; height: number; opacity?: number }) {
+  const top = edge === "top";
+  const id = `clip-scrim-${edge}`;
+  return (
+    <Svg pointerEvents="none" width="100%" height={height} style={{ position: "absolute", left: 0, right: 0, [edge]: 0 }}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={top ? opacity : 0} />
+          <Stop offset="1" stopColor="#000" stopOpacity={top ? 0 : opacity} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height={height} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
 
 function Clip({ item, active, height }: { item: PostItem; active: boolean; height: number }) {
   const insets = useSafeAreaInsets();
@@ -63,22 +82,26 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
           <VideoPlayer url={item.videoUrl} poster={item.thumbnailUrl} muted={muted} active={active} style={{ flex: 1 }} />
         ) : (
           <View className="flex-1 items-center justify-center bg-brand-deep">
-            <AppIcon name="clips" size={64} color="#1f352a" filled />
+            <AppIcon name="clips" size={64} color={colors.brand[100]} filled />
           </View>
         )}
       </View>
 
+      {/* Legibility scrims (Instagram Reels) — subtle at the top, stronger at the
+          bottom where the author, caption and action rail sit. */}
+      <Scrim edge="top" height={130} opacity={0.38} />
+      <Scrim edge="bottom" height={Math.round(height * 0.34)} opacity={0.6} />
+
       {/* Top row */}
       <View className="flex-row items-center justify-between px-4" style={{ paddingTop: insets.top + 8 }}>
-        <View className="bg-black/40 px-4 py-1.5 rounded-full">
-          <Text className="text-white font-semibold">Clips</Text>
-        </View>
+        <Text className="text-white text-xl font-bold">Clips</Text>
         <Pressable
-          className="flex-row items-center gap-2 bg-black/40 px-3 py-1.5 rounded-full"
+          className="w-9 h-9 items-center justify-center rounded-full bg-black/35"
+          hitSlop={6}
           onPress={() => setMuted((m) => !m)}
+          accessibilityLabel={muted ? "Turn sound on" : "Mute"}
         >
-          <AppIcon name="mute" size={16} color="#fff" />
-          <Text className="text-white text-sm">{muted ? "Tap for sound" : "Sound on"}</Text>
+          <AppIcon name="mute" size={18} color="#fff" filled={muted} />
         </Pressable>
       </View>
 
