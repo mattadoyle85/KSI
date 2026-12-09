@@ -2,24 +2,23 @@ import { AlertTriangle, Building2 } from "lucide-react";
 import { StatCard } from "@/components/StatCard";
 import { BarChart } from "@/components/BarChart";
 import { Badge, money } from "@/components/ui/bits";
-import { overview, donationsSeries, organizations, posts } from "@/data/sample";
-
-function pct(now: number, prev: number) {
-  const d = ((now - prev) / prev) * 100;
-  return `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`;
-}
+import { useAdminData } from "@/data/store";
 
 export function Overview() {
+  const { users, organizations, posts, donationsSeries } = useAdminData();
+
   const pending = organizations.filter((o) => o.status === "pending");
   const reported = posts.filter((p) => p.reports > 0 && p.status === "live");
+  const totalRaisedCents = organizations.reduce((sum, o) => sum + (o.raisedCents || 0), 0);
+  const totalPosts = posts.length;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total users" value={overview.totalUsers.toLocaleString()} delta={pct(overview.totalUsers, overview.usersPrev)} deltaPositive note="vs last month" />
-        <StatCard label="Organizations" value={String(overview.organizations)} note={`${overview.orgsPending} pending review`} />
-        <StatCard label="Raised (all time)" value={money(overview.totalRaisedCents)} delta={pct(overview.totalRaisedCents, overview.raisedPrevCents)} deltaPositive note="vs last month" />
-        <StatCard label="Open reports" value={String(overview.reportsOpen)} delta={pct(overview.reportsOpen, overview.reportsPrev)} deltaPositive={overview.reportsOpen < overview.reportsPrev} note="to moderate" />
+        <StatCard label="Total users" value={users.length.toLocaleString()} note={`${totalPosts} posts across all users`} />
+        <StatCard label="Organizations" value={String(organizations.length)} note={`${pending.length} pending review`} />
+        <StatCard label="Raised (all time)" value={money(totalRaisedCents)} note="across all campaigns" />
+        <StatCard label="Open reports" value={String(reported.length)} note="to moderate" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

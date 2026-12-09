@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { Heart, MessageCircle, Flag, Trash2, ShieldCheck } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { posts as seed, type Post } from "@/data/sample";
+import { useAdminData } from "@/data/store";
 
 export function PostsPage() {
-  const [items, setItems] = useState<Post[]>(seed);
+  const { posts: items, updatePost } = useAdminData();
   const [filter, setFilter] = useState<"all" | "reported">("all");
 
   const shown = useMemo(
@@ -13,8 +13,8 @@ export function PostsPage() {
     [items, filter],
   );
 
-  const remove = (id: string) => setItems((prev) => prev.map((p) => (p.id === id ? { ...p, status: "removed" } : p)));
-  const keep = (id: string) => setItems((prev) => prev.map((p) => (p.id === id ? { ...p, reports: 0 } : p)));
+  const remove = (id: string) => void updatePost(id, { status: "removed" });
+  const keep = (id: string) => void updatePost(id, { reports: 0 });
 
   return (
     <div className="flex flex-col gap-4">
@@ -84,7 +84,7 @@ export function PostsPage() {
                 </div>
               ) : (
                 <button
-                  onClick={() => setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: "live" } : x)))}
+                  onClick={() => void updatePost(p.id, { status: "live" })}
                   className="rounded-lg border border-border py-2 text-sm font-medium hover:bg-muted"
                 >
                   Restore

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ShieldCheck, LogOut } from "lucide-react";
-import { useAuth, isAllowed, ADMIN_ALLOWLIST } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 
 /** Renders the app only for a signed-in, allowlisted admin; otherwise the login/denied screens. */
 export function Gate({ children }: { children: ReactNode }) {
@@ -67,10 +67,8 @@ function Login() {
   };
 
   const onSubmit = () => {
-    if (!isAllowed(email)) {
-      setError("This email isn't authorized for the admin console.");
-      return;
-    }
+    // Authorization is enforced by registerEmail (for new logins) and by the gate's
+    // `allowed` check (after sign-in), both of which consult the Firestore allowlist.
     run(() => (mode === "create" ? registerEmail(email, password) : signInEmail(email, password)));
   };
 
@@ -142,7 +140,7 @@ function NotAuthorized({ email, onSignOut }: { email: string | null; onSignOut: 
           <span className="font-medium">{email}</span> isn’t authorized for the admin console.
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
-          Ask an administrator to add you to the allowlist ({ADMIN_ALLOWLIST.length} authorized).
+          Ask a KSI administrator to add you from the Admins page.
         </p>
         <button
           type="button"

@@ -8,17 +8,31 @@ import {
   onAuthStateChanged,
   type User,
 } from "firebase/auth";
-import { auth } from "./firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "./firebase";
 
 /**
- * Only these emails may use the admin console. This is a client-side gate for an
- * internal tool — once the backend verifies Firebase ID tokens it should enforce
- * the same allowlist (or an "admin" custom claim) server-side too.
+ * Permanent "bootstrap" admins — the KSI founders. These two can always get in,
+ * even if the /admins collection is empty or unreachable. Everyone else is granted
+ * access through the /admins collection in Firestore (managed on the Admins page).
+ * The same allowlist is enforced server-side in firestore.rules.
  */
-export const ADMIN_ALLOWLIST = ["shawnleege@gmail.com", "matt@buildarray.com"];
+export const BOOTSTRAP_ADMINS = ["shawnleege@gmail.com", "matt@buildarray.com"];
 
-export function isAllowed(email: string | null | undefined): boolean {
-  return !!email && ADMIN_ALLOWLIST.includes(email.toLowerCase());
+export function isBootstrap(email: string | null | undefined): boolean {
+  return !!email && BOOTSTRAP_ADMINS.includes(email.toLowerCase());
+}
+
+/** Is this email allowed in — a bootstrap founder, or listed in /admins? */
+export async function isEmailAdmin(email: string | null | undefined): Promise<boolean> {
+  if (!email) return false;
+  if (isBootstrap(email)) return true;
+  try {
+    const snap = await getDoc(doc(db, "admins", email.toLowerCase()));
+    return snap.exists();
+  } catch {
+    return false;
+  }
 }
 
 type AuthValue = {
@@ -36,16 +50,33 @@ const Ctx = createContext<AuthValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [allowed, setAllowed] = useState(false);
 
-  useEffect(() => onAuthStateChanged(auth, (u) => {
-    setUser(u);
-    setLoading(false);
-  }), []);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, async (u) => {
+        setUser(u);
+        if (!u?.email) {
+          setAllowed(false);
+          setLoading(false);
+          return;
+        }
+        // Bootstrap founders resolve instantly; others are checked against /admins.
+        if (isBootstrap(u.email)) {
+          setAllowed(true);
+          setLoading(false);
+          return;
+        }
+        setAllowed(await isEmailAdmin(u.email));
+        setLoading(false);
+      }),
+    [],
+  );
 
   const value: AuthValue = {
     user,
     loading,
-    allowed: isAllowed(user?.email),
+    allowed,
     signInGoogle: async () => {
       await signInWithPopup(auth, new GoogleAuthProvider());
     },
@@ -53,8 +84,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithEmailAndPassword(auth, email.trim(), password);
     },
     registerEmail: async (email, password) => {
-      // Guard: never create an account for a non-allowlisted email.
-      if (!isAllowed(email)) throw new Error("This email is not authorized for the admin console.");
+      // Guard: never create an account for an email that isn't an admin.
+      if (!(await isEmailAdmin(email))) {
+        throw new Error("This email is not authorized for the admin console.");
+      }
       await createUserWithEmailAndPassword(auth, email.trim(), password);
     },
     signOut: async () => {

@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Search, Check, X, AlertTriangle } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge } from "@/components/ui/bits";
-import { users as seed, type User, type Role, type AccountStatus } from "@/data/sample";
+import { useAdminData } from "@/data/store";
+import { type User, type Role, type AccountStatus } from "@/data/sample";
 
 const roleTone: Record<Role, "neutral" | "amber" | "blue"> = {
   user: "neutral",
@@ -54,11 +55,12 @@ const columns: TableColumn<User>[] = [
 ];
 
 export function UsersPage() {
+  const { users } = useAdminData();
   const [q, setQ] = useState("");
   const data = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? seed.filter((u) => u.name.toLowerCase().includes(t) || u.handle.includes(t) || u.email.includes(t)) : seed;
-  }, [q]);
+    return t ? users.filter((u) => u.name.toLowerCase().includes(t) || u.handle.includes(t) || u.email.includes(t)) : users;
+  }, [q, users]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -3,8 +3,8 @@ import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCi
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
+import { useAdminData } from "@/data/store";
 import {
-  organizations as seed,
   type Organization,
   type OrgStatus,
   type StripeStatus,
@@ -38,29 +38,25 @@ function outstanding(o: Organization) {
 }
 
 export function OrganizationsPage() {
-  const [orgs, setOrgs] = useState<Organization[]>(seed);
+  const { organizations: orgs, updateOrg } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
   const selected = orgs.find((o) => o.id === selId) ?? null;
 
-  const patch = (id: string, p: Partial<Organization>) => setOrgs((prev) => prev.map((o) => (o.id === id ? { ...o, ...p } : o)));
   const setStatus = (id: string, status: OrgStatus) =>
-    patch(id, { status, stripe: status === "approved" ? "onboarding" : status === "rejected" ? "none" : "none" });
+    void updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" });
 
-  const markProvided = (id: string, label: string) =>
-    setOrgs((prev) =>
-      prev.map((o) => {
-        if (o.id !== id) return o;
-        const requirements = o.requirements.map((r) => (r.label === label ? { ...r, status: "complete" as ReqStatus } : r));
-        const allDone = requirements.every((r) => r.status === "complete");
-        return {
-          ...o,
-          requirements,
-          ...(allDone && o.status === "approved"
-            ? { payoutsEnabled: true, chargesEnabled: true, stripe: "active" as StripeStatus, disabledReason: undefined }
-            : {}),
-        };
-      }),
-    );
+  const markProvided = (id: string, label: string) => {
+    const o = orgs.find((x) => x.id === id);
+    if (!o) return;
+    const requirements = o.requirements.map((r) => (r.label === label ? { ...r, status: "complete" as ReqStatus } : r));
+    const allDone = requirements.every((r) => r.status === "complete");
+    void updateOrg(id, {
+      requirements,
+      ...(allDone && o.status === "approved"
+        ? { payoutsEnabled: true, chargesEnabled: true, stripe: "active" as StripeStatus, disabledReason: "" }
+        : {}),
+    });
+  };
 
   const columns = useMemo<TableColumn<Organization>[]>(
     () => [

@@ -1,13 +1,14 @@
 import { LayoutDashboard, Users, Building2, ImageIcon, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type PageKey = "overview" | "users" | "organizations" | "posts";
+export type PageKey = "overview" | "users" | "organizations" | "posts" | "admins";
 
 const NAV: { key: PageKey; label: string; icon: typeof Users }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "users", label: "Users", icon: Users },
   { key: "organizations", label: "Organizations", icon: Building2 },
   { key: "posts", label: "Posts", icon: ImageIcon },
+  { key: "admins", label: "Admins", icon: ShieldCheck },
 ];
 
 export function Sidebar({ page, onNavigate }: { page: PageKey; onNavigate: (p: PageKey) => void }) {
@@ -40,7 +41,7 @@ export function Sidebar({ page, onNavigate }: { page: PageKey; onNavigate: (p: P
       </nav>
       <div className="mt-auto flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
         <ShieldCheck className="size-4 text-primary" />
-        Demo data · read-only
+        Live · Firestore
       </div>
     </aside>
   );
