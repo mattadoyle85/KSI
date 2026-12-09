@@ -11,6 +11,7 @@ if (getApps().length === 0) {
       clientEmail: env.firebase.clientEmail,
       privateKey: env.firebase.privateKey,
     }),
+    storageBucket: env.storageBucket,
   });
 }
 

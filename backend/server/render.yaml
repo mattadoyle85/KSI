@@ -35,6 +35,8 @@ services:
         sync: false
       - key: FIREBASE_PRIVATE_KEY
         sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        value: ksi-app-6ed14.firebasestorage.app
       - key: APP_ORIGIN
         value: https://ksi-app-6ed14.web.app
       - key: ADMIN_EMAILS
