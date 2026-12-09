@@ -4,12 +4,15 @@ import "./index.css";
 import App from "./App.tsx";
 import { AuthProvider } from "@/lib/auth";
 import { Gate } from "@/Gate";
+import { DataProvider } from "@/data/store";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthProvider>
       <Gate>
-        <App />
+        <DataProvider>
+          <App />
+        </DataProvider>
       </Gate>
     </AuthProvider>
   </StrictMode>,

@@ -1,23 +1,32 @@
 import { useMemo, useState } from "react";
-import { Heart, MessageCircle, Flag, Trash2, ShieldCheck } from "lucide-react";
+import { Heart, MessageCircle, Flag, Trash2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { posts as seed, type Post } from "@/data/sample";
+import { useAdminData } from "@/data/store";
 
 export function PostsPage() {
-  const [items, setItems] = useState<Post[]>(seed);
+  const { posts: items, updatePost } = useAdminData();
   const [filter, setFilter] = useState<"all" | "reported">("all");
+  const [error, setError] = useState<string | null>(null);
 
   const shown = useMemo(
     () => (filter === "reported" ? items.filter((p) => p.reports > 0 && p.status === "live") : items),
     [items, filter],
   );
 
-  const remove = (id: string) => setItems((prev) => prev.map((p) => (p.id === id ? { ...p, status: "removed" } : p)));
-  const keep = (id: string) => setItems((prev) => prev.map((p) => (p.id === id ? { ...p, reports: 0 } : p)));
+  const guard = (p: Promise<unknown>) =>
+    void p.catch((e) => setError(e instanceof Error ? e.message : "That change could not be saved."));
+
+  const remove = (id: string) => guard(updatePost(id, { status: "removed" }));
+  const keep = (id: string) => guard(updatePost(id, { reports: 0 }));
 
   return (
     <div className="flex flex-col gap-4">
+      {error ? (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="size-4 shrink-0" /> {error}
+        </div>
+      ) : null}
       <div className="flex gap-1 rounded-lg border border-border bg-card/40 p-1 w-fit">
         {(["all", "reported"] as const).map((f) => (
           <button
@@ -84,7 +93,7 @@ export function PostsPage() {
                 </div>
               ) : (
                 <button
-                  onClick={() => setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: "live" } : x)))}
+                  onClick={() => guard(updatePost(p.id, { status: "live" }))}
                   className="rounded-lg border border-border py-2 text-sm font-medium hover:bg-muted"
                 >
                   Restore

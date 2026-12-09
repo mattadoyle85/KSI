@@ -3,8 +3,8 @@ import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCi
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
+import { useAdminData } from "@/data/store";
 import {
-  organizations as seed,
   type Organization,
   type OrgStatus,
   type StripeStatus,
@@ -38,29 +38,19 @@ function outstanding(o: Organization) {
 }
 
 export function OrganizationsPage() {
-  const [orgs, setOrgs] = useState<Organization[]>(seed);
+  const { organizations: orgs, updateOrg, completeRequirement } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const selected = orgs.find((o) => o.id === selId) ?? null;
 
-  const patch = (id: string, p: Partial<Organization>) => setOrgs((prev) => prev.map((o) => (o.id === id ? { ...o, ...p } : o)));
-  const setStatus = (id: string, status: OrgStatus) =>
-    patch(id, { status, stripe: status === "approved" ? "onboarding" : status === "rejected" ? "none" : "none" });
+  const guard = (p: Promise<unknown>) =>
+    void p.catch((e) => setError(e instanceof Error ? e.message : "That change could not be saved."));
 
-  const markProvided = (id: string, label: string) =>
-    setOrgs((prev) =>
-      prev.map((o) => {
-        if (o.id !== id) return o;
-        const requirements = o.requirements.map((r) => (r.label === label ? { ...r, status: "complete" as ReqStatus } : r));
-        const allDone = requirements.every((r) => r.status === "complete");
-        return {
-          ...o,
-          requirements,
-          ...(allDone && o.status === "approved"
-            ? { payoutsEnabled: true, chargesEnabled: true, stripe: "active" as StripeStatus, disabledReason: undefined }
-            : {}),
-        };
-      }),
-    );
+  const setStatus = (id: string, status: OrgStatus) =>
+    guard(updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" }));
+
+  // Transactional (see store.completeRequirement) so concurrent edits don't clobber.
+  const markProvided = (id: string, label: string) => guard(completeRequirement(id, label));
 
   const columns = useMemo<TableColumn<Organization>[]>(
     () => [
@@ -102,6 +92,11 @@ export function OrganizationsPage() {
 
   return (
     <>
+      {error ? (
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="size-4 shrink-0" /> {error}
+        </div>
+      ) : null}
       <DataTable data={orgs} columns={columns} getRowId={(o) => o.id} height={520} onRowClick={(o) => setSelId(o.id)} />
       {selected ? (
         <OrgDrawer

@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// KSI admin datastore.
+// Access is limited to KSI admins. Two founders are permanent "bootstrap" admins
+// (also in BOOTSTRAP_ADMINS in src/lib/auth.tsx); any additional admin is a doc in
+// the /admins collection, managed from the Admins page in the console. This is
+// server-side enforcement — it holds even if someone bypasses the web UI.
+//
+// NOTE: when the mobile app starts writing real users/posts to Firestore, the
+// data rules below must be widened (e.g. a user may create/update their own user
+// doc and their own posts). Until then, admin-only.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function emailLower() {
+      return (request.auth != null && request.auth.token.email != null)
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isBootstrap() {
+      return emailLower() in ['shawnleege@gmail.com', 'matt@buildarray.com'];
+    }
+
+    function emailVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Bootstrap founders are trusted even on an unverified password login (their
+    // addresses are hardcoded and already claimed). Delegated admins (the /admins
+    // collection) must have a verified email, so an unverified account created for
+    // an allowlisted-but-unregistered address cannot gain access — they sign in
+    // with Google (verified) or verify their email first.
+    function isAdmin() {
+      return request.auth != null
+        && (isBootstrap()
+            || (emailVerified() && exists(/databases/$(database)/documents/admins/$(emailLower()))));
+    }
+
+    // The allowlist. A signed-in user may always read their OWN admin doc, so the
+    // app can decide whether to let them in; only admins may list or change admins.
+    match /admins/{email} {
+      allow read: if request.auth != null && emailLower() == email;
+      allow read, write: if isAdmin();
+    }
+
+    // All other data: admins only.
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
