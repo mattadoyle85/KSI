@@ -17,6 +17,13 @@ export const colors = {
   canvas: { light: "#fafbf7", dark: "#0f1a14" },
   text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
   danger: "#d32f2f",
+  // Instagram-style verified badge blue — a single source so the badge is
+  // identical on posts and profiles (was duplicated per-screen).
+  verified: "#3897f0",
+  // Unseen-story ring gradient. Instagram uses a warm multi-stop ring; we keep
+  // KSI's identity by running it through the brand gold → green → mint instead
+  // of IG's pink/orange, so stories read as "ours" while adopting the ring.
+  story: ["#f2cf6f", "#e0b63a", "#1f7a4d", "#34d399"],
   white: "#ffffff",
 } as const;
 

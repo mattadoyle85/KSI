@@ -13,7 +13,7 @@ import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
 import { useSaved } from "@/features/profile/useSaved";
 
-const VERIFIED_BLUE = "#5b7cf0";
+const VERIFIED_BLUE = colors.verified;
 
 function Stat({ n, label }: { n: number; label: string }) {
   return (

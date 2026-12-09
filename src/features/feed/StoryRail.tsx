@@ -50,7 +50,7 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
             onPress={() => router.push(hasMyStory ? "/story/me" : "/create/story")}
           >
             <View>
-              <Avatar author={me} size={60} ring={hasMyStory ? "brand" : "none"} />
+              <Avatar author={me} size={60} ring={hasMyStory ? "story" : "none"} />
               {/* The + badge always opens the creator (even when you already have a story). */}
               <Pressable
                 hitSlop={6}
@@ -83,7 +83,7 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
                 <Avatar
                   author={s.author}
                   size={60}
-                  ring={live ? "gold" : seen ? "none" : "brand"}
+                  ring={live ? "live" : seen ? "seen" : "story"}
                 />
                 {live ? (
                   <View className="absolute -bottom-1 self-center bg-danger px-1.5 rounded-full">
