@@ -82,7 +82,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: "transparent", borderRadius: 24, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: 8, paddingTop: 8 },
+          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: "transparent", borderRadius: 24, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
@@ -105,7 +105,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
                 paddingHorizontal: 24,
                 paddingVertical: 16,
                 borderTopWidth: i > 0 ? StyleSheet.hairlineWidth : 0,
-                borderTopColor: tc.border,
+                borderTopColor: tc.foreground + "12",
                 backgroundColor: pressed ? tc.foreground + "0d" : "transparent",
               })}
             >

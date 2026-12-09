@@ -113,7 +113,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "82%", backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: insets.bottom + 8, paddingTop: 8 },
+          { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "82%", backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
@@ -154,7 +154,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
         </ScrollView>
 
         {/* Action row */}
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border, paddingTop: 12 }}>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12", paddingTop: 12 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 22 }}>
             {ACTIONS.map((a) => (
               <Pressable key={a.key} onPress={() => runAction(a.key)} style={{ alignItems: "center", width: 64 }}>
