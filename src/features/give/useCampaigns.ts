@@ -99,8 +99,13 @@ export function useCampaignList() {
 
 export type DonateResult = {
   status: string;
+  /** Real backend: the Stripe PaymentIntent client secret to confirm on-device. */
+  clientSecret?: string;
+  paymentIntentId?: string;
+  donationId?: string;
   chargedCents?: number;
   feeCents?: number;
+  /** Demo/static build echoes this so the give flow completes offline. */
   donation?: { id: string; amount: number; status: string };
 };
 
@@ -108,5 +113,7 @@ export function donate(
   campaignId: string,
   body: { amountCents: number; coverFees: boolean; anonymous: boolean; message?: string; streamId?: string }
 ): Promise<DonateResult> {
-  return api.post<DonateResult>(`/campaigns/${campaignId}/donate`, body);
+  // The backend field is `feeCovered`; keep `coverFees` at the call sites.
+  const { coverFees, ...rest } = body;
+  return api.post<DonateResult>(`/campaigns/${campaignId}/donate`, { ...rest, feeCovered: coverFees });
 }
