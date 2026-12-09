@@ -15,9 +15,15 @@ import { ExpoConfig, ConfigContext } from "expo/config";
 const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME ?? "KSI";
 const APP_SLUG = "ksi";
 const APP_SCHEME = "ksi";
-const BUNDLE_ID = process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.example.app";
+// Permanent app identity — confirm before the first store build (changing it
+// after submission means a new app). Overridable via env.
+const BUNDLE_ID = process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.kingdomseed.app";
 const DEEP_LINK_HOST =
-  process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.example.org";
+  process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.kingdomseedinternational.org";
+// Firebase native config files (download from the Firebase console). Builds
+// work without them, but Firebase auth/push only function once they're set.
+const GOOGLE_SERVICES_IOS = process.env.GOOGLE_SERVICES_PLIST || undefined;
+const GOOGLE_SERVICES_ANDROID = process.env.GOOGLE_SERVICES_JSON || undefined;
 // -----------------------------------------------------------------------------
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -49,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       NSPhotoLibraryUsageDescription:
         "This app shows your photos and videos so you can choose what to post.",
     },
-    // googleServicesFile: "./GoogleService-Info.plist", // add your own
+    googleServicesFile: GOOGLE_SERVICES_IOS,
   },
 
   android: {
@@ -65,7 +71,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.READ_MEDIA_VIDEO",
       "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
     ],
-    // googleServicesFile: "./google-services.json", // add your own
+    googleServicesFile: GOOGLE_SERVICES_ANDROID,
     intentFilters: [
       {
         action: "VIEW",
