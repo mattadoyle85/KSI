@@ -12,6 +12,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import * as Clipboard from "expo-clipboard";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassFill } from "@/components/Glass";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -108,10 +109,11 @@ export function PostMenuSheet({
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: tc.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 6, paddingTop: 6 },
+          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: insets.bottom + 6, paddingTop: 6 },
           sheetStyle,
         ]}
       >
+        <GlassFill />
         <GestureDetector gesture={pan}>
           <View style={{ alignItems: "center", paddingVertical: 6 }}>
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
@@ -144,11 +146,12 @@ export function PostMenuSheet({
           })}
         </View>
 
-        {/* Cancel, set apart by a thicker divider */}
-        <View style={{ height: 8, backgroundColor: tc.background }} />
+        {/* Cancel, set apart by a slightly stronger divider (kept translucent so
+            the glass still shows through). */}
+        <View style={{ height: 7 }} />
         <Pressable
           onPress={onClose}
-          style={({ pressed }) => ({ paddingHorizontal: 22, height: 56, justifyContent: "center", backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
+          style={({ pressed }) => ({ paddingHorizontal: 22, height: 56, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border, backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
         >
           <Text style={{ color: tc.foreground, fontSize: 17, fontWeight: "600" }}>Cancel</Text>
         </Pressable>
