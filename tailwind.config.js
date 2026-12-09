@@ -44,6 +44,8 @@ module.exports = {
         // Text colors (mirror src/theme/colors.ts). Enables text-text-muted etc.
         text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
         danger: "#d32f2f",
+        // Instagram-style verified badge blue (mirrors src/theme/colors.ts).
+        verified: "#3897f0",
       },
       fontFamily: {
         // Wired up in src/theme/fonts.ts via @expo-google-fonts

@@ -1,12 +1,20 @@
 import { View, Text } from "react-native";
 import { Image } from "expo-image";
+import Svg, { Defs, LinearGradient, Stop, Circle } from "react-native-svg";
 import { colorFromId, initials } from "@/lib/format";
+import { colors } from "@/theme/colors";
+import { useThemeColors } from "@/theme/useTheme";
 import type { Author } from "@/features/feed/types";
+
+export type AvatarRing = "story" | "seen" | "live" | "brand" | "gold" | "none";
 
 /**
  * Round avatar. Uses the author's image when present, otherwise a deterministic
- * brand-tinted placeholder with initials. `ring` draws a brand/gold ring
- * (used for stories / live).
+ * brand-tinted placeholder with initials. `ring` draws a ring around it:
+ * - "story": Instagram-style gradient ring (unseen stories) — brand gold→green→mint.
+ * - "seen":  a flat muted ring (already-watched stories).
+ * - "live":  a solid red ring (live broadcasts).
+ * - "brand"/"gold": legacy solid rings kept for back-compat.
  */
 export function Avatar({
   author,
@@ -15,9 +23,15 @@ export function Avatar({
 }: {
   author: Author;
   size?: number;
-  ring?: "brand" | "gold" | "none";
+  ring?: AvatarRing;
 }) {
-  const inner = size - (ring && ring !== "none" ? 6 : 0);
+  const tc = useThemeColors();
+  const hasRing = !!ring && ring !== "none";
+  // Instagram leaves a thin gap between the ring and the photo; the photo
+  // shrinks to make room (gap + ring stroke).
+  const gap = hasRing ? 6 : 0;
+  const inner = size - gap;
+
   const body = author.avatarUrl ? (
     <Image
       source={{ uri: author.avatarUrl }}
@@ -41,7 +55,36 @@ export function Avatar({
     </View>
   );
 
-  if (!ring || ring === "none") return body;
+  if (!hasRing) return body;
+
+  // Gradient (unseen story) ring — drawn as an SVG stroked circle so the ring
+  // sweeps the brand gradient the way Instagram's does.
+  if (ring === "story") {
+    const stroke = 2.5;
+    const r = (size - stroke) / 2;
+    return (
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={size} height={size} style={{ position: "absolute" }}>
+          <Defs>
+            <LinearGradient id="ksi-story-ring" x1="0" y1="1" x2="1" y2="0">
+              {colors.story.map((c, i) => (
+                <Stop key={i} offset={`${i / (colors.story.length - 1)}`} stopColor={c} />
+              ))}
+            </LinearGradient>
+          </Defs>
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke="url(#ksi-story-ring)" strokeWidth={stroke} fill="none" />
+        </Svg>
+        {/* Thin background-coloured gap between ring and photo. */}
+        <View style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: tc.background, alignItems: "center", justifyContent: "center" }}>
+          {body}
+        </View>
+      </View>
+    );
+  }
+
+  // Solid rings: seen (muted), live (red), and the legacy brand/gold.
+  const ringColor =
+    ring === "seen" ? tc.border : ring === "live" ? colors.danger : ring === "gold" ? colors.gold.DEFAULT : colors.brand.DEFAULT;
 
   return (
     <View
@@ -49,8 +92,8 @@ export function Avatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        borderWidth: 2,
-        borderColor: ring === "gold" ? "#c9a227" : "#1f7a4d",
+        borderWidth: ring === "seen" ? 1.5 : 2,
+        borderColor: ringColor,
         alignItems: "center",
         justifyContent: "center",
       }}

@@ -22,7 +22,7 @@ import { SaveButton } from "./SaveButton";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import type { FeedItem } from "./types";
 
-const VERIFIED_BLUE = "#5b7cf0";
+const VERIFIED_BLUE = colors.verified;
 
 /**
  * The media block (contained portrait, rounded) with sound toggle + overlays.
@@ -147,7 +147,7 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
 
   return (
     <Pressable
-      className="mx-3 rounded-2xl overflow-hidden bg-brand-deep"
+      className="overflow-hidden bg-brand-deep"
       style={{ aspectRatio: 4 / 5 }}
       onLayout={(e) => setCw(e.nativeEvent.layout.width)}
       onPress={onDoubleLike ? handleTap : onPress}
@@ -276,7 +276,7 @@ export function PostCard({ item }: { item: FeedItem }) {
       {/* Header */}
       <View className="flex-row items-center px-4 gap-3 pb-3">
         <Pressable onPress={() => router.push(`/u/${a.id}`)}>
-          <Avatar author={a} size={40} ring={a.isLive ? "gold" : "none"} />
+          <Avatar author={a} size={40} ring={a.isLive ? "live" : "none"} />
         </Pressable>
         <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
           <View className="flex-row items-center gap-1">
