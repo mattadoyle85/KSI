@@ -39,14 +39,15 @@ export function ensureGlassDefs() {
       </filter>`;
     document.body.appendChild(svg);
   }
-  // Menus carry more text than the nav, so blur a little harder for legibility.
-  // Any glass pane (nativeID #ksi-glass-pane, like the nav's #ksi-nav-glass) gets
-  // the refracted frosted backdrop.
+  // Menus are large and carry text, so — unlike the small nav pill — they use a
+  // clean, heavier blur WITHOUT the #ksi-glass-warp displacement: the refraction
+  // throws distracting coloured blotches across a big panel. A plain frosted
+  // blur + a touch of saturation reads like iOS/Instagram's menu material.
   if (!document.getElementById("ksi-glass-menu-style")) {
     const style = document.createElement("style");
     style.id = "ksi-glass-menu-style";
     style.textContent =
-      `#ksi-glass-pane{backdrop-filter:blur(20px) saturate(180%) brightness(1.04) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(1.04)!important;}`;
+      `#ksi-glass-pane{backdrop-filter:blur(28px) saturate(135%)!important;-webkit-backdrop-filter:blur(28px) saturate(135%)!important;}`;
     document.head.appendChild(style);
   }
 }
@@ -64,9 +65,9 @@ export function GlassFill({ tintAlpha }: { tintAlpha?: string }) {
   const { colorScheme } = useColorScheme();
   ensureGlassDefs();
   const dark = colorScheme === "dark";
-  // Enough tint to keep menu text crisp over a dimmed backdrop, while still
-  // letting the refracted content bleed through.
-  const alpha = tintAlpha ?? (dark ? "a8" : "b2");
+  // A fairly opaque frosted tint so the panel reads as a clean material and text
+  // stays crisp — only a hint of the blurred content shows through.
+  const alpha = tintAlpha ?? (dark ? "cc" : "d6");
   return (
     <>
       <BlurView
@@ -78,7 +79,8 @@ export function GlassFill({ tintAlpha }: { tintAlpha?: string }) {
         nativeID="ksi-glass-pane"
         style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + alpha }]}
       />
-      {/* Soft specular sheen along the top edge — the iOS glass catch-light. */}
+      {/* A whisper of a catch-light along the very top edge — kept faint so it
+          reads as sheen, not a hard white line. */}
       <View
         pointerEvents="none"
         style={{
@@ -87,7 +89,7 @@ export function GlassFill({ tintAlpha }: { tintAlpha?: string }) {
           left: 0,
           right: 0,
           height: 1,
-          backgroundColor: dark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.65)",
+          backgroundColor: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.35)",
         }}
       />
     </>

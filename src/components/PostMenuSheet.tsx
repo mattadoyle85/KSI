@@ -109,7 +109,7 @@ export function PostMenuSheet({
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: insets.bottom + 6, paddingTop: 6 },
+          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 6, paddingTop: 6 },
           sheetStyle,
         ]}
       >
@@ -135,7 +135,7 @@ export function PostMenuSheet({
                   paddingHorizontal: 22,
                   height: 58,
                   borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
-                  borderTopColor: tc.border,
+                  borderTopColor: tc.foreground + "12",
                   backgroundColor: pressed ? tc.muted + "14" : "transparent",
                 })}
               >
@@ -151,7 +151,7 @@ export function PostMenuSheet({
         <View style={{ height: 7 }} />
         <Pressable
           onPress={onClose}
-          style={({ pressed }) => ({ paddingHorizontal: 22, height: 56, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border, backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
+          style={({ pressed }) => ({ paddingHorizontal: 22, height: 56, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12", backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
         >
           <Text style={{ color: tc.foreground, fontSize: 17, fontWeight: "600" }}>Cancel</Text>
         </Pressable>
