@@ -13,6 +13,7 @@ import * as Clipboard from "expo-clipboard";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassFill } from "@/components/Glass";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -112,10 +113,11 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "82%", backgroundColor: tc.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 8, paddingTop: 8 },
+          { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "82%", backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: insets.bottom + 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
+        <GlassFill />
         <GestureDetector gesture={pan}>
           <View style={{ alignItems: "center", paddingVertical: 6 }}>
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
@@ -124,7 +126,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
 
         {/* Search */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 4 }}>
-          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: tc.background, borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: tc.foreground + "12", borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
             <AppIcon name="search" size={16} color={tc.muted} />
             <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={tc.muted} style={{ flex: 1, color: tc.foreground, fontSize: 15 }} />
           </View>
@@ -156,7 +158,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 22 }}>
             {ACTIONS.map((a) => (
               <Pressable key={a.key} onPress={() => runAction(a.key)} style={{ alignItems: "center", width: 64 }}>
-                <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: tc.background, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: tc.foreground + "12", alignItems: "center", justifyContent: "center" }}>
                   <AppIcon name={a.key === "copy" && copied ? "check" : a.icon} size={24} color={a.key === "copy" && copied ? GREEN : tc.foreground} />
                 </View>
                 <Text numberOfLines={1} style={{ color: tc.muted, fontSize: 12, marginTop: 6 }}>{a.key === "copy" && copied ? "Copied" : a.label}</Text>

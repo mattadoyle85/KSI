@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassFill } from "@/components/Glass";
 import type { IconName } from "@/components/icons";
 import { useThemeColors } from "@/theme/useTheme";
 
@@ -81,10 +82,11 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: tc.card, borderRadius: 24, overflow: "hidden", paddingBottom: 8, paddingTop: 8 },
+          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: "transparent", borderRadius: 24, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.border, paddingBottom: 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
+        <GlassFill />
         <GestureDetector gesture={pan}>
           <View style={{ paddingTop: 4, paddingBottom: 8, alignItems: "center" }}>
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
