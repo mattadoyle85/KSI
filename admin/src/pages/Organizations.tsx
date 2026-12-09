@@ -38,25 +38,19 @@ function outstanding(o: Organization) {
 }
 
 export function OrganizationsPage() {
-  const { organizations: orgs, updateOrg } = useAdminData();
+  const { organizations: orgs, updateOrg, completeRequirement } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const selected = orgs.find((o) => o.id === selId) ?? null;
 
-  const setStatus = (id: string, status: OrgStatus) =>
-    void updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" });
+  const guard = (p: Promise<unknown>) =>
+    void p.catch((e) => setError(e instanceof Error ? e.message : "That change could not be saved."));
 
-  const markProvided = (id: string, label: string) => {
-    const o = orgs.find((x) => x.id === id);
-    if (!o) return;
-    const requirements = o.requirements.map((r) => (r.label === label ? { ...r, status: "complete" as ReqStatus } : r));
-    const allDone = requirements.every((r) => r.status === "complete");
-    void updateOrg(id, {
-      requirements,
-      ...(allDone && o.status === "approved"
-        ? { payoutsEnabled: true, chargesEnabled: true, stripe: "active" as StripeStatus, disabledReason: "" }
-        : {}),
-    });
-  };
+  const setStatus = (id: string, status: OrgStatus) =>
+    guard(updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" }));
+
+  // Transactional (see store.completeRequirement) so concurrent edits don't clobber.
+  const markProvided = (id: string, label: string) => guard(completeRequirement(id, label));
 
   const columns = useMemo<TableColumn<Organization>[]>(
     () => [
@@ -98,6 +92,11 @@ export function OrganizationsPage() {
 
   return (
     <>
+      {error ? (
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="size-4 shrink-0" /> {error}
+        </div>
+      ) : null}
       <DataTable data={orgs} columns={columns} getRowId={(o) => o.id} height={520} onRowClick={(o) => setSelId(o.id)} />
       {selected ? (
         <OrgDrawer

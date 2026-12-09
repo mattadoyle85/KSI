@@ -22,9 +22,19 @@ service cloud.firestore {
       return emailLower() in ['shawnleege@gmail.com', 'matt@buildarray.com'];
     }
 
+    function emailVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Bootstrap founders are trusted even on an unverified password login (their
+    // addresses are hardcoded and already claimed). Delegated admins (the /admins
+    // collection) must have a verified email, so an unverified account created for
+    // an allowlisted-but-unregistered address cannot gain access — they sign in
+    // with Google (verified) or verify their email first.
     function isAdmin() {
       return request.auth != null
-        && (isBootstrap() || exists(/databases/$(database)/documents/admins/$(emailLower())));
+        && (isBootstrap()
+            || (emailVerified() && exists(/databases/$(database)/documents/admins/$(emailLower()))));
     }
 
     // The allowlist. A signed-in user may always read their OWN admin doc, so the

@@ -14,12 +14,24 @@ import { PostsPage } from "@/pages/Posts";
 import { AdminsPage } from "@/pages/Admins";
 
 function DataBanner() {
-  const { loading, empty, seeding, seedError, seedDemoData } = useAdminData();
+  const { loading, error, empty, seeding, seedError, seedDemoData } = useAdminData();
 
   if (loading) {
     return (
       <div className="mb-5 flex items-center gap-2 rounded-xl border border-border bg-card/40 px-4 py-3 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" /> Loading live data from Firestore…
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Database className="mt-0.5 size-5 shrink-0" />
+        <div>
+          <div className="font-medium">Couldn’t load live data</div>
+          <div className="text-xs opacity-90">{error} — try refreshing the page. If it persists, your access may have been revoked.</div>
+        </div>
       </div>
     );
   }

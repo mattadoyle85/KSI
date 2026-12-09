@@ -14,6 +14,7 @@ export function AdminsPage() {
   const { user } = useAuth();
   const [admins, setAdmins] = useState<AdminDoc[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,10 +24,12 @@ export function AdminsPage() {
       collection(db, "admins"),
       (snap) => {
         setAdmins(snap.docs.map((d) => ({ ...(d.data() as AdminDoc), email: d.id })));
+        setSubError(null);
         setLoaded(true);
       },
       (e) => {
         console.error("[admins] subscription error", e);
+        setSubError(e instanceof Error ? e.message : "Could not load the admin list.");
         setLoaded(true);
       },
     );
@@ -111,6 +114,11 @@ export function AdminsPage() {
         <div className="mb-3 flex items-center gap-2 font-medium">
           <ShieldCheck className="size-4 text-primary" /> Admins with access
         </div>
+        {subError ? (
+          <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            Couldn’t load the full admin list: {subError}
+          </div>
+        ) : null}
         <ul className="flex flex-col divide-y divide-border">
           {BOOTSTRAP_ADMINS.map((e) => (
             <li key={e} className="flex items-center gap-3 py-3">
@@ -147,7 +155,7 @@ export function AdminsPage() {
             </li>
           ))}
 
-          {loaded && extraAdmins.length === 0 ? (
+          {loaded && !subError && extraAdmins.length === 0 ? (
             <li className="py-3 text-sm text-muted-foreground">No additional admins yet. Add one above.</li>
           ) : null}
         </ul>
