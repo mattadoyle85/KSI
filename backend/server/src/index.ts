@@ -1,0 +1,50 @@
+// KSI backend entry point. Wires middleware + routes and starts listening.
+// Run order matters: the Stripe webhook needs the RAW body, so it is mounted
+// before express.json().
+import express from "express";
+import cors from "cors";
+import { env } from "./env.js";
+import { errorHandler } from "./http.js";
+import { stripeWebhookHandler } from "./routes/webhooks.js";
+import { meRouter } from "./routes/me.js";
+import { charitiesRouter } from "./routes/charities.js";
+import { campaignsRouter } from "./routes/campaigns.js";
+import { givingRouter } from "./routes/giving.js";
+import { connectRouter } from "./routes/connect.js";
+import { adminRouter } from "./routes/admin.js";
+
+const app = express();
+
+app.use(
+  cors({
+    origin: env.appOrigins.length ? env.appOrigins : true,
+    credentials: true,
+  })
+);
+
+// Health check (used by Render). No auth, no DB dependency beyond process up.
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, service: "ksi-server", time: new Date().toISOString() });
+});
+
+// Stripe webhook FIRST, with the raw body parser scoped to just this route.
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), stripeWebhookHandler);
+
+// JSON for everything else.
+app.use(express.json({ limit: "1mb" }));
+
+// Feature routers.
+app.use(meRouter);
+app.use(charitiesRouter);
+app.use(campaignsRouter);
+app.use(givingRouter);
+app.use(connectRouter);
+app.use(adminRouter);
+
+// 404 + error handler.
+app.use((_req, res) => res.status(404).json({ error: "not found" }));
+app.use(errorHandler);
+
+app.listen(env.port, () => {
+  console.log(`[ksi-server] listening on :${env.port} (origins: ${env.appOrigins.join(", ") || "*"})`);
+});

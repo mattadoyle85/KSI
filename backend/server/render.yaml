@@ -1,0 +1,45 @@
+# Render Blueprint for the KSI backend + database.
+# In Render: New → Blueprint → point at this repo. It creates the web service and
+# a Postgres instance, and prompts for the secret env vars (sync:false) — paste
+# the Stripe keys and Firebase service-account values there, never in git.
+services:
+  - type: web
+    name: ksi-server
+    runtime: node
+    plan: free
+    rootDir: backend/server
+    buildCommand: npm install
+    preDeployCommand: npm run migrate
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ksi-db
+          property: connectionString
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PLATFORM_FEE_BPS
+        value: "500"
+      - key: STRIPE_CONNECT_RETURN_URL
+        value: https://ksi-app-6ed14.web.app/connect/return
+      - key: STRIPE_CONNECT_REFRESH_URL
+        value: https://ksi-app-6ed14.web.app/connect/refresh
+      - key: FIREBASE_PROJECT_ID
+        value: ksi-app-6ed14
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: APP_ORIGIN
+        value: https://ksi-app-6ed14.web.app
+      - key: ADMIN_EMAILS
+        value: shawnleege@gmail.com,matt@buildarray.com
+
+databases:
+  - name: ksi-db
+    plan: free
