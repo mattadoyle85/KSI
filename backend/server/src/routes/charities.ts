@@ -1,0 +1,54 @@
+// Public charity reads + the "apply to become a charity" flow.
+import { Router } from "express";
+import { query } from "../db.js";
+import { requireAuth } from "../auth.js";
+import { asyncHandler, HttpError } from "../http.js";
+
+export const charitiesRouter = Router();
+
+// GET /charities/:id — public charity record.
+charitiesRouter.get(
+  "/charities/:id",
+  asyncHandler(async (req, res) => {
+    const r = await query(
+      `select id, name, country, type, status,
+              charges_enabled as "stripeOnboarded",
+              (status = 'approved') as verified
+         from charities where id = $1`,
+      [req.params.id]
+    );
+    if (!r.rowCount) throw new HttpError(404, "charity not found");
+    res.json(r.rows[0]);
+  })
+);
+
+// POST /charities/apply — create a pending charity + store the application.
+charitiesRouter.post(
+  "/charities/apply",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const name = String(req.body?.name ?? "").trim();
+    if (!name) throw new HttpError(400, "name required");
+    const country = req.body?.country ? String(req.body.country) : null;
+    const type = req.body?.type ? String(req.body.type) : null;
+
+    const charity = await query<{ id: string }>(
+      `insert into charities (name, legal_name, country, type, status)
+         values ($1, $2, $3, $4, 'pending') returning id`,
+      [name, req.body?.legalName ?? null, country, type]
+    );
+    const charityId = charity.rows[0]!.id;
+
+    await query(
+      `insert into charity_applications (charity_id, payload) values ($1, $2)`,
+      [charityId, JSON.stringify({ ...req.body, submittedBy: req.user!.id })]
+    );
+
+    // Elevate the applicant so they can run onboarding.
+    await query(`update users set role = 'charity_admin' where id = $1 and role = 'user'`, [
+      req.user!.id,
+    ]);
+
+    res.status(201).json({ charityId, status: "pending" });
+  })
+);

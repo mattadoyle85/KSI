@@ -1,0 +1,48 @@
+// Centralised, validated environment config. Fail fast on boot if a required
+// secret is missing rather than erroring deep inside a request.
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing required env var: ${name}`);
+  return v;
+}
+
+function optional(name: string, fallback: string): string {
+  return process.env[name] ?? fallback;
+}
+
+// Firebase private keys are stored with literal "\n" — restore real newlines.
+function normalizeKey(v: string): string {
+  return v.includes("\\n") ? v.replace(/\\n/g, "\n") : v;
+}
+
+export const env = {
+  port: Number(process.env.PORT ?? 4000),
+  appOrigins: optional("APP_ORIGIN", "http://localhost:8081")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+
+  databaseUrl: required("DATABASE_URL"),
+
+  stripeSecretKey: required("STRIPE_SECRET_KEY"),
+  stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
+  platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "500")),
+  connectReturnUrl: optional("STRIPE_CONNECT_RETURN_URL", "https://ksi-app-6ed14.web.app/connect/return"),
+  connectRefreshUrl: optional("STRIPE_CONNECT_REFRESH_URL", "https://ksi-app-6ed14.web.app/connect/refresh"),
+
+  firebase: {
+    projectId: required("FIREBASE_PROJECT_ID"),
+    clientEmail: required("FIREBASE_CLIENT_EMAIL"),
+    privateKey: normalizeKey(required("FIREBASE_PRIVATE_KEY")),
+  },
+
+  adminEmails: optional("ADMIN_EMAILS", "shawnleege@gmail.com,matt@buildarray.com")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+
+  isProd: process.env.NODE_ENV === "production",
+};
+
+export type Env = typeof env;
