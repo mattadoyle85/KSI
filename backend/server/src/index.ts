@@ -12,6 +12,7 @@ import { campaignsRouter } from "./routes/campaigns.js";
 import { givingRouter } from "./routes/giving.js";
 import { connectRouter } from "./routes/connect.js";
 import { adminRouter } from "./routes/admin.js";
+import { mediaRouter } from "./routes/media.js";
 
 const app = express();
 
@@ -40,6 +41,7 @@ app.use(campaignsRouter);
 app.use(givingRouter);
 app.use(connectRouter);
 app.use(adminRouter);
+app.use(mediaRouter);
 
 // 404 + error handler.
 app.use((_req, res) => res.status(404).json({ error: "not found" }));

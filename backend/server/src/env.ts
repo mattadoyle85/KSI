@@ -37,6 +37,14 @@ export const env = {
     privateKey: normalizeKey(required("FIREBASE_PRIVATE_KEY")),
   },
 
+  // Media (images/video) lives in Firebase Storage (Google Cloud Storage), not
+  // in Postgres. The DB stores only the object key; the bytes + CDN are the
+  // bucket's job. Defaults to the project's default bucket.
+  storageBucket: optional(
+    "FIREBASE_STORAGE_BUCKET",
+    `${process.env.FIREBASE_PROJECT_ID ?? "ksi-app-6ed14"}.firebasestorage.app`
+  ),
+
   adminEmails: optional("ADMIN_EMAILS", "shawnleege@gmail.com,matt@buildarray.com")
     .split(",")
     .map((s) => s.trim().toLowerCase())
