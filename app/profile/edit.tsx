@@ -37,6 +37,10 @@ export default function EditProfile() {
   }, []);
 
   const changePhoto = async () => {
+    if (!env.apiConfigured) {
+      Alert.alert("Demo", "Connect a backend to change your photo.");
+      return;
+    }
     try {
       const picked = await pickMedia("images");
       if (!picked) return;

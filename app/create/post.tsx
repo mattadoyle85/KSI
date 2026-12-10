@@ -49,20 +49,21 @@ export default function CreatePost() {
   const removeAt = (i: number) => setMedia((prev) => prev.filter((_, j) => j !== i));
 
   const post = async () => {
-    if (!env.hasBackend) {
+    if (!env.apiConfigured) {
       Alert.alert("Demo", "Connect a backend to publish posts.", [{ text: "OK", onPress: () => router.back() }]);
       return;
     }
     setBusy(true);
+    const visibility = audience === "Everyone" ? "public" : "followers";
     try {
       if (isVideo) {
-        const uploadId = await uploadVideo(media[0]);
-        await createPost({ caption: caption.trim() || undefined, uploadId, visibility: audience === "Everyone" ? "public" : "followers" });
+        const url = await uploadVideo(media[0]);
+        await createPost({ caption: caption.trim() || undefined, mediaUrl: url, mediaType: "video", visibility });
       } else if (media.length) {
         const urls = await Promise.all(media.map((m) => uploadImage(m)));
-        await createPost({ caption: caption.trim() || undefined, mediaUrl: urls[0], mediaUrls: urls, mediaType: "image" });
+        await createPost({ caption: caption.trim() || undefined, mediaUrl: urls[0], mediaUrls: urls, mediaType: "image", visibility });
       } else {
-        await createPost({ caption: caption.trim() || undefined });
+        await createPost({ caption: caption.trim() || undefined, visibility });
       }
       router.replace("/(tabs)");
     } catch {

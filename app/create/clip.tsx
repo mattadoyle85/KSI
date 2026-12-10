@@ -26,14 +26,14 @@ export default function NewClip() {
 
   const share = async () => {
     if (!clip) return;
-    if (!env.hasBackend) {
+    if (!env.apiConfigured) {
       Alert.alert("Demo", "Connect a backend to publish clips.", [{ text: "OK", onPress: () => router.back() }]);
       return;
     }
     setBusy(true);
     try {
-      const uploadId = await uploadVideo(clip);
-      await createPost({ uploadId });
+      const url = await uploadVideo(clip);
+      await createPost({ mediaUrl: url, mediaType: "video" });
       router.replace("/(tabs)/clips");
     } catch {
       setBusy(false);
