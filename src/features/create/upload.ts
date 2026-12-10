@@ -1,15 +1,13 @@
 /**
- * Media upload helpers for the create flow.
+ * Media upload for the create flow.
  *
- * Video goes through the provider's direct-upload: ask the backend for an
- * upload target, PUT the bytes straight there (skipped against the dev stub,
- * which assigns a sample clip), then create the post with the uploadId so the
- * server resolves the transcoded asset. Images use the simple multipart upload.
+ * Images and video both upload straight to Firebase Storage: ask the backend
+ * for a short-lived signed URL (`POST /media/upload-url`), PUT the bytes to it,
+ * then finalize (`POST /media/:id/finalize`). The backend only ever records the
+ * object key — media bytes never pass through our server.
  */
 import * as ImagePicker from "expo-image-picker";
 import { api } from "@/lib/api";
-import { env } from "@/lib/env";
-import { tokenStore } from "@/lib/storage";
 
 export type PickedMedia = { uri: string; type: "image" | "video"; mimeType?: string };
 
@@ -37,38 +35,58 @@ export async function pickImages(limit = 10): Promise<PickedMedia[]> {
   return res.assets.map((a) => ({ uri: a.uri, type: "image" as const, mimeType: a.mimeType }));
 }
 
-type DirectUpload = { uploadId: string; uploadUrl: string };
+type UploadTarget = {
+  mediaId: string;
+  type: "image" | "video";
+  storageKey: string;
+  uploadUrl: string;
+  method: string;
+  headers: Record<string, string>;
+  url: string;
+};
 
-/** Start a direct video upload and PUT the bytes to the provider (skipped for the stub). */
-export async function uploadVideo(media: PickedMedia): Promise<string> {
-  const { uploadId, uploadUrl } = await api.post<DirectUpload>("/media/video-upload");
-  // The stub returns a local placeholder URL and ignores the bytes; a real
-  // provider (Mux) returns an absolute URL we PUT the file to.
-  if (/^https?:\/\//i.test(uploadUrl)) {
-    const blob = await (await fetch(media.uri)).blob();
-    await fetch(uploadUrl, { method: "PUT", body: blob, headers: { "Content-Type": media.mimeType ?? "video/mp4" } });
-  }
-  return uploadId;
+function contentTypeFor(media: PickedMedia): string {
+  if (media.mimeType) return media.mimeType;
+  return media.type === "video" ? "video/mp4" : "image/jpeg";
 }
 
-/** Upload an image via the multipart endpoint; returns its served URL. */
-export async function uploadImage(media: PickedMedia): Promise<string> {
-  const form = new FormData();
-  const name = media.uri.split("/").pop() ?? "upload.jpg";
-  // @ts-expect-error — RN FormData file shape
-  form.append("file", { uri: media.uri, name, type: media.mimeType ?? "image/jpeg" });
-  const res = await fetch(`${env.apiUrl}/media`, {
-    method: "POST",
-    headers: { ...(tokenStore.get() ? { Authorization: `Bearer ${tokenStore.get()}` } : {}) },
-    body: form,
+/**
+ * Upload one picked asset to Firebase Storage via a signed URL and return its
+ * media id + servable CDN url. Images and video share this path.
+ */
+export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string; url: string }> {
+  const contentType = contentTypeFor(media);
+
+  // 1. Reserve a media row + get a short-lived signed PUT URL.
+  const target = await api.post<UploadTarget>("/media/upload-url", { contentType });
+
+  // 2. PUT the bytes straight to the bucket (not through our API — the signed
+  //    URL carries its own auth, and the Content-Type must match what we signed).
+  const blob = await (await fetch(media.uri)).blob();
+  const put = await fetch(target.uploadUrl, {
+    method: "PUT",
+    body: blob,
+    headers: target.headers ?? { "Content-Type": contentType },
   });
-  const json = (await res.json()) as { url: string };
-  return json.url;
+  if (!put.ok) throw new Error(`storage upload failed (${put.status})`);
+
+  // 3. Mark it ready; the backend returns the servable URL.
+  await api.post(`/media/${target.mediaId}/finalize`, {});
+  return { mediaId: target.mediaId, url: target.url };
+}
+
+/** Upload an image; returns its served URL. */
+export async function uploadImage(media: PickedMedia): Promise<string> {
+  return (await uploadMedia(media)).url;
+}
+
+/** Upload a video; returns its served URL. */
+export async function uploadVideo(media: PickedMedia): Promise<string> {
+  return (await uploadMedia(media)).url;
 }
 
 type CreatePostBody = {
   caption?: string;
-  uploadId?: string;
   mediaUrl?: string;
   /** Carousel: several image URLs in order. */
   mediaUrls?: string[];
