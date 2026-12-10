@@ -424,6 +424,36 @@ postsRouter.get(
   })
 );
 
+// POST /users/:id/block — block a user (and drop any follow either way).
+postsRouter.post(
+  "/users/:id/block",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    if (req.params.id === req.user!.id) throw new HttpError(400, "cannot block yourself");
+    await tx(async (client) => {
+      await client.query(`insert into blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing`, [
+        req.user!.id,
+        req.params.id,
+      ]);
+      await client.query(
+        `delete from follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)`,
+        [req.user!.id, req.params.id]
+      );
+    });
+    res.json({ blocked: true });
+  })
+);
+
+// DELETE /users/:id/block — unblock.
+postsRouter.delete(
+  "/users/:id/block",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await query(`delete from blocks where blocker_id = $1 and blocked_id = $2`, [req.user!.id, req.params.id]);
+    res.json({ blocked: false });
+  })
+);
+
 // POST /users/:id/follow — toggle. Returns { following }.
 postsRouter.post(
   "/users/:id/follow",

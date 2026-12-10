@@ -88,7 +88,7 @@ export function useMyGiving() {
     if (!env.hasBackend) return;
     (async () => {
       try {
-        const list = await api.get<ApiDonation[]>("/me/donations");
+        const list = await api.get<ApiDonation[]>("/users/me/donations");
         if (active)
           setGifts(
             list.map((d) => ({
