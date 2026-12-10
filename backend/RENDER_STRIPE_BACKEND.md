@@ -1,10 +1,12 @@
 # Stand up the KSI Stripe backend on Render — step-by-step
 
 Deploys `backend/server` (the real Express + Postgres + Firebase + Stripe Connect
-server) via the repo's `render.yaml` Blueprint. It now serves the whole app core:
-auth, giving/Stripe, **media uploads (Firebase Storage)**, and the **social feed**
-(posts, comments, likes/saves, profiles, follows, notifications). Keep Stripe in
-**test mode**. Secrets go **only** into Render env vars — never into git, chat, or files.
+server) via the repo's `render.yaml` Blueprint. It now serves the **whole app**:
+auth, giving/Stripe, **media uploads (Firebase Storage)**, the **social feed**
+(posts, comments, likes/saves, profiles, follows, notifications), **direct
+messages**, **stories**, and **live rooms** (streams + REST chat/presence). Keep
+Stripe in **test mode**. Secrets go **only** into Render env vars — never into git,
+chat, or files.
 
 > The database schema and every route query have been validated against Postgres
 > locally, so `npm run migrate` and the endpoints should apply cleanly on first boot.
@@ -75,9 +77,32 @@ the service-account key (no extra IAM role needed), so there's nothing to grant.
   ```
 
 ## 6. (optional) Seed demo data
-Render → `ksi-server` → **Shell** → `npm run seed` — inserts the demo charities,
-campaigns and users so there's something to test against. (The feed starts empty
-until posts are created in-app.)
+Render → `ksi-server` → **Shell** → `npm run seed` — inserts the demo dataset so the
+app isn't empty on first open: charities, campaigns, users, a few text **posts**
+(with likes/comments), two **stories**, a **DM thread**, a couple of
+**notifications**, and a **live room** with chat. It's idempotent, so you can re-run
+it safely. (Media is left to real in-app uploads — the seeded posts/stories are
+text-only.)
+
+## 7. Live infrastructure — decisions for later (not needed to go live)
+Live rooms work today on the REST path (chat persists over HTTP, the client polls),
+so none of this blocks launch. When you want true real-time + video:
+
+- **Video broadcast (camera → viewers).** Needs a managed streaming service — this
+  is the one piece we can't self-host cheaply. Recommended: **Mux** (RTMP in / HLS
+  out, easiest; slots into the stream's `playbackUrl`). Alternatives: **Cloudflare
+  Stream** (cheapest at scale) or **Amazon IVS** (low-latency, and its **IVS Chat**
+  could also cover messaging). For multiple people on camera later, that's WebRTC:
+  **LiveKit** (self-hostable), Agora, or Daily. *Avoid Twilio* — Twilio Live was shut
+  down and Programmable Video is end-of-life.
+- **Live messaging (chat / presence / notification push).** **No third party needed.**
+  Render supports WebSockets, so we add a small WS layer to this same server:
+  authenticate the socket with the Firebase token, join a room per stream, broadcast
+  messages. $0 beyond the server we already pay for. The only caveat: a single
+  instance holds sockets in memory, so if we ever scale to **multiple** instances
+  we'd add a small **Redis** pub/sub to fan out across them — a later add, not now.
+- **Cost note.** Streaming services bill per ingest-minute + delivery GB; budget this
+  before turning video on. Messaging on our own WS stays free.
 
 ## When it's live, tell me:
 - the service URL (e.g. `https://ksi-server.onrender.com`) and that `/health` is green.
@@ -86,6 +111,8 @@ Then I'll point a test build of the app at it (`EXPO_PUBLIC_API_URL`) and verify
 whole stack end to end:
 - **Auth** — `GET /users/me` with a Firebase token
 - **Social** — upload a photo, create a post, load the feed, like + comment, edit profile
+- **Messaging** — search for a user, start a DM, send a message
+- **Stories & live** — post a story, open a seeded live room and send chat
 - **Giving** — a test donation with Stripe's `4242…` test card, plus the Connect
   onboarding link
 I'll also add the app's origin to `APP_ORIGIN` (CORS) for whatever host we test from.
