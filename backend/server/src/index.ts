@@ -16,6 +16,7 @@ import { mediaRouter } from "./routes/media.js";
 import { postsRouter } from "./routes/posts.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { conversationsRouter } from "./routes/conversations.js";
+import { streamsRouter } from "./routes/streams.js";
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use(mediaRouter);
 app.use(postsRouter);
 app.use(notificationsRouter);
 app.use(conversationsRouter);
+app.use(streamsRouter);
 
 // 404 + error handler.
 app.use((_req, res) => res.status(404).json({ error: "not found" }));
