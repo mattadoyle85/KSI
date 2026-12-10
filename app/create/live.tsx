@@ -4,12 +4,40 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { api } from "@/lib/api";
+import { env } from "@/lib/env";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
+
+const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 export default function GoLive() {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState("");
   const [campaign, setCampaign] = useState<string | null>("camp-6");
+  const [busy, setBusy] = useState(false);
+
+  const goLive = async () => {
+    if (!title.trim()) {
+      Alert.alert("Add a title", "Give your stream a title so people know what it's about.");
+      return;
+    }
+    if (!env.apiConfigured) {
+      Alert.alert("Go live (demo)", "In a real build this starts the broadcast via your streaming + realtime backend.", [
+        { text: "OK", onPress: () => router.back() },
+      ]);
+      return;
+    }
+    setBusy(true);
+    try {
+      // The campaign picker is still a sample toggle; only forward a real id.
+      const campaignId = campaign && isUuid(campaign) ? campaign : null;
+      const s = await api.post<{ id: string }>("/streams", { title: title.trim(), campaignId });
+      router.replace(`/live/${s.id}`);
+    } catch {
+      setBusy(false);
+      Alert.alert("Couldn't go live", "Something went wrong starting your stream. Please try again.");
+    }
+  };
 
   return (
     <View className="flex-1 bg-black" style={{ paddingTop: insets.top }}>
@@ -60,15 +88,12 @@ export default function GoLive() {
 
         <Pressable
           className="rounded-full py-4 items-center"
-          style={{ backgroundColor: colors.brand.bright }}
-          onPress={() =>
-            Alert.alert("Go live (demo)", "In a real build this starts the broadcast via your streaming + STOMP backend.", [
-              { text: "OK", onPress: () => router.back() },
-            ])
-          }
+          style={{ backgroundColor: colors.brand.bright, opacity: busy ? 0.6 : 1 }}
+          disabled={busy}
+          onPress={goLive}
         >
           <Text className="font-bold text-base" style={{ color: colors.brand.deep }}>
-            Go live
+            {busy ? "Starting…" : "Go live"}
           </Text>
         </Pressable>
       </View>

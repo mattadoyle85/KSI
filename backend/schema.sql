@@ -259,3 +259,37 @@ create table reports (
   status      text not null default 'open',
   created_at  timestamptz not null default now()
 );
+
+-- ── Live rooms ────────────────────────────────────────────────────────────────
+create table streams (
+  id           uuid primary key default gen_random_uuid(),
+  host_id      uuid not null references users(id) on delete cascade,
+  title        text not null,
+  campaign_id  uuid,                             -- references campaigns(id)
+  status       text not null default 'live'
+                 check (status in ('live','ended')),
+  playback_url text,
+  started_at   timestamptz not null default now(),
+  ended_at     timestamptz
+);
+create index on streams (status, started_at desc);
+
+create table stream_messages (
+  id           uuid primary key default gen_random_uuid(),
+  stream_id    uuid not null references streams(id) on delete cascade,
+  author_id    uuid not null references users(id) on delete cascade,
+  kind         text not null default 'message'
+                 check (kind in ('message','donation','system')),
+  body         text not null,
+  amount_cents int,
+  currency     text,
+  created_at   timestamptz not null default now()
+);
+create index on stream_messages (stream_id, created_at);
+
+create table stream_viewers (
+  stream_id uuid not null references streams(id) on delete cascade,
+  viewer_id uuid not null references users(id) on delete cascade,
+  last_seen timestamptz not null default now(),
+  primary key (stream_id, viewer_id)
+);

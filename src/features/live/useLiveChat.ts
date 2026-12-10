@@ -13,7 +13,16 @@ import type { Author } from "@/features/feed/types";
 import type { ChatMessage } from "./types";
 import { sampleMessages, randomMessage, sampleStream } from "./sampleLive";
 
-const live = env.hasBackend;
+// Realtime only runs against a real backend; the static demo uses the sample
+// simulation below.
+const live = env.apiConfigured;
+
+/** Append any messages not already present (used by the chat poll fallback). */
+function mergeById(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const seen = new Set(prev.map((m) => m.id));
+  const added = incoming.filter((m) => !seen.has(m.id));
+  return added.length ? [...prev, ...added].slice(-200) : prev;
+}
 
 export function useLiveChat(streamId: string) {
   const { user } = useAuth();
@@ -79,9 +88,20 @@ export function useLiveChat(streamId: string) {
     client.activate();
     clientRef.current = client;
 
+    // 4. Fallback: while STOMP isn't connected, poll chat history so messages
+    //    from others still arrive (works without a realtime broker).
+    const pollChat = setInterval(() => {
+      if (clientRef.current?.connected) return;
+      api
+        .get<ChatMessage[]>(`/streams/${streamId}/chat`)
+        .then((history) => active && setMessages((prev) => mergeById(prev, history)))
+        .catch(() => {});
+    }, 4000);
+
     return () => {
       active = false;
       clearInterval(presence);
+      clearInterval(pollChat);
       api.post(`/streams/${streamId}/viewer/leave`).catch(() => {});
       client.deactivate();
       clientRef.current = null;
@@ -103,6 +123,13 @@ export function useLiveChat(streamId: string) {
           destination: destinations.chatSend,
           body: JSON.stringify({ streamId, text: body }),
         });
+      } else if (live) {
+        // Backend but no broker connected — persist over REST and append the
+        // saved message (the poll fallback would pick it up anyway).
+        api
+          .post<ChatMessage>(`/streams/${streamId}/chat`, { text: body })
+          .then((saved) => append(saved))
+          .catch(() => {});
       } else {
         // Offline echo so the input feels responsive.
         append({

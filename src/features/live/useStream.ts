@@ -41,7 +41,7 @@ export function useStream(streamId: string) {
 
   useEffect(() => {
     let active = true;
-    if (!env.hasBackend) return;
+    if (!env.apiConfigured) return; // static demo uses the sample stream
     (async () => {
       try {
         const s = await api.get<ApiStream>(`/streams/${streamId}`);
@@ -67,7 +67,7 @@ export function useLiveStreams() {
 
   useEffect(() => {
     let active = true;
-    if (!env.hasBackend) return;
+    if (!env.apiConfigured) return; // static demo uses sample streams
     (async () => {
       try {
         const list = await api.get<ApiStream[]>("/streams");

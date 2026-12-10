@@ -60,7 +60,7 @@ async function staticRequest<T>(path: string, method: string, body?: BodyInit | 
 // Paths for the giving / charity / account subsystem. In a hybrid build (baked
 // feed + real backend) these go to the live API so donations target real
 // campaigns and run through Stripe Connect; everything else stays static.
-const LIVE_BACKEND_PREFIXES = ["/campaigns", "/charities", "/users", "/media", "/posts", "/feed", "/stories", "/notifications", "/conversations", "/stripe-connect", "/withdrawals", "/payouts"];
+const LIVE_BACKEND_PREFIXES = ["/campaigns", "/charities", "/users", "/media", "/posts", "/feed", "/stories", "/notifications", "/conversations", "/streams", "/stripe-connect", "/withdrawals", "/payouts"];
 function isLiveBackendPath(path: string): boolean {
   if (path.endsWith("/donate")) return true;
   return LIVE_BACKEND_PREFIXES.some(
