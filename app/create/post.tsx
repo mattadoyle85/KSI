@@ -10,7 +10,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
-import { pickMedia, pickImages, uploadVideo, uploadImage, createPost, type PickedMedia } from "@/features/create/upload";
+import { pickMedia, pickImages, uploadMedia, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function CreatePost() {
   const tc = useThemeColors();
@@ -57,11 +57,11 @@ export default function CreatePost() {
     const visibility = audience === "Everyone" ? "public" : "followers";
     try {
       if (isVideo) {
-        const url = await uploadVideo(media[0]);
-        await createPost({ caption: caption.trim() || undefined, mediaUrl: url, mediaType: "video", visibility });
+        const { mediaId } = await uploadMedia(media[0]);
+        await createPost({ caption: caption.trim() || undefined, mediaIds: [mediaId], mediaType: "video", visibility });
       } else if (media.length) {
-        const urls = await Promise.all(media.map((m) => uploadImage(m)));
-        await createPost({ caption: caption.trim() || undefined, mediaUrl: urls[0], mediaUrls: urls, mediaType: "image", visibility });
+        const uploaded = await Promise.all(media.map((m) => uploadMedia(m)));
+        await createPost({ caption: caption.trim() || undefined, mediaIds: uploaded.map((u) => u.mediaId), mediaType: "image", visibility });
       } else {
         await createPost({ caption: caption.trim() || undefined, visibility });
       }

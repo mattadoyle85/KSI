@@ -13,6 +13,7 @@ import { givingRouter } from "./routes/giving.js";
 import { connectRouter } from "./routes/connect.js";
 import { adminRouter } from "./routes/admin.js";
 import { mediaRouter } from "./routes/media.js";
+import { postsRouter } from "./routes/posts.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use(givingRouter);
 app.use(connectRouter);
 app.use(adminRouter);
 app.use(mediaRouter);
+app.use(postsRouter);
 
 // 404 + error handler.
 app.use((_req, res) => res.status(404).json({ error: "not found" }));
