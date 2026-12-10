@@ -75,21 +75,15 @@ export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string
   return { mediaId: target.mediaId, url: target.url };
 }
 
-/** Upload an image; returns its served URL. */
+/** Upload an image; returns its served URL (used by the avatar picker). */
 export async function uploadImage(media: PickedMedia): Promise<string> {
-  return (await uploadMedia(media)).url;
-}
-
-/** Upload a video; returns its served URL. */
-export async function uploadVideo(media: PickedMedia): Promise<string> {
   return (await uploadMedia(media)).url;
 }
 
 type CreatePostBody = {
   caption?: string;
-  mediaUrl?: string;
-  /** Carousel: several image URLs in order. */
-  mediaUrls?: string[];
+  /** Ordered media ids from uploadMedia (single item or an image carousel). */
+  mediaIds?: string[];
   mediaType?: "image" | "video";
   visibility?: string;
 };

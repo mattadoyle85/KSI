@@ -1,0 +1,447 @@
+// Feed, posts, comments, engagement, stories and profile reads. Media lives in
+// Firebase Storage (see storage.ts); here we only join the stored keys and map
+// them to CDN URLs for the client.
+import { Router } from "express";
+import { query, tx } from "../db.js";
+import { requireAuth } from "../auth.js";
+import { asyncHandler, HttpError } from "../http.js";
+import { mediaUrl } from "../storage.js";
+
+export const postsRouter = Router();
+
+const FEED_PAGE = 20;
+
+type Author = {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl?: string;
+  verified: boolean;
+};
+
+function authorFrom(row: {
+  author_id: string;
+  author_name: string;
+  author_handle: string;
+  author_avatar_key: string | null;
+  author_verified: boolean;
+}): Author {
+  return {
+    id: row.author_id,
+    name: row.author_name,
+    handle: row.author_handle,
+    avatarUrl: row.author_avatar_key ? mediaUrl(row.author_avatar_key) : undefined,
+    verified: row.author_verified,
+  };
+}
+
+/** Short relative time, e.g. "now", "5m", "2h", "3d", "2w". */
+function relativeTime(d: Date): string {
+  const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (s < 60) return "now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  const days = Math.floor(h / 24);
+  if (days < 7) return `${days}d`;
+  return `${Math.floor(days / 7)}w`;
+}
+
+type PostRow = {
+  id: string;
+  caption: string | null;
+  like_count: number;
+  comment_count: number;
+  share_count: number;
+  created_at: Date;
+  author_id: string;
+  author_name: string;
+  author_handle: string;
+  author_avatar_key: string | null;
+  author_verified: boolean;
+  prayed: boolean;
+  saved: boolean;
+};
+
+const POST_SELECT = `
+  select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at,
+         u.id as author_id, u.name as author_name, u.handle as author_handle,
+         u.avatar_key as author_avatar_key, u.verified as author_verified,
+         exists(select 1 from reactions r where r.post_id = p.id and r.user_id = $1 and r.comment_id is null) as prayed,
+         exists(select 1 from saves s where s.post_id = p.id and s.user_id = $1) as saved
+    from posts p
+    join users u on u.id = p.author_id`;
+
+/** Attach ordered media (image carousel / video) to a set of posts. */
+async function mediaByPost(postIds: string[]): Promise<Map<string, { type: string; url: string; status: string }[]>> {
+  const map = new Map<string, { type: string; url: string; status: string }[]>();
+  if (!postIds.length) return map;
+  const r = await query<{ post_id: string; type: string; storage_key: string; status: string }>(
+    `select pm.post_id, m.type, m.storage_key, m.status
+       from post_media pm join media m on m.id = pm.media_id
+      where pm.post_id = any($1)
+      order by pm.post_id, pm.ordinal`,
+    [postIds]
+  );
+  for (const row of r.rows) {
+    const list = map.get(row.post_id) ?? [];
+    list.push({ type: row.type, url: mediaUrl(row.storage_key), status: row.status });
+    map.set(row.post_id, list);
+  }
+  return map;
+}
+
+function toFeedItem(p: PostRow, media: { type: string; url: string; status: string }[] = []) {
+  const images = media.filter((m) => m.type === "image").map((m) => m.url);
+  const video = media.find((m) => m.type === "video");
+  return {
+    id: p.id,
+    kind: "post" as const,
+    author: authorFrom(p),
+    createdAt: p.created_at.toISOString(),
+    caption: p.caption ?? undefined,
+    prayerCount: p.like_count,
+    commentCount: p.comment_count,
+    shareCount: p.share_count,
+    prayed: p.prayed,
+    saved: p.saved,
+    imageUrl: images[0],
+    images: images.length ? images : undefined,
+    videoUrl: video?.url,
+    mediaType: video ? ("video" as const) : images.length ? ("image" as const) : undefined,
+    mediaStatus: media[0]?.status,
+  };
+}
+
+async function assemble(rows: PostRow[]) {
+  const media = await mediaByPost(rows.map((r) => r.id));
+  return rows.map((r) => toFeedItem(r, media.get(r.id) ?? []));
+}
+
+// ── Feed ─────────────────────────────────────────────────────────────────────
+// GET /feed?cursor=<ISO> — public posts + people you follow + your own, newest
+// first, keyset-paginated on created_at.
+postsRouter.get(
+  "/feed",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const cursor = typeof req.query.cursor === "string" ? new Date(req.query.cursor) : null;
+    const params: unknown[] = [req.user!.id];
+    let where = `where (p.visibility = 'public'
+                    or p.author_id = $1
+                    or p.author_id in (select followee_id from follows where follower_id = $1))`;
+    if (cursor && !Number.isNaN(cursor.getTime())) {
+      params.push(cursor);
+      where += ` and p.created_at < $${params.length}`;
+    }
+    params.push(FEED_PAGE + 1);
+    const r = await query<PostRow>(
+      `${POST_SELECT} ${where} order by p.created_at desc limit $${params.length}`,
+      params
+    );
+    const hasMore = r.rows.length > FEED_PAGE;
+    const page = r.rows.slice(0, FEED_PAGE);
+    const items = await assemble(page);
+    const nextCursor = hasMore ? page[page.length - 1].created_at.toISOString() : null;
+    res.json({ items, nextCursor });
+  })
+);
+
+// GET /stories — one ring per author with active (unexpired) stories.
+postsRouter.get(
+  "/stories",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{
+      id: string;
+      author_id: string;
+      author_name: string;
+      author_handle: string;
+      author_avatar_key: string | null;
+      author_verified: boolean;
+      seen: boolean;
+    }>(
+      `select distinct on (s.author_id) s.id,
+              u.id as author_id, u.name as author_name, u.handle as author_handle,
+              u.avatar_key as author_avatar_key, u.verified as author_verified,
+              exists(select 1 from story_views v where v.story_id = s.id and v.viewer_id = $1) as seen
+         from stories s join users u on u.id = s.author_id
+        where s.expires_at > now()
+        order by s.author_id, s.created_at desc`,
+      [req.user!.id]
+    );
+    res.json(r.rows.map((row) => ({ id: row.id, author: authorFrom(row), seen: row.seen })));
+  })
+);
+
+// ── Create / read / delete a post ─────────────────────────────────────────────
+// POST /posts — { caption?, mediaIds?: string[], visibility? }. Media must be
+// the caller's own, already finalized. mediaType is derived from the media rows.
+postsRouter.post(
+  "/posts",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const caption = typeof body.caption === "string" ? body.caption.trim() || null : null;
+    const visibility = body.visibility === "followers" ? "followers" : "public";
+    const mediaIds = Array.isArray(body.mediaIds) ? body.mediaIds.filter((x): x is string => typeof x === "string") : [];
+    if (!caption && mediaIds.length === 0) throw new HttpError(400, "a post needs a caption or media");
+
+    if (mediaIds.length) {
+      const owned = await query<{ id: string }>(
+        `select id from media where id = any($1) and owner_id = $2 and status = 'ready'`,
+        [mediaIds, req.user!.id]
+      );
+      if (owned.rowCount !== mediaIds.length) throw new HttpError(400, "media not found or not ready");
+    }
+
+    const postId = await tx(async (client) => {
+      const ins = await client.query<{ id: string }>(
+        `insert into posts (author_id, caption, visibility) values ($1, $2, $3) returning id`,
+        [req.user!.id, caption, visibility]
+      );
+      const id = ins.rows[0].id;
+      for (let i = 0; i < mediaIds.length; i++) {
+        await client.query(
+          `insert into post_media (post_id, ordinal, media_id) values ($1, $2, $3)`,
+          [id, i, mediaIds[i]]
+        );
+      }
+      return id;
+    });
+
+    const r = await query<PostRow>(`${POST_SELECT} where p.id = $2`, [req.user!.id, postId]);
+    res.status(201).json((await assemble(r.rows))[0]);
+  })
+);
+
+// GET /posts/:id — a single post.
+postsRouter.get(
+  "/posts/:id",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<PostRow>(`${POST_SELECT} where p.id = $2`, [req.user!.id, req.params.id]);
+    if (!r.rowCount) throw new HttpError(404, "post not found");
+    res.json((await assemble(r.rows))[0]);
+  })
+);
+
+// DELETE /posts/:id — author (or admin/moderator) only.
+postsRouter.delete(
+  "/posts/:id",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const isAdmin = req.user!.role === "admin" || req.user!.role === "moderator";
+    const r = await query(
+      `delete from posts where id = $1 and ($2 or author_id = $3)`,
+      [req.params.id, isAdmin, req.user!.id]
+    );
+    if (!r.rowCount) throw new HttpError(404, "post not found");
+    res.status(204).end();
+  })
+);
+
+// ── Engagement ────────────────────────────────────────────────────────────────
+// POST /posts/:id/like — toggle. Returns { liked, likeCount }.
+postsRouter.post(
+  "/posts/:id/like",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const out = await tx(async (client) => {
+      const existing = await client.query(
+        `select id from reactions where user_id = $1 and post_id = $2 and comment_id is null and type = 'like'`,
+        [req.user!.id, req.params.id]
+      );
+      let liked: boolean;
+      if (existing.rowCount) {
+        await client.query(`delete from reactions where id = $1`, [existing.rows[0].id]);
+        liked = false;
+      } else {
+        await client.query(
+          `insert into reactions (user_id, post_id, type) values ($1, $2, 'like')`,
+          [req.user!.id, req.params.id]
+        );
+        liked = true;
+      }
+      const upd = await client.query<{ like_count: number }>(
+        `update posts set like_count = greatest(0, like_count + $2) where id = $1 returning like_count`,
+        [req.params.id, liked ? 1 : -1]
+      );
+      if (!upd.rowCount) throw new HttpError(404, "post not found");
+      return { liked, likeCount: upd.rows[0].like_count };
+    });
+    res.json(out);
+  })
+);
+
+// POST /posts/:id/save — toggle bookmark. Returns { saved }.
+postsRouter.post(
+  "/posts/:id/save",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const del = await query(`delete from saves where user_id = $1 and post_id = $2`, [req.user!.id, req.params.id]);
+    if (del.rowCount) {
+      res.json({ saved: false });
+      return;
+    }
+    await query(`insert into saves (user_id, post_id) values ($1, $2) on conflict do nothing`, [
+      req.user!.id,
+      req.params.id,
+    ]);
+    res.json({ saved: true });
+  })
+);
+
+// POST /posts/:id/share — bump the share counter.
+postsRouter.post(
+  "/posts/:id/share",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{ share_count: number }>(
+      `update posts set share_count = share_count + 1 where id = $1 returning share_count`,
+      [req.params.id]
+    );
+    if (!r.rowCount) throw new HttpError(404, "post not found");
+    res.json({ ok: true, shareCount: r.rows[0].share_count });
+  })
+);
+
+// ── Comments ──────────────────────────────────────────────────────────────────
+// GET /posts/:id/comments
+postsRouter.get(
+  "/posts/:id/comments",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{
+      id: string;
+      body: string;
+      created_at: Date;
+      author_id: string;
+      author_name: string;
+      author_handle: string;
+      author_avatar_key: string | null;
+      author_verified: boolean;
+    }>(
+      `select c.id, c.body, c.created_at,
+              u.id as author_id, u.name as author_name, u.handle as author_handle,
+              u.avatar_key as author_avatar_key, u.verified as author_verified
+         from comments c join users u on u.id = c.author_id
+        where c.post_id = $1
+        order by c.created_at asc`,
+      [req.params.id]
+    );
+    res.json(r.rows.map((row) => ({ id: row.id, author: authorFrom(row), text: row.body, time: relativeTime(row.created_at) })));
+  })
+);
+
+// POST /posts/:id/comments — { text }. Returns the created comment.
+postsRouter.post(
+  "/posts/:id/comments",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) throw new HttpError(400, "comment text required");
+    const created = await tx(async (client) => {
+      const exists = await client.query(`select 1 from posts where id = $1`, [req.params.id]);
+      if (!exists.rowCount) throw new HttpError(404, "post not found");
+      const ins = await client.query<{ id: string; created_at: Date }>(
+        `insert into comments (post_id, author_id, body) values ($1, $2, $3) returning id, created_at`,
+        [req.params.id, req.user!.id, text]
+      );
+      await client.query(`update posts set comment_count = comment_count + 1 where id = $1`, [req.params.id]);
+      return ins.rows[0];
+    });
+    res.status(201).json({
+      id: created.id,
+      author: {
+        id: req.user!.id,
+        name: req.user!.name,
+        handle: req.user!.handle,
+        verified: req.user!.verified,
+      },
+      text,
+      time: relativeTime(created.created_at),
+    });
+  })
+);
+
+// ── Profile reads + follow ─────────────────────────────────────────────────────
+// GET /users/:id/profile
+postsRouter.get(
+  "/users/:id/profile",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{
+      id: string;
+      name: string;
+      handle: string;
+      avatar_key: string | null;
+      bio: string | null;
+      verified: boolean;
+      posts: string;
+      followers: string;
+      following: string;
+      is_following: boolean;
+    }>(
+      `select u.id, u.name, u.handle, u.avatar_key, u.bio, u.verified,
+              (select count(*) from posts p where p.author_id = u.id) as posts,
+              (select count(*) from follows f where f.followee_id = u.id) as followers,
+              (select count(*) from follows f where f.follower_id = u.id) as following,
+              exists(select 1 from follows f where f.follower_id = $2 and f.followee_id = u.id) as is_following
+         from users u
+        where u.id = $1 and u.status <> 'suspended'`,
+      [req.params.id, req.user!.id]
+    );
+    if (!r.rowCount) throw new HttpError(404, "user not found");
+    const u = r.rows[0];
+    res.json({
+      id: u.id,
+      name: u.name,
+      handle: u.handle,
+      avatarUrl: u.avatar_key ? mediaUrl(u.avatar_key) : null,
+      bio: u.bio,
+      verified: u.verified,
+      posts: Number(u.posts),
+      followers: Number(u.followers),
+      following: Number(u.following),
+      isFollowing: u.is_following,
+    });
+  })
+);
+
+// GET /users/:id/posts — grid of a user's posts (id + cover image).
+postsRouter.get(
+  "/users/:id/posts",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<PostRow>(
+      `${POST_SELECT} where p.author_id = $2 order by p.created_at desc limit 60`,
+      [req.user!.id, req.params.id]
+    );
+    const items = await assemble(r.rows);
+    res.json(items.map((p) => ({ id: p.id, imageUrl: p.imageUrl ?? p.videoUrl ?? null })));
+  })
+);
+
+// POST /users/:id/follow — toggle. Returns { following }.
+postsRouter.post(
+  "/users/:id/follow",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    if (req.params.id === req.user!.id) throw new HttpError(400, "cannot follow yourself");
+    const del = await query(`delete from follows where follower_id = $1 and followee_id = $2`, [
+      req.user!.id,
+      req.params.id,
+    ]);
+    if (del.rowCount) {
+      res.json({ following: false });
+      return;
+    }
+    await query(`insert into follows (follower_id, followee_id) values ($1, $2) on conflict do nothing`, [
+      req.user!.id,
+      req.params.id,
+    ]);
+    res.json({ following: true });
+  })
+);

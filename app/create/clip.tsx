@@ -7,7 +7,7 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { env } from "@/lib/env";
-import { pickMedia, uploadVideo, createPost, type PickedMedia } from "@/features/create/upload";
+import { pickMedia, uploadMedia, createPost, type PickedMedia } from "@/features/create/upload";
 
 export default function NewClip() {
   const tc = useThemeColors();
@@ -32,8 +32,8 @@ export default function NewClip() {
     }
     setBusy(true);
     try {
-      const url = await uploadVideo(clip);
-      await createPost({ mediaUrl: url, mediaType: "video" });
+      const { mediaId } = await uploadMedia(clip);
+      await createPost({ mediaIds: [mediaId], mediaType: "video" });
       router.replace("/(tabs)/clips");
     } catch {
       setBusy(false);
