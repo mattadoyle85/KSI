@@ -16,9 +16,11 @@ import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { useAuth } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { pickMedia, type PickedMedia } from "@/features/create/upload";
 import { StoryBg } from "@/features/stories/StoryBg";
 import { addMyStory, STORY_GRADIENTS, STORY_TEXT_COLORS } from "@/features/stories/draft";
+import { publishStory } from "@/features/stories/publishStory";
 
 export default function CreateStory() {
   const insets = useSafeAreaInsets();
@@ -29,10 +31,11 @@ export default function CreateStory() {
   const [color, setColor] = useState(0);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   const textColor = STORY_TEXT_COLORS[color];
-  const canShare = !!media || text.trim().length > 0;
+  const canShare = (!!media || text.trim().length > 0) && !sharing;
 
   const addMedia = async () => {
     try {
@@ -46,14 +49,24 @@ export default function CreateStory() {
     }
   };
 
-  const share = () => {
+  const share = async () => {
     if (!canShare) return;
-    // A real build would upload media here (see features/create/upload) and
-    // post the story; the demo saves it locally so it's immediately viewable.
+    setSharing(true);
+    const caption = text.trim() || undefined;
+    // Save locally first so "Your story" is viewable instantly (the viewer reads
+    // your own story from the in-memory store, not the network).
     if (media) {
-      addMyStory({ kind: media.type, uri: media.uri, text: text.trim() || undefined, textColor });
+      addMyStory({ kind: media.type, uri: media.uri, text: caption, textColor });
     } else {
       addMyStory({ kind: "text", bg: STORY_GRADIENTS[bg], text: text.trim(), textColor });
+    }
+    // With a real backend, also upload + persist it so others can see it.
+    if (env.apiConfigured) {
+      try {
+        await publishStory({ media, text: caption, bg: STORY_GRADIENTS[bg], textColor });
+      } catch {
+        Alert.alert("Couldn't publish your story", "It's saved on this device; please try again later.");
+      }
     }
     // Back to the feed — the new "Your story" ring is the confirmation.
     router.replace("/(tabs)");
