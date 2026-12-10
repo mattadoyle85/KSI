@@ -15,6 +15,7 @@ import { adminRouter } from "./routes/admin.js";
 import { mediaRouter } from "./routes/media.js";
 import { postsRouter } from "./routes/posts.js";
 import { notificationsRouter } from "./routes/notifications.js";
+import { conversationsRouter } from "./routes/conversations.js";
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use(adminRouter);
 app.use(mediaRouter);
 app.use(postsRouter);
 app.use(notificationsRouter);
+app.use(conversationsRouter);
 
 // 404 + error handler.
 app.use((_req, res) => res.status(404).json({ error: "not found" }));

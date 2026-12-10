@@ -1,10 +1,12 @@
 /**
- * Direct messages. No backend yet, so this reads and mutates the in-memory
- * sample store (src/features/messages/sample.ts): the inbox lists conversations
- * with their latest message, and a thread appends what you send so the inbox
- * reflects it when you go back. Swap the store for an API later.
+ * Direct messages. With a backend configured, the inbox and threads read from
+ * the API and sending posts a real message. Without one (the demo), it reads and
+ * mutates the in-memory sample store and simulates a warm reply so the screens
+ * are fully usable offline.
  */
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
+import { env } from "@/lib/env";
 import { CONVERSATIONS, type Conversation, type DMMessage } from "./sample";
 
 // Warm, generic replies the "other person" sends back in the demo (no backend).
@@ -13,46 +15,86 @@ const pickReply = () => REPLIES[Math.floor(Math.random() * REPLIES.length)];
 
 /** Conversations for the inbox, most-recent first. */
 export function useInbox(): Conversation[] {
-  // Latest first; unread floats up a touch. Read live each mount so sends show.
-  return [...CONVERSATIONS].sort((a, b) => Number(!!b.unread) - Number(!!a.unread));
+  const [items, setItems] = useState<Conversation[]>(() =>
+    env.hasBackend ? [] : [...CONVERSATIONS].sort((a, b) => Number(!!b.unread) - Number(!!a.unread))
+  );
+  useEffect(() => {
+    if (!env.hasBackend) return;
+    let active = true;
+    api
+      .get<Conversation[]>("/conversations")
+      .then((list) => active && setItems(list))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  return items;
 }
 
 export function useUnreadDMs(): number {
-  return CONVERSATIONS.filter((c) => c.unread).length;
+  // Demo badge only; a backed badge would need its own lightweight count fetch.
+  return env.hasBackend ? 0 : CONVERSATIONS.filter((c) => c.unread).length;
 }
 
 export function useThread(id: string) {
-  const convo = CONVERSATIONS.find((c) => c.id === id);
-  const [messages, setMessages] = useState<DMMessage[]>(convo?.messages ?? []);
+  const sampleConvo = CONVERSATIONS.find((c) => c.id === id);
+  const [convo, setConvo] = useState<Conversation | undefined>(env.hasBackend ? undefined : sampleConvo);
+  const [messages, setMessages] = useState<DMMessage[]>(env.hasBackend ? [] : sampleConvo?.messages ?? []);
   // `seen` = they've read your latest message; `typing` = they're composing.
   const [seen, setSeen] = useState(true);
   const [typing, setTyping] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // Opening a thread clears its unread flag.
-  if (convo?.unread) convo.unread = false;
+  useEffect(() => {
+    if (!env.hasBackend) {
+      if (sampleConvo?.unread) sampleConvo.unread = false; // opening clears unread
+      return;
+    }
+    let active = true;
+    api
+      .get<Conversation>(`/conversations/${id}`)
+      .then((c) => {
+        if (!active) return;
+        setConvo(c);
+        setMessages(c.messages ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const push = (m: DMMessage) => {
-    if (!convo) return;
-    convo.messages = [...convo.messages, m];
-    setMessages(convo.messages);
-  };
-
   const send = (body: string) => {
     const text = body.trim();
-    if (!text || !convo) return;
-    push({ id: `me${Date.now()}`, from: "me", text, time: "now" });
-    // Simulate the other person reading, then typing a short reply back.
+    if (!text) return;
+
+    if (env.hasBackend) {
+      const temp: DMMessage = { id: `tmp${Date.now()}`, from: "me", text, time: "now" };
+      setMessages((ms) => [...ms, temp]);
+      api
+        .post<DMMessage>(`/conversations/${id}/messages`, { text })
+        .then((saved) => setMessages((ms) => ms.map((m) => (m.id === temp.id ? saved : m))))
+        .catch(() => setMessages((ms) => ms.filter((m) => m.id !== temp.id)));
+      return;
+    }
+
+    // Demo: append locally and simulate the other person reading + replying.
+    const mine: DMMessage = { id: `me${Date.now()}`, from: "me", text, time: "now" };
+    if (sampleConvo) sampleConvo.messages = [...sampleConvo.messages, mine];
+    setMessages((ms) => [...ms, mine]);
     setSeen(false);
     timers.current.push(
       setTimeout(() => setSeen(true), 900),
       setTimeout(() => setTyping(true), 1600),
       setTimeout(() => {
         setTyping(false);
-        push({ id: `them${Date.now()}`, from: "them", text: pickReply(), time: "now" });
-      }, 3600),
+        const reply: DMMessage = { id: `them${Date.now()}`, from: "them", text: pickReply(), time: "now" };
+        if (sampleConvo) sampleConvo.messages = [...sampleConvo.messages, reply];
+        setMessages((ms) => [...ms, reply]);
+      }, 3600)
     );
   };
 
