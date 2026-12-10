@@ -62,3 +62,11 @@ export async function signedUploadUrl(key: string, contentType: string): Promise
 export function mediaUrl(key: string): string {
   return `https://storage.googleapis.com/${env.storageBucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
+
+/** Inverse of mediaUrl: recover the object key from one of our bucket URLs, or
+ *  null if the URL isn't ours (e.g. an external/sample avatar). */
+export function keyFromUrl(url: string): string | null {
+  const prefix = `https://storage.googleapis.com/${env.storageBucket}/`;
+  if (!url.startsWith(prefix)) return null;
+  return url.slice(prefix.length).split("/").map(decodeURIComponent).join("/");
+}
