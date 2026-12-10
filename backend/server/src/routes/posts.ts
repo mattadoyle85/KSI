@@ -175,6 +175,129 @@ postsRouter.get(
   })
 );
 
+// POST /stories — { frames: [{ kind, mediaId?, bgGradient?, text?, textColor? }] }.
+// Creates one story expiring in 24h. Image/video frames must reference the
+// caller's own, finalized media; text frames need text (+ optional gradient).
+postsRouter.post(
+  "/stories",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    type InFrame = {
+      kind: "image" | "video" | "text";
+      mediaId?: string;
+      bgGradient?: string[];
+      text?: string;
+      textColor?: string;
+    };
+    const raw = Array.isArray((req.body ?? {}).frames) ? ((req.body as Record<string, unknown>).frames as unknown[]) : [];
+    const frames: InFrame[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const o = item as Record<string, unknown>;
+      const kind = o.kind;
+      if (kind !== "image" && kind !== "video" && kind !== "text") throw new HttpError(400, "invalid frame kind");
+      if ((kind === "image" || kind === "video") && typeof o.mediaId !== "string")
+        throw new HttpError(400, "a media frame needs a mediaId");
+      if (kind === "text" && !(typeof o.text === "string" && o.text.trim())) throw new HttpError(400, "a text frame needs text");
+      frames.push({
+        kind,
+        mediaId: typeof o.mediaId === "string" ? o.mediaId : undefined,
+        bgGradient: Array.isArray(o.bgGradient) ? o.bgGradient.filter((x): x is string => typeof x === "string") : undefined,
+        text: typeof o.text === "string" ? o.text : undefined,
+        textColor: typeof o.textColor === "string" ? o.textColor : undefined,
+      });
+    }
+    if (!frames.length) throw new HttpError(400, "a story needs at least one frame");
+
+    const mediaIds = frames.filter((f) => f.mediaId).map((f) => f.mediaId!);
+    if (mediaIds.length) {
+      const owned = await query<{ id: string }>(
+        `select id from media where id = any($1) and owner_id = $2 and status = 'ready'`,
+        [mediaIds, req.user!.id]
+      );
+      if (owned.rowCount !== new Set(mediaIds).size) throw new HttpError(400, "media not found or not ready");
+    }
+
+    const storyId = await tx(async (client) => {
+      const ins = await client.query<{ id: string }>(
+        `insert into stories (author_id, expires_at) values ($1, now() + interval '24 hours') returning id`,
+        [req.user!.id]
+      );
+      const id = ins.rows[0].id;
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i];
+        await client.query(
+          `insert into story_frames (story_id, ordinal, kind, media_id, bg_gradient, text, text_color)
+             values ($1, $2, $3, $4, $5, $6, $7)`,
+          [id, i, f.kind, f.mediaId ?? null, f.bgGradient && f.bgGradient.length ? f.bgGradient : null, f.text ?? null, f.textColor ?? null]
+        );
+      }
+      return id;
+    });
+    res.status(201).json({ id: storyId });
+  })
+);
+
+// GET /users/:id/stories — frames of a user's active (unexpired) stories for the
+// viewer, oldest story first. Marks the author's active stories seen for the
+// caller so the rail ring greys out.
+postsRouter.get(
+  "/users/:id/stories",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const authorId = req.params.id;
+    const author = await query<{
+      author_id: string;
+      author_name: string;
+      author_handle: string;
+      author_avatar_key: string | null;
+      author_verified: boolean;
+    }>(
+      `select id as author_id, name as author_name, handle as author_handle,
+              avatar_key as author_avatar_key, verified as author_verified
+         from users where id = $1`,
+      [authorId]
+    );
+    if (!author.rowCount) throw new HttpError(404, "user not found");
+
+    const r = await query<{
+      kind: "image" | "video" | "text";
+      storage_key: string | null;
+      bg_gradient: string[] | null;
+      text: string | null;
+      text_color: string | null;
+      created_at: Date;
+    }>(
+      `select f.kind, m.storage_key, f.bg_gradient, f.text, f.text_color, s.created_at
+         from stories s
+         join story_frames f on f.story_id = s.id
+         left join media m on m.id = f.media_id
+        where s.author_id = $1 and s.expires_at > now()
+        order by s.created_at asc, f.ordinal asc`,
+      [authorId]
+    );
+
+    await query(
+      `insert into story_views (story_id, viewer_id)
+         select s.id, $2 from stories s where s.author_id = $1 and s.expires_at > now()
+       on conflict do nothing`,
+      [authorId, req.user!.id]
+    );
+
+    res.json({
+      author: authorFrom(author.rows[0]),
+      frames: r.rows.map((f) => ({
+        kind: f.kind,
+        uri: f.storage_key ? mediaUrl(f.storage_key) : undefined,
+        bg: f.bg_gradient && f.bg_gradient.length >= 2 ? [f.bg_gradient[0], f.bg_gradient[1]] : undefined,
+        text: f.text ?? undefined,
+        textColor: f.text_color ?? undefined,
+        createdAt: f.created_at,
+      })),
+    });
+  })
+);
+
 // ── Create / read / delete a post ─────────────────────────────────────────────
 // POST /posts — { caption?, mediaIds?: string[], visibility? }. Media must be
 // the caller's own, already finalized. mediaType is derived from the media rows.

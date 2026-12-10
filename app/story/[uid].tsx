@@ -13,7 +13,7 @@ import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
 import { relativeTime } from "@/lib/format";
-import type { PostItem, Author } from "@/features/feed/types";
+import type { Author } from "@/features/feed/types";
 
 const FRAME_MS = 5000;
 
@@ -35,7 +35,7 @@ export default function StoryViewer() {
   const { user } = useAuth();
   const mine = useMyStory();
 
-  const [fetched, setFetched] = useState<PostItem[]>([]);
+  const [fetched, setFetched] = useState<RenderFrame[]>([]);
   const [fetchedAuthor, setFetchedAuthor] = useState<Author | null>(null);
   const [i, setI] = useState(0);
   const [loading, setLoading] = useState(!isMe && env.hasBackend);
@@ -49,12 +49,11 @@ export default function StoryViewer() {
     }
     let active = true;
     api
-      .get<PostItem[]>(`/users/${authorUid}/posts`)
-      .then((posts) => {
+      .get<{ author: Author; frames: RenderFrame[] }>(`/users/${authorUid}/stories`)
+      .then((data) => {
         if (!active) return;
-        const withMedia = posts.filter((p) => p.imageUrl || p.thumbnailUrl || p.videoUrl);
-        setFetched(withMedia);
-        setFetchedAuthor(withMedia[0]?.author ?? posts[0]?.author ?? null);
+        setFetched(data.frames ?? []);
+        setFetchedAuthor(data.author ?? null);
       })
       .catch(() => {})
       .finally(() => active && setLoading(false));
@@ -65,12 +64,7 @@ export default function StoryViewer() {
 
   const frames: RenderFrame[] = useMemo(() => {
     if (isMe) return mine.frames.map((f) => ({ kind: f.kind, uri: f.uri, bg: f.bg, text: f.text, textColor: f.textColor, createdAt: f.createdAt }));
-    return fetched.map((p) => ({
-      kind: p.videoUrl ? "video" : "image",
-      uri: p.videoUrl ?? p.imageUrl ?? p.thumbnailUrl,
-      text: p.caption,
-      createdAt: p.createdAt,
-    }));
+    return fetched;
   }, [isMe, mine.frames, fetched]);
 
   const author: Author | null = isMe ? { id: user?.id ?? "demo", name: user?.name ?? "Your story", handle: "you" } : fetchedAuthor;
