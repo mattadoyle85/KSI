@@ -79,6 +79,49 @@ meRouter.patch(
   })
 );
 
+// GET /users/search?q= — find people to message by name or handle.
+// Excludes the caller and anyone either side has blocked. Defined before
+// /users/:id so "search" isn't swallowed as an id.
+meRouter.get(
+  "/users/search",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!q) {
+      res.json([]);
+      return;
+    }
+    const esc = q.replace(/[%_\\]/g, (m) => "\\" + m); // literal LIKE metacharacters
+    const r = await query<{
+      id: string;
+      handle: string;
+      name: string;
+      avatar_key: string | null;
+      verified: boolean;
+    }>(
+      `select id, handle, name, avatar_key, verified
+         from users
+        where id <> $1
+          and status <> 'suspended'
+          and (name ilike $2 or handle ilike $2)
+          and not exists (select 1 from blocks where blocker_id = $1 and blocked_id = users.id)
+          and not exists (select 1 from blocks where blocker_id = users.id and blocked_id = $1)
+        order by (handle ilike $3) desc, (name ilike $3) desc, name asc
+        limit 20`,
+      [req.user!.id, `%${esc}%`, `${esc}%`]
+    );
+    res.json(
+      r.rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        handle: u.handle,
+        avatarUrl: u.avatar_key ? mediaUrl(u.avatar_key) : undefined,
+        verified: u.verified,
+      }))
+    );
+  })
+);
+
 // GET /users/:id — public profile.
 meRouter.get(
   "/users/:id",

@@ -11,7 +11,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { useThemeColors } from "@/theme/useTheme";
+import { env } from "@/lib/env";
 import { CONVERSATIONS } from "@/features/messages/sample";
+import { useUserSearch, startConversation } from "@/features/messages/useMessages";
 import type { Author } from "@/features/feed/types";
 
 const SUGGESTED: Author[] = [
@@ -27,8 +29,9 @@ export default function NewMessage() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
 
-  // Existing chat partners first, then suggestions, de-duped by id.
-  const people = useMemo(() => {
+  // Backend: live user search. Demo: existing partners + suggestions, de-duped.
+  const backendResults = useUserSearch(query);
+  const demoPeople = useMemo(() => {
     const seen = new Set<string>();
     const all: Author[] = [];
     for (const c of CONVERSATIONS) if (!seen.has(c.user.id)) { seen.add(c.user.id); all.push(c.user); }
@@ -36,8 +39,18 @@ export default function NewMessage() {
     const q = query.trim().toLowerCase();
     return q ? all.filter((p) => p.name.toLowerCase().includes(q) || p.handle.includes(q)) : all;
   }, [query]);
+  const people = env.hasBackend ? backendResults : demoPeople;
+  const hasQuery = query.trim().length > 0;
 
-  const open = (person: Author) => {
+  const open = async (person: Author) => {
+    if (env.hasBackend) {
+      try {
+        router.replace(`/messages/${await startConversation(person.id)}`);
+      } catch {
+        // Couldn't start the conversation — stay put so they can retry.
+      }
+      return;
+    }
     const existing = CONVERSATIONS.find((c) => c.user.id === person.id);
     if (existing) return router.replace(`/messages/${existing.id}`);
     const id = `d${Date.now()}`;
@@ -61,7 +74,11 @@ export default function NewMessage() {
         </View>
       </View>
 
-      <Text className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted">Suggested</Text>
+      {(!env.hasBackend || hasQuery) && (
+        <Text className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted">
+          {env.hasBackend ? "Results" : "Suggested"}
+        </Text>
+      )}
       <FlatList
         data={people}
         keyExtractor={(p) => p.id}
@@ -77,7 +94,11 @@ export default function NewMessage() {
             </View>
           </Pressable>
         )}
-        ListEmptyComponent={<Text className="text-muted text-center mt-12">No one matches “{query}”.</Text>}
+        ListEmptyComponent={
+          <Text className="text-muted text-center mt-12">
+            {env.hasBackend && !hasQuery ? "Search for people to message." : `No one matches “${query}”.`}
+          </Text>
+        }
       />
     </View>
   );

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { CONVERSATIONS, type Conversation, type DMMessage } from "./sample";
+import type { Author } from "@/features/feed/types";
 
 // Warm, generic replies the "other person" sends back in the demo (no backend).
 const REPLIES = ["🙏", "Amen 🙏", "Thank you! 🙌", "Praying with you.", "So good to hear 🙌", "❤️", "Grateful for you.", "Let's catch up soon 🙏"];
@@ -35,6 +36,38 @@ export function useInbox(): Conversation[] {
 export function useUnreadDMs(): number {
   // Demo badge only; a backed badge would need its own lightweight count fetch.
   return env.hasBackend ? 0 : CONVERSATIONS.filter((c) => c.unread).length;
+}
+
+/** People matching `query` (name or handle), for starting a new conversation.
+ *  Backed by the API when configured; empty in the demo (new.tsx uses sample
+ *  people there instead). Debounced so typing doesn't spam the backend. */
+export function useUserSearch(query: string): Author[] {
+  const [results, setResults] = useState<Author[]>([]);
+  useEffect(() => {
+    const q = query.trim();
+    if (!env.hasBackend || !q) {
+      setResults([]);
+      return;
+    }
+    let active = true;
+    const t = setTimeout(() => {
+      api
+        .get<Author[]>(`/users/search?q=${encodeURIComponent(q)}`)
+        .then((list) => active && setResults(list))
+        .catch(() => active && setResults([]));
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+  return results;
+}
+
+/** Find-or-create a 1:1 conversation with `userId`; resolves to its id. */
+export async function startConversation(userId: string): Promise<string> {
+  const { id } = await api.post<{ id: string }>("/conversations", { userId });
+  return id;
 }
 
 export function useThread(id: string) {
