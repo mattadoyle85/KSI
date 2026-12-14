@@ -102,7 +102,15 @@ givingRouter.get(
   "/users/me/donations",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const r = await query(
+    const r = await query<{
+      id: string;
+      amount_cents: number;
+      currency: string;
+      status: string;
+      created_at: Date;
+      campaign_title: string;
+      charity_name: string;
+    }>(
       `select d.id, d.amount_cents, d.currency, d.status, d.created_at,
               c.title as campaign_title, ch.name as charity_name
          from donations d
@@ -113,6 +121,18 @@ givingRouter.get(
         limit 200`,
       [req.user!.id]
     );
-    res.json({ donations: r.rows });
+    // The activity screen expects a bare array of camelCased gifts with a
+    // whole-currency `amount` (money(..., { cents: true }) formats units).
+    res.json(
+      r.rows.map((d) => ({
+        id: d.id,
+        amount: d.amount_cents / 100,
+        currency: d.currency,
+        status: d.status,
+        campaignTitle: d.campaign_title,
+        charityName: d.charity_name,
+        createdAt: d.created_at,
+      }))
+    );
   })
 );
