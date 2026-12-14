@@ -9,7 +9,28 @@
 import * as ImagePicker from "expo-image-picker";
 import { api } from "@/lib/api";
 
-export type PickedMedia = { uri: string; type: "image" | "video"; mimeType?: string };
+export type PickedMedia = {
+  uri: string;
+  type: "image" | "video";
+  mimeType?: string;
+  /** Pixel dimensions / video length, when the picker provides them. */
+  width?: number;
+  height?: number;
+  durationMs?: number;
+};
+
+/** Normalize an ImagePicker asset, keeping the dimensions the picker reports. */
+function toPicked(a: ImagePicker.ImagePickerAsset): PickedMedia {
+  return {
+    uri: a.uri,
+    type: a.type === "video" ? "video" : "image",
+    mimeType: a.mimeType,
+    // width/height can be 0 when the system didn't provide them — drop those.
+    width: a.width || undefined,
+    height: a.height || undefined,
+    durationMs: a.duration ?? undefined,
+  };
+}
 
 export async function pickMedia(kind: "all" | "images" | "videos" = "all"): Promise<PickedMedia | null> {
   const res = await ImagePicker.launchImageLibraryAsync({
@@ -19,8 +40,7 @@ export async function pickMedia(kind: "all" | "images" | "videos" = "all"): Prom
     videoMaxDuration: 90,
   });
   if (res.canceled || !res.assets?.length) return null;
-  const a = res.assets[0];
-  return { uri: a.uri, type: a.type === "video" ? "video" : "image", mimeType: a.mimeType };
+  return toPicked(res.assets[0]);
 }
 
 /** Pick up to `limit` images for a carousel post (images only; videos stay single). */
@@ -32,7 +52,7 @@ export async function pickImages(limit = 10): Promise<PickedMedia[]> {
     quality: 1,
   });
   if (res.canceled || !res.assets?.length) return [];
-  return res.assets.map((a) => ({ uri: a.uri, type: "image" as const, mimeType: a.mimeType }));
+  return res.assets.map(toPicked);
 }
 
 type UploadTarget = {
@@ -56,9 +76,11 @@ function contentTypeFor(media: PickedMedia): string {
  */
 export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string; url: string }> {
   const contentType = contentTypeFor(media);
+  const dims = { width: media.width, height: media.height, durationMs: media.durationMs };
 
-  // 1. Reserve a media row + get a short-lived signed PUT URL.
-  const target = await api.post<UploadTarget>("/media/upload-url", { contentType });
+  // 1. Reserve a media row + get a short-lived signed PUT URL. Pass the known
+  //    dimensions so the record carries them from the start.
+  const target = await api.post<UploadTarget>("/media/upload-url", { contentType, ...dims });
 
   // 2. PUT the bytes straight to the bucket (not through our API — the signed
   //    URL carries its own auth, and the Content-Type must match what we signed).
@@ -70,8 +92,9 @@ export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string
   });
   if (!put.ok) throw new Error(`storage upload failed (${put.status})`);
 
-  // 3. Mark it ready; the backend returns the servable URL.
-  await api.post(`/media/${target.mediaId}/finalize`, {});
+  // 3. Mark it ready; the backend returns the servable URL. Re-send the
+  //    dimensions so finalize can backfill anything missed at reserve time.
+  await api.post(`/media/${target.mediaId}/finalize`, dims);
   return { mediaId: target.mediaId, url: target.url };
 }
 
