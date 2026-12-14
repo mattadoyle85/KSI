@@ -5,6 +5,7 @@ import { query, tx } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { publish } from "../realtime.js";
 
 export const conversationsRouter = Router();
 
@@ -142,12 +143,24 @@ conversationsRouter.post(
   asyncHandler(async (req, res) => {
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) throw new HttpError(400, "message text required");
-    await otherParticipant(req.params.id, req.user!.id); // participant guard
+    const other = await otherParticipant(req.params.id, req.user!.id); // participant guard
     const r = await query<{ id: string; created_at: Date }>(
       `insert into dm_messages (conversation_id, sender_id, body) values ($1, $2, $3) returning id, created_at`,
       [req.params.id, req.user!.id, text]
     );
-    res.status(201).json({ id: r.rows[0].id, from: "me", text, time: relativeTime(r.rows[0].created_at) });
+    const time = relativeTime(r.rows[0].created_at);
+
+    // Push to the open thread (both sides localize `from` by senderId), and nudge
+    // each participant's inbox so previews/badges update live.
+    publish(`conversation:${req.params.id}`, {
+      type: "dm",
+      message: { id: r.rows[0].id, senderId: req.user!.id, text, time },
+    });
+    for (const uid of [req.user!.id, other.uid]) {
+      publish(`user:${uid}`, { type: "inbox", conversationId: req.params.id });
+    }
+
+    res.status(201).json({ id: r.rows[0].id, from: "me", text, time });
   })
 );
 

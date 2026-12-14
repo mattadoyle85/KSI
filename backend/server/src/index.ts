@@ -19,6 +19,7 @@ import { conversationsRouter } from "./routes/conversations.js";
 import { streamsRouter } from "./routes/streams.js";
 import { withdrawalsRouter } from "./routes/withdrawals.js";
 import { payoutsRouter } from "./routes/payouts.js";
+import { initRealtime } from "./realtime.js";
 
 const app = express();
 
@@ -59,6 +60,9 @@ app.use(payoutsRouter);
 app.use((_req, res) => res.status(404).json({ error: "not found" }));
 app.use(errorHandler);
 
-app.listen(env.port, () => {
+const server = app.listen(env.port, () => {
   console.log(`[ksi-server] listening on :${env.port} (origins: ${env.appOrigins.join(", ") || "*"})`);
 });
+
+// Attach the realtime (WebSocket) layer to the same HTTP server, at /ws.
+initRealtime(server);

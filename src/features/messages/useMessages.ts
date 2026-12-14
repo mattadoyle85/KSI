@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
+import { subscribe } from "@/lib/realtime";
+import { useAuth } from "@/lib/auth";
 import { CONVERSATIONS, type Conversation, type DMMessage } from "./sample";
 import type { Author } from "@/features/feed/types";
 
@@ -16,20 +18,31 @@ const pickReply = () => REPLIES[Math.floor(Math.random() * REPLIES.length)];
 
 /** Conversations for the inbox, most-recent first. */
 export function useInbox(): Conversation[] {
+  const { user } = useAuth();
   const [items, setItems] = useState<Conversation[]>(() =>
     env.hasBackend ? [] : [...CONVERSATIONS].sort((a, b) => Number(!!b.unread) - Number(!!a.unread))
   );
   useEffect(() => {
     if (!env.hasBackend) return;
     let active = true;
-    api
-      .get<Conversation[]>("/conversations")
-      .then((list) => active && setItems(list))
-      .catch(() => {});
+    const load = () =>
+      api
+        .get<Conversation[]>("/conversations")
+        .then((list) => active && setItems(list))
+        .catch(() => {});
+    load();
+    // Live-refresh the inbox when any of the user's conversations gets a message.
+    let unsubscribe = () => {};
+    if (env.apiConfigured && user?.id) {
+      unsubscribe = subscribe(`user:${user.id}`, (frame) => {
+        if (frame.type === "inbox") load();
+      });
+    }
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, []);
+  }, [user?.id]);
   return items;
 }
 
@@ -71,6 +84,7 @@ export async function startConversation(userId: string): Promise<string> {
 }
 
 export function useThread(id: string) {
+  const { user } = useAuth();
   const sampleConvo = CONVERSATIONS.find((c) => c.id === id);
   const [convo, setConvo] = useState<Conversation | undefined>(env.hasBackend ? undefined : sampleConvo);
   const [messages, setMessages] = useState<DMMessage[]>(env.hasBackend ? [] : sampleConvo?.messages ?? []);
@@ -93,10 +107,26 @@ export function useThread(id: string) {
         setMessages(c.messages ?? []);
       })
       .catch(() => {});
+
+    // Receive the other participant's messages live. My own messages arrive via
+    // the POST response (optimistic → saved), so skip echoes of my own senderId.
+    let unsubscribe = () => {};
+    if (env.apiConfigured) {
+      const myId = user?.id;
+      unsubscribe = subscribe(`conversation:${id}`, (frame) => {
+        if (frame.type !== "dm" || !frame.message) return;
+        const m = frame.message as { id: string; senderId: string; text: string; time: string };
+        if (myId && m.senderId === myId) return;
+        setMessages((ms) =>
+          ms.some((x) => x.id === m.id) ? ms : [...ms, { id: m.id, from: "them", text: m.text, time: m.time }]
+        );
+      });
+    }
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [id]);
+  }, [id, user?.id]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 

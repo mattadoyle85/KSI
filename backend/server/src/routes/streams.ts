@@ -6,6 +6,7 @@ import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { publish } from "../realtime.js";
 
 export const streamsRouter = Router();
 
@@ -178,7 +179,10 @@ streamsRouter.post(
       [req.params.id, req.user!.id, text]
     );
     const r = await query<ChatRow>(`${CHAT_SELECT} where m.id = $1`, [ins.rows[0].id]);
-    res.status(201).json(toChatMessage(r.rows[0]));
+    const message = toChatMessage(r.rows[0]);
+    // Fan out to everyone watching the room (the sender dedupes by id).
+    publish(`stream:${req.params.id}`, { type: "chat", message });
+    res.status(201).json(message);
   })
 );
 
