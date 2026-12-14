@@ -117,6 +117,21 @@ whole stack end to end:
   onboarding link
 I'll also add the app's origin to `APP_ORIGIN` (CORS) for whatever host we test from.
 
+### Or run the smoke test yourself
+`npm run smoke` hits a live backend as a signed-in user and checks the whole
+stack in one shot — handy because a Firebase ID token expires in ~1 hour, so
+running it yourself avoids passing a token around:
+
+```
+# from backend/server, with the deps installed
+npm run smoke -- https://ksi-server.onrender.com "<FIREBASE_ID_TOKEN>"
+```
+
+It prints PASS / WARN / FAIL per endpoint. WARN means expected gating on a fresh
+backend (e.g. a donation is 409 until a charity finishes Connect onboarding);
+FAIL is a real problem (a FAIL on the Stripe or Storage step points at the
+`STRIPE_SECRET_KEY` or Firebase Storage/Blaze setup respectively).
+
 > Notes: Render's free Postgres expires ~30 days (fine for testing; upgrade before
 > relying on it). The free web service cold-starts after idle. Keep Stripe in test
 > mode until the full flow is verified.
