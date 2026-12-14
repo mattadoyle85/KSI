@@ -4,10 +4,10 @@
  * mutates the in-memory sample store and simulates a warm reply so the screens
  * are fully usable offline.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
-import { subscribe } from "@/lib/realtime";
+import { subscribe, signal } from "@/lib/realtime";
 import { useAuth } from "@/lib/auth";
 import { CONVERSATIONS, type Conversation, type DMMessage } from "./sample";
 import type { Author } from "@/features/feed/types";
@@ -108,25 +108,56 @@ export function useThread(id: string) {
       })
       .catch(() => {});
 
-    // Receive the other participant's messages live. My own messages arrive via
-    // the POST response (optimistic → saved), so skip echoes of my own senderId.
+    // Receive the other participant's messages + typing live. My own messages
+    // arrive via the POST response (optimistic → saved), so skip my own echoes.
     let unsubscribe = () => {};
+    let typingTimer: ReturnType<typeof setTimeout> | undefined;
     if (env.apiConfigured) {
       const myId = user?.id;
       unsubscribe = subscribe(`conversation:${id}`, (frame) => {
-        if (frame.type !== "dm" || !frame.message) return;
-        const m = frame.message as { id: string; senderId: string; text: string; time: string };
-        if (myId && m.senderId === myId) return;
-        setMessages((ms) =>
-          ms.some((x) => x.id === m.id) ? ms : [...ms, { id: m.id, from: "them", text: m.text, time: m.time }]
-        );
+        if (frame.type === "dm" && frame.message) {
+          const m = frame.message as { id: string; senderId: string; text: string; time: string };
+          if (myId && m.senderId === myId) return;
+          setTyping(false); // their message landed → stop the typing bubble
+          setMessages((ms) =>
+            ms.some((x) => x.id === m.id) ? ms : [...ms, { id: m.id, from: "them", text: m.text, time: m.time }]
+          );
+        } else if (frame.type === "typing") {
+          const uid = frame.userId as string | undefined;
+          if (uid && uid !== myId) {
+            setTyping(true);
+            if (typingTimer) clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => setTyping(false), 4000);
+          }
+        }
       });
     }
     return () => {
       active = false;
+      if (typingTimer) clearTimeout(typingTimer);
       unsubscribe();
     };
   }, [id, user?.id]);
+
+  // Reflect the other participant's online status in the header.
+  useEffect(() => {
+    const otherId = convo?.user?.id;
+    if (!env.apiConfigured || !otherId) return;
+    return subscribe(`presence:${otherId}`, (frame) => {
+      if (frame.type === "presence") setConvo((c) => (c ? { ...c, online: !!frame.online } : c));
+    });
+  }, [convo?.user?.id]);
+
+  // Throttled "I'm typing" ping, called as the composer text changes.
+  const lastTypingAt = useRef(0);
+  const notifyTyping = useCallback(() => {
+    if (!env.apiConfigured) return;
+    const now = Date.now();
+    if (now - lastTypingAt.current > 2500) {
+      lastTypingAt.current = now;
+      signal(`conversation:${id}`, "typing");
+    }
+  }, [id]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -161,5 +192,5 @@ export function useThread(id: string) {
     );
   };
 
-  return { convo, messages, send, seen, typing };
+  return { convo, messages, send, seen, typing, notifyTyping };
 }
