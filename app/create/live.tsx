@@ -1,20 +1,31 @@
-import { useState } from "react";
-import { View, Text, Pressable, TextInput, Alert } from "react-native";
+import { useMemo, useState } from "react";
+import { View, Text, Pressable, TextInput, Alert, Modal, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
+import { money } from "@/lib/format";
+import { useCampaignList } from "@/features/give/useCampaigns";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
+import type { Campaign } from "@/features/give/types";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 export default function GoLive() {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState("");
-  const [campaign, setCampaign] = useState<string | null>("camp-6");
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Live campaigns when a backend is configured; sample content otherwise so
+  // the picker still has something to show in a demo build.
+  const liveList = useCampaignList();
+  const demoList = useMemo(() => ["camp-6", "camp-77"].map(sampleCampaign), []);
+  const campaigns = env.apiConfigured ? liveList ?? [] : liveList ?? demoList;
+  const loadingLive = env.apiConfigured && liveList === null;
 
   const goLive = async () => {
     if (!title.trim()) {
@@ -29,14 +40,19 @@ export default function GoLive() {
     }
     setBusy(true);
     try {
-      // The campaign picker is still a sample toggle; only forward a real id.
-      const campaignId = campaign && isUuid(campaign) ? campaign : null;
+      // Only forward a real backend campaign id; sample ids stay local.
+      const campaignId = campaign && isUuid(campaign.id) ? campaign.id : null;
       const s = await api.post<{ id: string }>("/streams", { title: title.trim(), campaignId });
       router.replace(`/live/${s.id}`);
     } catch {
       setBusy(false);
       Alert.alert("Couldn't go live", "Something went wrong starting your stream. Please try again.");
     }
+  };
+
+  const select = (c: Campaign | null) => {
+    setCampaign(c);
+    setPickerOpen(false);
   };
 
   return (
@@ -74,13 +90,13 @@ export default function GoLive() {
 
         <Pressable
           className="flex-row items-center gap-3 bg-foreground/10 border border-white/15 rounded-2xl px-4 py-3"
-          onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
+          onPress={() => setPickerOpen(true)}
         >
           <AppIcon name="give" size={22} color={colors.gold.DEFAULT} />
           <View className="flex-1">
             <Text className="font-semibold text-white">Receive gifts for</Text>
             <Text className="text-sm text-white/60" numberOfLines={1}>
-              {campaign ? sampleCampaign(campaign).title : "No campaign — viewers can't give"}
+              {campaign ? campaign.title : "No campaign — viewers can't give"}
             </Text>
           </View>
           <AppIcon name="chevron" size={18} color="rgba(255,255,255,0.5)" />
@@ -97,6 +113,79 @@ export default function GoLive() {
           </Text>
         </Pressable>
       </View>
+
+      {/* Campaign picker */}
+      <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
+        <Pressable className="flex-1 bg-black/60" onPress={() => setPickerOpen(false)} />
+        <View
+          className="absolute left-0 right-0 bottom-0 bg-brand-deep rounded-t-3xl border-t border-white/10"
+          style={{ paddingBottom: insets.bottom + 8, maxHeight: "70%" }}
+        >
+          <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
+            <Text className="text-white text-base font-bold">Receive gifts for</Text>
+            <Pressable hitSlop={8} onPress={() => setPickerOpen(false)}>
+              <AppIcon name="close" size={22} color="#fff" />
+            </Pressable>
+          </View>
+
+          <ScrollView className="px-3" contentContainerStyle={{ paddingBottom: 12 }}>
+            <PickerRow
+              title="No campaign"
+              subtitle="Viewers can't send gifts"
+              selected={campaign === null}
+              onPress={() => select(null)}
+            />
+            {loadingLive && campaigns.length === 0 ? (
+              <Text className="text-white/50 text-center py-6">Loading campaigns…</Text>
+            ) : (
+              campaigns.map((c) => (
+                <PickerRow
+                  key={c.id}
+                  title={c.title}
+                  subtitle={`${c.charity.name} · ${money(c.raised, c.currency)} of ${money(c.goal, c.currency)}`}
+                  selected={campaign?.id === c.id}
+                  onPress={() => select(c)}
+                />
+              ))
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
+  );
+}
+
+function PickerRow({
+  title,
+  subtitle,
+  selected,
+  onPress,
+}: {
+  title: string;
+  subtitle: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      className="flex-row items-center gap-3 rounded-2xl px-4 py-3"
+      style={{ backgroundColor: selected ? "rgba(255,255,255,0.12)" : "transparent" }}
+      onPress={onPress}
+    >
+      <View
+        className="w-5 h-5 rounded-full items-center justify-center border"
+        style={{ borderColor: selected ? colors.brand.bright : "rgba(255,255,255,0.4)" }}
+      >
+        {selected ? <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: colors.brand.bright }} /> : null}
+      </View>
+      <View className="flex-1">
+        <Text className="text-white font-semibold" numberOfLines={1}>
+          {title}
+        </Text>
+        <Text className="text-white/55 text-sm" numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
