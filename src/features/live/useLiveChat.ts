@@ -1,11 +1,12 @@
 /**
- * Live-room realtime. With a backend configured it connects over STOMP
- * (subscribe to the stream topic, publish to chat.send). Offline, it seeds
- * sample messages and simulates incoming chat so the room feels live.
+ * Live-room realtime. With a backend configured it loads chat history, then
+ * receives new messages over the app's WebSocket layer (channel stream:<id>);
+ * sending persists over REST and the backend fans it out. A poll fallback keeps
+ * messages flowing if the socket drops. Offline, it seeds sample messages and
+ * simulates incoming chat so the room feels live.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Client } from "@stomp/stompjs";
-import { createStompClient, destinations } from "@/lib/ws";
+import { useCallback, useEffect, useState } from "react";
+import { subscribe, realtimeConnected } from "@/lib/realtime";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
@@ -31,7 +32,6 @@ export function useLiveChat(streamId: string) {
   const [messages, setMessages] = useState<ChatMessage[]>(live ? [] : sampleMessages);
   const [connected, setConnected] = useState(false);
   const [viewers, setViewers] = useState(live ? 0 : sampleStream(streamId).viewers);
-  const clientRef = useRef<Client | null>(null);
 
   const append = useCallback((m: ChatMessage) => {
     setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev.slice(-199), m]));
@@ -72,26 +72,17 @@ export function useLiveChat(streamId: string) {
     heartbeat();
     const presence = setInterval(heartbeat, 8000);
 
-    // 3. Subscribe to the live chat topic over STOMP.
-    const client = createStompClient();
-    client.onConnect = () => {
-      setConnected(true);
-      client.subscribe(destinations.streamTopic(streamId), (frame) => {
-        try {
-          append(JSON.parse(frame.body) as ChatMessage);
-        } catch {
-          /* ignore malformed frames */
-        }
-      });
-    };
-    client.onWebSocketClose = () => setConnected(false);
-    client.activate();
-    clientRef.current = client;
+    // 3. Subscribe to the live chat channel over the app WebSocket.
+    const unsubscribe = subscribe(`stream:${streamId}`, (frame) => {
+      if (frame.type === "chat" && frame.message) append(frame.message as ChatMessage);
+    });
 
-    // 4. Fallback: while STOMP isn't connected, poll chat history so messages
-    //    from others still arrive (works without a realtime broker).
-    const pollChat = setInterval(() => {
-      if (clientRef.current?.connected) return;
+    // 4. Reflect connection state, and while the socket is down poll chat
+    //    history so messages from others still arrive.
+    const tick = setInterval(() => {
+      const up = realtimeConnected();
+      if (active) setConnected(up);
+      if (up) return;
       api
         .get<ChatMessage[]>(`/streams/${streamId}/chat`)
         .then((history) => active && setMessages((prev) => mergeById(prev, history)))
@@ -101,10 +92,9 @@ export function useLiveChat(streamId: string) {
     return () => {
       active = false;
       clearInterval(presence);
-      clearInterval(pollChat);
+      clearInterval(tick);
+      unsubscribe();
       api.post(`/streams/${streamId}/viewer/leave`).catch(() => {});
-      client.deactivate();
-      clientRef.current = null;
     };
   }, [streamId, append]);
 
@@ -118,14 +108,10 @@ export function useLiveChat(streamId: string) {
     (text: string) => {
       const body = text.trim();
       if (!body) return;
-      if (live && clientRef.current?.connected) {
-        clientRef.current.publish({
-          destination: destinations.chatSend,
-          body: JSON.stringify({ streamId, text: body }),
-        });
-      } else if (live) {
-        // Backend but no broker connected — persist over REST and append the
-        // saved message (the poll fallback would pick it up anyway).
+      if (live) {
+        // Persist over REST; the backend broadcasts to the room. Appending the
+        // saved message here means the sender sees it instantly, and the echoed
+        // broadcast is deduped by id.
         api
           .post<ChatMessage>(`/streams/${streamId}/chat`, { text: body })
           .then((saved) => append(saved))
