@@ -117,6 +117,7 @@ whole stack end to end:
   onboarding link
 I'll also add the app's origin to `APP_ORIGIN` (CORS) for whatever host we test from.
 
-> Notes: Render's free Postgres expires ~30 days (fine for testing; upgrade before
-> relying on it). The free web service cold-starts after idle. Keep Stripe in test
-> mode until the full flow is verified.
+> Notes: the Blueprint now provisions paid tiers — web service `starter` (always
+> on, no idle cold-starts) and Postgres `basic-256mb` (no 30-day expiry). Migrations
+> run in `preDeployCommand`, which is a paid-plan feature. Keep Stripe in test mode
+> until the full flow is verified.
