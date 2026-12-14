@@ -7,6 +7,7 @@ import { stripe } from "../stripe.js";
 import { env } from "../env.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
+import { charityForUser } from "../lib/charityForUser.js";
 
 export const connectRouter = Router();
 
@@ -41,8 +42,9 @@ connectRouter.post(
   "/stripe-connect",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = String(req.body?.charityId ?? "");
-    if (!charityId) throw new HttpError(400, "charityId required");
+    // The org dashboard omits charityId — fall back to the charity this user runs.
+    const charityId = String(req.body?.charityId ?? "") || (await charityForUser(req.user!.id)) || "";
+    if (!charityId) throw new HttpError(400, "no charity to onboard");
     if (!canManageCharity(req.user!.role)) throw new HttpError(403, "not allowed to onboard this charity");
 
     const charity = await loadCharity(charityId);
