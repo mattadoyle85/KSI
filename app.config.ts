@@ -91,6 +91,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-font",
     "expo-video",
     "expo-apple-authentication",
+    "@stripe/stripe-react-native",
     [
       "expo-splash-screen",
       {

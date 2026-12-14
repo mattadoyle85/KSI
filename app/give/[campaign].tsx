@@ -10,6 +10,7 @@ import { money } from "@/lib/format";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
 import { processingFee } from "@/features/give/types";
 import { useCampaign, donate } from "@/features/give/useCampaigns";
+import { confirmDonation } from "@/features/give/payments";
 
 const VERIFIED_BLUE = "#5b7cf0";
 
@@ -56,11 +57,23 @@ export default function GiveSheet() {
         message: message.trim() || undefined,
         streamId: stream || undefined,
       });
-      // Real backend returns a Stripe PaymentIntent client secret. The on-device
-      // card confirmation (StripeProvider + confirmPayment via
-      // @stripe/stripe-react-native) is wired in the native/live-test pass; the
-      // demo/static build echoes a succeeded donation with no clientSecret.
-      void result.clientSecret;
+      // A real backend returns a Stripe PaymentIntent client secret → present
+      // the native PaymentSheet to collect the card and confirm the charge. The
+      // webhook finalizes the donation server-side. (A demo/static build echoes
+      // a succeeded donation with no clientSecret, so we skip straight to the
+      // thank-you.)
+      if (result.clientSecret) {
+        const outcome = await confirmDonation(result.clientSecret);
+        if (outcome === "canceled") {
+          setSubmitting(false);
+          return; // user backed out of the sheet — stay on the give screen
+        }
+        if (outcome === "failed") {
+          setSubmitting(false);
+          Alert.alert("Payment not completed", "Your card wasn't charged. Please try again.", [{ text: "OK" }]);
+          return;
+        }
+      }
       if (stream) {
         // Gift made inside a live room — the gift broadcasts into the chat, so
         // go back to the stream rather than the campaign page.
