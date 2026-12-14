@@ -6,9 +6,10 @@ services:
   - type: web
     name: ksi-server
     runtime: node
-    plan: free
+    plan: starter
     rootDir: backend/server
-    buildCommand: npm install && npm run migrate
+    buildCommand: npm install
+    preDeployCommand: npm run migrate
     startCommand: npm start
     healthCheckPath: /health
     envVars:
@@ -43,4 +44,4 @@ services:
 
 databases:
   - name: ksi-db
-    plan: free
+    plan: basic-256mb

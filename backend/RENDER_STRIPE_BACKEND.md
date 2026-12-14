@@ -132,6 +132,7 @@ backend (e.g. a donation is 409 until a charity finishes Connect onboarding);
 FAIL is a real problem (a FAIL on the Stripe or Storage step points at the
 `STRIPE_SECRET_KEY` or Firebase Storage/Blaze setup respectively).
 
-> Notes: Render's free Postgres expires ~30 days (fine for testing; upgrade before
-> relying on it). The free web service cold-starts after idle. Keep Stripe in test
-> mode until the full flow is verified.
+> Notes: the Blueprint now provisions paid tiers — web service `starter` (always
+> on, no idle cold-starts) and Postgres `basic-256mb` (no 30-day expiry). Migrations
+> run in `preDeployCommand`, which is a paid-plan feature. Keep Stripe in test mode
+> until the full flow is verified.
