@@ -6,6 +6,21 @@ import { asyncHandler, HttpError } from "../http.js";
 
 export const charitiesRouter = Router();
 
+// GET /charities — public directory of approved charities. The app's charity
+// browse screen (useCharities) expects a bare array of { id, name, verified, … }.
+charitiesRouter.get(
+  "/charities",
+  asyncHandler(async (_req, res) => {
+    const r = await query(
+      `select id, name, country, status, (status = 'approved') as verified
+         from charities
+        where status = 'approved'
+        order by name asc`
+    );
+    res.json(r.rows);
+  })
+);
+
 // GET /charities/:id — public charity record.
 charitiesRouter.get(
   "/charities/:id",
