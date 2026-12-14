@@ -60,7 +60,7 @@ export default function DMThread() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { convo, messages, send, seen, typing } = useThread(id ?? "");
+  const { convo, messages, send, seen, typing, notifyTyping } = useThread(id ?? "");
   const [text, setText] = useState("");
   const scroller = useRef<ScrollView>(null);
   const toEnd = () => requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: true }));
@@ -117,7 +117,10 @@ export default function DMThread() {
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: tc.foreground + "0d", borderWidth: 1, borderColor: tc.border, borderRadius: 22, paddingHorizontal: 16, minHeight: 44 }}>
           <TextInput
             value={text}
-            onChangeText={setText}
+            onChangeText={(t) => {
+              setText(t);
+              notifyTyping();
+            }}
             placeholder="Message…"
             placeholderTextColor={tc.muted}
             style={{ flex: 1, color: tc.foreground, fontSize: 15, paddingVertical: Platform.OS === "web" ? 10 : 0 }}

@@ -27,6 +27,28 @@ type Client = {
 
 const clients = new Set<Client>();
 const channelClients = new Map<string, Set<Client>>();
+// Open-socket count per user → online when > 0.
+const onlineCounts = new Map<string, number>();
+
+function isOnline(userId: string): boolean {
+  return (onlineCounts.get(userId) ?? 0) > 0;
+}
+
+function markOnline(userId: string) {
+  const n = (onlineCounts.get(userId) ?? 0) + 1;
+  onlineCounts.set(userId, n);
+  if (n === 1) publish(`presence:${userId}`, { type: "presence", userId, online: true });
+}
+
+function markOffline(userId: string) {
+  const n = (onlineCounts.get(userId) ?? 0) - 1;
+  if (n <= 0) {
+    onlineCounts.delete(userId);
+    publish(`presence:${userId}`, { type: "presence", userId, online: false });
+  } else {
+    onlineCounts.set(userId, n);
+  }
+}
 
 function joinChannel(c: Client, channel: string) {
   c.channels.add(channel);
@@ -48,13 +70,16 @@ function leaveChannel(c: Client, channel: string) {
 }
 
 function dropClient(c: Client) {
+  if (!clients.has(c)) return; // idempotent: close + error + heartbeat can all fire
   for (const ch of [...c.channels]) leaveChannel(c, ch);
   clients.delete(c);
+  markOffline(c.userId);
 }
 
 /** May this user listen on this channel? */
 async function canSubscribe(userId: string, channel: string): Promise<boolean> {
   if (channel.startsWith("stream:")) return true; // live rooms are public to viewers
+  if (channel.startsWith("presence:")) return true; // online status is not sensitive
   if (channel === `user:${userId}`) return true; // only your own inbox signal
   if (channel.startsWith("conversation:")) {
     const id = channel.slice("conversation:".length);
@@ -107,6 +132,7 @@ export function initRealtime(server: HttpServer): WebSocket.Server {
 
     const client: Client = { socket, userId, channels: new Set(), alive: true };
     clients.add(client);
+    markOnline(userId);
     socket.send(JSON.stringify({ type: "ready" }));
 
     socket.on("pong", () => {
@@ -124,11 +150,20 @@ export function initRealtime(server: HttpServer): WebSocket.Server {
         if (await canSubscribe(userId, msg.channel)) {
           joinChannel(client, msg.channel);
           socket.send(JSON.stringify({ type: "subscribed", channel: msg.channel }));
+          // Presence channels get the current state immediately on join.
+          if (msg.channel.startsWith("presence:")) {
+            const uid = msg.channel.slice("presence:".length);
+            socket.send(JSON.stringify({ channel: msg.channel, type: "presence", userId: uid, online: isOnline(uid) }));
+          }
         } else {
           socket.send(JSON.stringify({ type: "error", channel: msg.channel, error: "forbidden" }));
         }
       } else if (msg.type === "unsubscribe" && typeof msg.channel === "string") {
         leaveChannel(client, msg.channel);
+      } else if (msg.type === "typing" && typeof msg.channel === "string") {
+        // Ephemeral (not persisted). Only relay on a channel the client has
+        // joined; subscribers localize by userId.
+        if (client.channels.has(msg.channel)) publish(msg.channel, { type: "typing", userId });
       } else if (msg.type === "ping") {
         socket.send(JSON.stringify({ type: "pong" }));
       }

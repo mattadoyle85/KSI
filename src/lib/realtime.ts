@@ -79,6 +79,15 @@ export function realtimeConnected(): boolean {
 }
 
 /**
+ * Send an ephemeral signal (e.g. "typing") on a channel. Best-effort: dropped
+ * silently if the socket isn't open. Only meaningful on a channel you've
+ * subscribed to — the backend relays it to that channel's subscribers.
+ */
+export function signal(channel: string, type: string): void {
+  send({ type, channel });
+}
+
+/**
  * Subscribe to a channel. Returns an unsubscribe function. The socket opens on
  * the first subscription and closes once the last one goes away.
  */
