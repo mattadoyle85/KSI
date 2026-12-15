@@ -268,7 +268,14 @@ create table streams (
   campaign_id  uuid,                             -- references campaigns(id)
   status       text not null default 'live'
                  check (status in ('live','ended')),
-  playback_url text,
+  playback_url text,                             -- viewer HLS manifest
+  -- Live-video provider wiring (Cloudflare Stream). Null when no provider is
+  -- configured (the room then shows the themed placeholder).
+  provider     text,                             -- e.g. 'cloudflare'
+  provider_uid text,                             -- provider live-input id
+  ingest_url   text,                             -- broadcaster push endpoint (WHIP/RTMPS)
+  ingest_key   text,                             -- broadcaster stream key (host-only, never returned to viewers)
+  recording_uid text,                            -- provider VOD id once the recording is ready
   started_at   timestamptz not null default now(),
   ended_at     timestamptz
 );

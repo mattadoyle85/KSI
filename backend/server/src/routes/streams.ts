@@ -7,6 +7,7 @@ import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
 import { publish } from "../realtime.js";
+import { cloudflareStreamConfigured, createLiveInput, deleteLiveInput } from "../lib/cloudflareStream.js";
 
 export const streamsRouter = Router();
 
@@ -91,12 +92,34 @@ streamsRouter.post(
     if (!title) throw new HttpError(400, "a stream title is required");
     const campaignId = typeof body.campaignId === "string" && body.campaignId ? body.campaignId : null;
 
+    // When a live-video provider is configured, create a live input so the host
+    // has somewhere to push the camera and viewers get a real HLS feed. The
+    // ingest credentials are returned ONLY to the host on this create response —
+    // never via the viewer-facing GET endpoints.
+    let provider: string | null = null;
+    let providerUid: string | null = null;
+    let ingestUrl: string | null = null;
+    let ingestKey: string | null = null;
+    let playbackUrl: string | null = null;
+    let ingest: { whipUrl: string; rtmpsUrl: string; rtmpsKey: string } | null = null;
+
+    if (cloudflareStreamConfigured) {
+      const input = await createLiveInput(title);
+      provider = "cloudflare";
+      providerUid = input.uid;
+      ingestUrl = input.whipUrl || input.rtmpsUrl;
+      ingestKey = input.rtmpsKey;
+      playbackUrl = input.playbackUrl;
+      ingest = { whipUrl: input.whipUrl, rtmpsUrl: input.rtmpsUrl, rtmpsKey: input.rtmpsKey };
+    }
+
     const ins = await query<{ id: string }>(
-      `insert into streams (host_id, title, campaign_id) values ($1, $2, $3) returning id`,
-      [req.user!.id, title, campaignId]
+      `insert into streams (host_id, title, campaign_id, provider, provider_uid, ingest_url, ingest_key, playback_url)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+      [req.user!.id, title, campaignId, provider, providerUid, ingestUrl, ingestKey, playbackUrl]
     );
     const r = await query<StreamRow>(`${STREAM_SELECT} where s.id = $1`, [ins.rows[0].id]);
-    res.status(201).json(toApiStream(r.rows[0]));
+    res.status(201).json({ ...toApiStream(r.rows[0]), ingest });
   })
 );
 
@@ -105,12 +128,21 @@ streamsRouter.post(
   "/streams/:id/end",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const r = await query(
+    const r = await query<{ provider: string | null; provider_uid: string | null }>(
       `update streams set status = 'ended', ended_at = now()
-        where id = $1 and host_id = $2 and status = 'live'`,
+        where id = $1 and host_id = $2 and status = 'live'
+        returning provider, provider_uid`,
       [req.params.id, req.user!.id]
     );
     if (!r.rowCount) throw new HttpError(404, "live stream not found for this host");
+    // Tear down the provider's live input (best-effort — don't fail the request
+    // if cleanup errors; the recording/VOD is unaffected).
+    const ended = r.rows[0];
+    if (ended.provider === "cloudflare" && ended.provider_uid) {
+      deleteLiveInput(ended.provider_uid).catch((e) =>
+        console.error(`[streams] Cloudflare live input cleanup failed for ${ended.provider_uid}:`, e)
+      );
+    }
     res.json({ ok: true });
   })
 );

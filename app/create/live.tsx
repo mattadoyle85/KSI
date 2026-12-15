@@ -10,6 +10,7 @@ import { money } from "@/lib/format";
 import { useCampaignList } from "@/features/give/useCampaigns";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import type { Campaign } from "@/features/give/types";
+import { canBroadcast, startBroadcast, type StreamIngest } from "@/features/live/broadcast";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -42,7 +43,22 @@ export default function GoLive() {
     try {
       // Only forward a real backend campaign id; sample ids stay local.
       const campaignId = campaign && isUuid(campaign.id) ? campaign.id : null;
-      const s = await api.post<{ id: string }>("/streams", { title: title.trim(), campaignId });
+      const s = await api.post<{ id: string; ingest?: StreamIngest }>("/streams", { title: title.trim(), campaignId });
+
+      // If the backend provisioned a live input, start pushing the camera to it.
+      // The native publisher isn't in this build yet, so be honest: the room
+      // (chat + giving) works, but there's no video until the device build lands.
+      if (s.ingest) {
+        const publishing = await startBroadcast(s.ingest);
+        if (!publishing && !canBroadcast) {
+          Alert.alert(
+            "Stream created",
+            "Live video publishing from the phone is coming in the device build — your room, chat and giving are live now.",
+            [{ text: "Enter room", onPress: () => router.replace(`/live/${s.id}`) }]
+          );
+          return;
+        }
+      }
       router.replace(`/live/${s.id}`);
     } catch {
       setBusy(false);
