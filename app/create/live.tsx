@@ -12,6 +12,7 @@ import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import type { Campaign } from "@/features/give/types";
 import { canBroadcast, startBroadcast, type StreamIngest, type BroadcastHandle } from "@/features/live/broadcast";
 import { BroadcastPreview } from "@/features/live/BroadcastPreview";
+import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -128,6 +129,11 @@ export default function GoLive() {
       {/* Bottom setup */}
       <View className="flex-1" />
       <View className="px-4 gap-3" style={{ paddingBottom: insets.bottom + 16 }}>
+        {!isLive && (
+          <View className="items-center pb-1">
+            <CreateModeSwitcher active="live" onDark />
+          </View>
+        )}
         {!isLive && (
           <>
             <View className="bg-foreground/10 border border-white/15 rounded-2xl px-4 h-12 justify-center">
