@@ -63,7 +63,10 @@ export default function GiveSheet() {
       // a succeeded donation with no clientSecret, so we skip straight to the
       // thank-you.)
       if (result.clientSecret) {
-        const outcome = await confirmDonation(result.clientSecret);
+        const outcome = await confirmDonation(result.clientSecret, {
+          customerId: result.customerId,
+          customerEphemeralKeySecret: result.customerEphemeralKeySecret,
+        });
         if (outcome === "canceled") {
           setSubmitting(false);
           return; // user backed out of the sheet — stay on the give screen

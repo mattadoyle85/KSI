@@ -105,6 +105,10 @@ export type DonateResult = {
   donationId?: string;
   chargedCents?: number;
   feeCents?: number;
+  /** Real backend: donor's Stripe Customer + ephemeral key, so the PaymentSheet
+   * can show saved cards and offer to save this one. */
+  customerId?: string;
+  customerEphemeralKeySecret?: string;
   /** Demo/static build echoes this so the give flow completes offline. */
   donation?: { id: string; amount: number; status: string };
 };

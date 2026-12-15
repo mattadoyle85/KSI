@@ -17,13 +17,16 @@ async function main() {
      ) as exists`
   );
   if (already.rows[0]?.exists) {
-    console.log("[migrate] schema already present — skipping");
-    return;
+    console.log("[migrate] schema already present — skipping full apply");
+  } else {
+    const sql = readFileSync(schemaPath, "utf8");
+    console.log(`[migrate] applying ${schemaPath}`);
+    await pool.query(sql);
+    console.log("[migrate] done");
   }
-  const sql = readFileSync(schemaPath, "utf8");
-  console.log(`[migrate] applying ${schemaPath}`);
-  await pool.query(sql);
-  console.log("[migrate] done");
+  // Idempotent backfills for columns added after the initial schema. Safe to run
+  // every deploy, whether the DB is fresh or already migrated.
+  await pool.query(`alter table users add column if not exists stripe_customer_id text`);
 }
 
 main()
