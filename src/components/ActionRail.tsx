@@ -34,7 +34,7 @@ export function ActionRail({ actions }: { actions: RailAction[] }) {
         <Pressable key={a.key} className="items-center gap-1" onPress={a.onPress} hitSlop={6}>
           {a.gold ? (
             <View className="w-12 h-12 rounded-full items-center justify-center bg-gold">
-              <AppIcon name={a.icon!} size={24} color="#0a1410" filled />
+              <AppIcon name={a.icon!} size={24} color="#0a0a0a" filled />
             </View>
           ) : (
             <AppIcon

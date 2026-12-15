@@ -19,17 +19,17 @@ module.exports = {
         muted: "rgb(var(--muted) / <alpha-value>)",
         border: "rgb(var(--border) / <alpha-value>)",
         card: "rgb(var(--card) / <alpha-value>)",
-        // Primary brand green (from live/notification theme)
+        // Primary accent — Instagram blue (replaces the old brand green).
         brand: {
-          DEFAULT: "#1f7a4d",
-          bright: "#34d399", // vivid mint — active tabs, links
-          dark: "#1d5c3c",
-          deep: "#0a1410",
-          50: "#e8f0e7",
-          100: "#1f352a", // subtle card border on dark
-          500: "#1f7a4d",
-          600: "#1d5c3c",
-          900: "#0a1410",
+          DEFAULT: "#0095f6",
+          bright: "#0095f6", // active tabs, links
+          dark: "#0078d4",
+          deep: "#0a0a0a", // near-black surface (was dark green)
+          50: "#e7f3ff",
+          100: "#20262e", // subtle card border on dark
+          500: "#0095f6",
+          600: "#0078d4",
+          900: "#0a0a0a",
         },
         // Gold accent (from the KS crown logo) — giving CTAs
         gold: {
@@ -40,9 +40,9 @@ module.exports = {
         // Indigo secondary accent
         accent: { DEFAULT: "#3f4fa8" },
         // Neutrals / surfaces
-        canvas: { light: "#fafbf7", dark: "#0f1a14" },
+        canvas: { light: "#fafbf7", dark: "#0a0a0a" },
         // Text colors (mirror src/theme/colors.ts). Enables text-text-muted etc.
-        text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
+        text: { light: "#0a0a0a", dark: "#fafbf7", muted: "#6b7280" },
         danger: "#d32f2f",
         // Instagram-style verified badge blue (mirrors src/theme/colors.ts).
         verified: "#3897f0",

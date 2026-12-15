@@ -7,10 +7,10 @@
  * border-border / bg-card / text-muted (and foreground/N overlays), which flip
  * automatically between light (:root) and dark (.dark). NativeWind toggles the
  * .dark class from the active color scheme (see src/theme/useTheme.tsx).
- * Brand colors (green, gold, danger) are fixed and live in tailwind.config.js.
+ * Brand colors (blue accent, gold, danger) are fixed and live in tailwind.config.js.
  */
 @layer base {
-  /* Neutral greyscale surfaces (beui pro palette). Brand green/gold stay in tailwind.config.js. */
+  /* Neutral greyscale surfaces (beui pro palette). Brand accent (blue) & gold stay in tailwind.config.js. */
   :root {
     --background: 252 252 252; /* #fcfcfc */
     --foreground: 10 10 10;    /* #0a0a0a */

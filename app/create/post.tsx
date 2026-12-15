@@ -183,7 +183,7 @@ export default function CreatePost() {
           </View>
           {campaign ? (
             <View className="w-6 h-6 rounded-md items-center justify-center bg-gold">
-              <AppIcon name="check" size={16} color="#0a1410" />
+              <AppIcon name="check" size={16} color="#0a0a0a" />
             </View>
           ) : (
             <AppIcon name="chevron" size={18} color={tc.muted} />

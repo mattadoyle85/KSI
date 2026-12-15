@@ -58,7 +58,7 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
   }, [url, muted]);
 
   return (
-    <View ref={containerRef} style={[{ backgroundColor: "#0f1a14" }, style]}>
+    <View ref={containerRef} style={[{ backgroundColor: "#0a0a0a" }, style]}>
       {poster ? (
         <Image
           source={{ uri: poster }}

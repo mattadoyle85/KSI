@@ -92,7 +92,7 @@ export default function CampaignDetail() {
                 className="flex-1 bg-gold rounded-full py-3.5 flex-row items-center justify-center gap-2 active:opacity-90"
                 onPress={() => router.push(`/give/${campaignId}`)}
               >
-                <AppIcon name="heart" size={20} color="#0a1410" filled />
+                <AppIcon name="heart" size={20} color="#0a0a0a" filled />
                 <Text className="text-brand-deep font-bold text-base">Give</Text>
               </Pressable>
               <Pressable className="border border-border rounded-full py-3.5 px-6 flex-row items-center justify-center gap-2">

@@ -67,7 +67,7 @@ function NotificationRow({ n }: { n: AppNotification }) {
           className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center border-2 border-background"
           style={{ backgroundColor: b.color }}
         >
-          <AppIcon name={b.icon} size={11} color="#0a1410" filled />
+          <AppIcon name={b.icon} size={11} color="#0a0a0a" filled />
         </View>
       </View>
       <Text className="flex-1 text-[15px] text-foreground">

@@ -50,7 +50,7 @@ export default function NewClip() {
         </View>
       ) : (
         <View className="absolute inset-0 items-center justify-center bg-brand-deep">
-          <AppIcon name="clips" size={64} color="#1f352a" filled />
+          <AppIcon name="clips" size={64} color="#262626" filled />
           <Text className="text-muted mt-2">Record or choose a clip</Text>
         </View>
       )}

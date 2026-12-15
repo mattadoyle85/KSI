@@ -226,7 +226,7 @@ export default function GiveSheet() {
               borderColor: colors.brand[100],
             }}
           >
-            {coverFees ? <AppIcon name="check" size={16} color="#0a1410" /> : null}
+            {coverFees ? <AppIcon name="check" size={16} color="#0a0a0a" /> : null}
           </View>
           <View className="flex-1">
             <Text className="font-semibold text-foreground">

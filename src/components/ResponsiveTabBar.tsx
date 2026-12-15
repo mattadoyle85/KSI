@@ -17,9 +17,11 @@ import { CreateSheet } from "@/components/CreateSheet";
 import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { useThemeColors } from "@/theme/useTheme";
+import { colors } from "@/theme/colors";
 
 export const WIDE_BREAKPOINT = 1000;
-export const RAIL_WIDTH = 240;
+// Icon-only rail (Instagram-web style): narrow, labels appear on hover.
+export const RAIL_WIDTH = 76;
 
 /**
  * Web-only "liquid glass": an SVG displacement filter that refracts (warps) the
@@ -76,15 +78,23 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
-  // The profile tab shows the account's avatar (like Instagram), everything else an icon.
-  // Icons stay as outlines (filling some Lucide glyphs — e.g. Film — turns them
-  // into unreadable solid shapes); the active tab is shown by the highlighted
-  // rounded background behind it, not by filling the glyph.
+  // Instagram-style active state: the current tab's icon is filled + full
+  // contrast; inactive tabs are outlined and dimmed (muted), so the page you're
+  // on is obvious even with labels hidden. `create` is an action (opens a sheet)
+  // so it always reads at full contrast. Only glyphs that fill cleanly are
+  // filled (home, clips); search fills badly, so it relies on colour + weight.
+  const FILLABLE = new Set(["home", "clips"]);
   const glyph = (name: string, size: number, active: boolean) =>
     name === "profile" ? (
       <Avatar author={me} size={size + 4} ring={active ? "gold" : "none"} />
     ) : (
-      <AppIcon name={META[name].icon} size={size} color={tc.foreground} strokeWidth={active ? 2.4 : 2} />
+      <AppIcon
+        name={META[name].icon}
+        size={size}
+        color={active || name === "create" ? tc.foreground : tc.muted}
+        strokeWidth={active ? 2.5 : 2}
+        filled={active && FILLABLE.has(name)}
+      />
     );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -116,34 +126,65 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           backgroundColor: tc.background,
           borderRightColor: tc.border,
           borderRightWidth: StyleSheet.hairlineWidth,
-          paddingTop: insets.top + 20,
-          paddingHorizontal: 12,
+          paddingTop: insets.top + 16,
+          alignItems: "center",
         }}
       >
-        <Text
-          style={{ fontFamily: "YoungSerif_400Regular", fontSize: 24, color: tc.foreground, paddingHorizontal: 12, marginBottom: 28 }}
-          numberOfLines={1}
+        {/* Brand mark at the top (icon-only rail — label-free, like Instagram). */}
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 14,
+            backgroundColor: colors.gold.DEFAULT,
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 22,
+          }}
         >
-          Kingdom Seed
-        </Text>
+          <Text style={{ fontFamily: "YoungSerif_400Regular", fontSize: 18, color: "#0a0a0a" }}>KS</Text>
+        </View>
         {ORDER.map((name) => {
           const active = name === activeName;
           return (
-            <Pressable
-              key={name}
-              onPress={() => go(name)}
-              style={({ hovered }: any) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 16,
-                paddingVertical: 12,
-                paddingHorizontal: 12,
-                borderRadius: 12,
-                backgroundColor: hovered ? tc.foreground + "0d" : "transparent",
-              })}
-            >
-              {glyph(name, 26, active)}
-              <Text style={{ fontSize: 16, color: tc.foreground, fontWeight: active ? "700" : "500" }}>{META[name].label}</Text>
+            <Pressable key={name} onPress={() => go(name)} style={{ marginBottom: 6 }}>
+              {({ hovered }: any) => (
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 16,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: hovered ? tc.foreground + "14" : "transparent",
+                    }}
+                  >
+                    {glyph(name, 26, active)}
+                  </View>
+                  {/* Label slides out on hover (tooltip), then disappears. */}
+                  {hovered ? (
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        left: 58,
+                        backgroundColor: tc.foreground,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        zIndex: 50,
+                        ...Platform.select({
+                          web: { whiteSpace: "nowrap", boxShadow: "0 4px 14px rgba(0,0,0,0.25)" } as any,
+                          default: {},
+                        }),
+                      }}
+                    >
+                      <Text style={{ color: tc.background, fontSize: 13, fontWeight: "600" }}>{META[name].label}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              )}
             </Pressable>
           );
         })}

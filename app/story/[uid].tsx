@@ -135,7 +135,7 @@ export default function StoryViewer() {
           <Image source={{ uri: frame.uri }} style={{ flex: 1 }} contentFit="contain" />
         ) : frame.kind === "text" ? (
           <>
-            <StoryBg colors={frame.bg ?? ["#1f6f54", "#0a1410"]} />
+            <StoryBg colors={frame.bg ?? ["#1f2a35", "#0a0a0a"]} />
             <View className="flex-1 items-center justify-center px-8">
               <Text style={{ color: frame.textColor ?? "#fff", fontSize: 30, lineHeight: 38, fontWeight: "800", textAlign: "center", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 10 }}>
                 {frame.text}

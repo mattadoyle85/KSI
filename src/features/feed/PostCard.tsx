@@ -303,7 +303,7 @@ export function PostCard({ item }: { item: FeedItem }) {
           className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
           onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         >
-          <AppIcon name="heart" size={16} color="#0a1410" filled />
+          <AppIcon name="heart" size={16} color="#0a0a0a" filled />
           <Text className="text-brand-deep font-bold">Give</Text>
         </Pressable>
       </View>

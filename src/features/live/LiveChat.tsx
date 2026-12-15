@@ -10,7 +10,7 @@ function Row({ m }: { m: ChatMessage }) {
   if (m.kind === "donation") {
     return (
       <View className="self-start flex-row items-center gap-1.5 bg-gold/90 rounded-full px-3 py-1 my-0.5">
-        <AppIcon name="give" size={14} color="#0a1410" filled />
+        <AppIcon name="give" size={14} color="#0a0a0a" filled />
         <Text className="text-brand-deep text-[13px] font-semibold">
           {m.author.name} gave {m.amount ? money(m.amount, m.currency) : ""}
         </Text>
@@ -92,7 +92,7 @@ export function LiveChat({
           </Pressable>
         </View>
         <Pressable className="w-11 h-11 rounded-full items-center justify-center bg-gold">
-          <AppIcon name="give" size={22} color="#0a1410" filled />
+          <AppIcon name="give" size={22} color="#0a0a0a" filled />
         </Pressable>
       </View>
     </View>

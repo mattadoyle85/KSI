@@ -20,7 +20,7 @@ export type StoryFrame = {
 
 /** On-brand background gradients for text stories. */
 export const STORY_GRADIENTS: [string, string][] = [
-  ["#1f6f54", "#0a1410"],
+  ["#1f2a35", "#0a0a0a"],
   ["#d9b44a", "#7d5f12"],
   ["#4b6cb7", "#182848"],
   ["#cf4d6f", "#3a0ca3"],
@@ -28,7 +28,7 @@ export const STORY_GRADIENTS: [string, string][] = [
   ["#5b2c6f", "#0b8793"],
 ];
 
-export const STORY_TEXT_COLORS = ["#ffffff", "#0a1410", "#ffe9a8", "#ffd1dc"];
+export const STORY_TEXT_COLORS = ["#ffffff", "#0a0a0a", "#ffe9a8", "#ffd1dc"];
 
 let MY_STORY: StoryFrame[] = [];
 const listeners = new Set<() => void>();

@@ -104,7 +104,7 @@ export default function GoLive() {
     <View className="flex-1 bg-black" style={{ paddingTop: insets.top }}>
       {/* Camera preview placeholder */}
       <View className="absolute inset-0 items-center justify-center bg-brand-deep">
-        <AppIcon name="camera" size={64} color="#1f352a" />
+        <AppIcon name="camera" size={64} color="#262626" />
         <Text className="text-muted mt-2">Camera preview</Text>
       </View>
 

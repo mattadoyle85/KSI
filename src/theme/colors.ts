@@ -4,26 +4,25 @@
  * Recovered from the KSI 2.0.0 bundle. Rebrand here + in tailwind.config.js.
  */
 export const colors = {
+  // Primary accent — Instagram blue (replaces the old brand green).
   brand: {
-    DEFAULT: "#1f7a4d",
-    bright: "#34d399", // vivid mint — active tabs, links
-    dark: "#1d5c3c",
-    deep: "#0a1410",
-    50: "#e8f0e7",
-    100: "#1f352a", // subtle card border on dark
+    DEFAULT: "#0095f6",
+    bright: "#0095f6", // active tabs, links
+    dark: "#0078d4",
+    deep: "#0a0a0a", // near-black surface (was dark green)
+    50: "#e7f3ff",
+    100: "#20262e", // subtle card border on dark
   },
   gold: { DEFAULT: "#e0b63a", light: "#e5c77a", soft: "#f2cf6f" },
   accent: "#3f4fa8",
-  canvas: { light: "#fafbf7", dark: "#0f1a14" },
-  text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
+  canvas: { light: "#fafbf7", dark: "#0a0a0a" },
+  text: { light: "#0a0a0a", dark: "#fafbf7", muted: "#6b7280" },
   danger: "#d32f2f",
   // Instagram-style verified badge blue — a single source so the badge is
   // identical on posts and profiles (was duplicated per-screen).
   verified: "#3897f0",
-  // Unseen-story ring gradient. Instagram uses a warm multi-stop ring; we keep
-  // KSI's identity by running it through the brand gold → green → mint instead
-  // of IG's pink/orange, so stories read as "ours" while adopting the ring.
-  story: ["#f2cf6f", "#e0b63a", "#1f7a4d", "#34d399"],
+  // Unseen-story ring — Instagram's warm multi-stop gradient (no green).
+  story: ["#feda75", "#fa7e1e", "#d62976", "#962fbf", "#4f5bd5"],
   white: "#ffffff",
 } as const;
 
