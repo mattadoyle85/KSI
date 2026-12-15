@@ -89,7 +89,7 @@ export default function DMThread() {
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center gap-3 px-3 h-14 border-b border-border">
-        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/messages"))} className="p-1">
+        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/messages"))} className="p-1" accessibilityRole="button" accessibilityLabel="Back">
           <AppIcon name="back" size={26} color={tc.foreground} />
         </Pressable>
         <Pressable className="flex-row items-center gap-3 flex-1" onPress={() => router.push(`/u/${convo.user.id}`)}>
@@ -132,6 +132,8 @@ export default function DMThread() {
         <Pressable
           onPress={submit}
           disabled={!text.trim()}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
           style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: text.trim() ? GREEN : tc.border }}
         >
           <AppIcon name="send" size={20} color={text.trim() ? colors.brand.deep : tc.muted} />

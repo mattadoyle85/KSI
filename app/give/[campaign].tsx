@@ -96,6 +96,8 @@ export default function GiveSheet() {
         <Pressable
           hitSlop={8}
           className="bg-foreground/10 rounded-full w-8 h-8 items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Close"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
           <AppIcon name="close" size={20} color={tc.foreground} />

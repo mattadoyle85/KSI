@@ -91,7 +91,7 @@ export default function Apply() {
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
         <Text className="font-display text-2xl text-foreground">Your organisation</Text>

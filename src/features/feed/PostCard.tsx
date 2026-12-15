@@ -125,6 +125,8 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
     <Pressable
       className="absolute bottom-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
       onPress={() => setMuted((m) => !m)}
+      accessibilityRole="button"
+      accessibilityLabel={muted ? "Unmute" : "Mute"}
     >
       <AppIcon name="mute" size={18} color="#fff" filled />
     </Pressable>
@@ -172,7 +174,14 @@ const styles = StyleSheet.create({
 function Action({ icon, count, active, activeColor, onPress }: { icon: IconName; count?: number; active?: boolean; activeColor?: string; onPress?: () => void }) {
   const tc = useThemeColors();
   return (
-    <Pressable className="flex-row items-center gap-1.5" hitSlop={6} onPress={onPress}>
+    <Pressable
+      className="flex-row items-center gap-1.5"
+      hitSlop={6}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${icon}${count != null ? `, ${count}` : ""}`}
+      accessibilityState={{ selected: !!active }}
+    >
       <AppIcon name={icon} size={26} color={active ? activeColor ?? colors.danger : tc.foreground} filled={active} />
       {count != null ? <Text className="text-sm text-foreground">{compact(count)}</Text> : null}
     </Pressable>
@@ -275,7 +284,7 @@ export function PostCard({ item }: { item: FeedItem }) {
     <View className="pb-2 pt-3">
       {/* Header */}
       <View className="flex-row items-center px-4 gap-3 pb-3">
-        <Pressable onPress={() => router.push(`/u/${a.id}`)}>
+        <Pressable onPress={() => router.push(`/u/${a.id}`)} accessibilityRole="button" accessibilityLabel={`${a.name}, profile`}>
           <Avatar author={a} size={40} ring={a.isLive ? "live" : "none"} />
         </Pressable>
         <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
@@ -285,7 +294,7 @@ export function PostCard({ item }: { item: FeedItem }) {
           </View>
           <Text className="text-xs text-muted">{relativeTime(item.createdAt)}</Text>
         </Pressable>
-        <Pressable hitSlop={8} onPress={() => setMenuOpen(true)}>
+        <Pressable hitSlop={8} onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel="More options">
           <AppIcon name="more" size={22} color={tc.foreground} />
         </Pressable>
       </View>

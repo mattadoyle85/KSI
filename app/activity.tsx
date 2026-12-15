@@ -128,6 +128,8 @@ export default function Activity() {
         <Pressable
           hitSlop={8}
           className="w-9 h-9 items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Back"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
           <AppIcon name="back" size={24} color={tc.foreground} />

@@ -344,7 +344,7 @@ export default function Assistant() {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: tc.background, paddingTop: insets.top }}>
       {/* Connection header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, height: 56, borderBottomWidth: 1, borderBottomColor: tc.border }}>
-        <Pressable hitSlop={8} onPress={() => router.back()} style={{ padding: 4 }}>
+        <Pressable hitSlop={8} onPress={() => router.back()} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Back">
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
         <AssistantAvatar />
@@ -411,6 +411,8 @@ export default function Assistant() {
         <Pressable
           onPress={() => send(draft)}
           disabled={!draft.trim() || typing}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
           style={{
             width: 44,
             height: 44,

@@ -124,6 +124,8 @@ export default function CampaignDetail() {
         className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
         style={{ top: insets.top + 8 }}
         hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
       >
         <AppIcon name="back" size={22} color="#fff" />
