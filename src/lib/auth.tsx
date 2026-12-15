@@ -11,7 +11,14 @@ import { env } from "./env";
 import { getFirebaseAuth } from "./firebase";
 import { firebaseAuth } from "./firebaseAuth";
 
-type User = { id: string; name?: string; email?: string } | null;
+type User = {
+  id: string;
+  name?: string;
+  email?: string;
+  handle?: string;
+  avatarUrl?: string;
+  bio?: string;
+} | null;
 
 type AuthContextValue = {
   user: User;
@@ -20,6 +27,10 @@ type AuthContextValue = {
   signOut: () => void;
   /** Enter without an account (guest / demo build). */
   continueAsGuest: () => void;
+  /** Optimistically merge fields into the current user (e.g. after editing the profile). */
+  patchUser: (patch: Partial<NonNullable<User>>) => void;
+  /** Re-fetch the signed-in user from the backend (no-op without one). */
+  refreshUser: () => Promise<void>;
 };
 
 const GUEST_USER = { id: "guest", name: "Guest", email: undefined };
@@ -92,8 +103,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const continueAsGuest = () => setUser(GUEST_USER);
 
+  const patchUser = (patch: Partial<NonNullable<User>>) =>
+    setUser((u) => (u ? { ...u, ...patch } : u));
+
+  const refreshUser = async () => {
+    if (!env.hasBackend) return;
+    try {
+      setUser(await api.get<User>(endpoints.auth.me));
+    } catch {
+      // keep the current user if the refresh fails
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut, continueAsGuest }}>
+    <AuthContext.Provider
+      value={{ user, loading, signIn, signOut, continueAsGuest, patchUser, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -16,15 +16,17 @@ type Me = { id: string; name?: string; bio?: string; avatarUrl?: string };
 export default function EditProfile() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
-  const [name, setName] = useState("");
-  const [bio, setBio] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
-  const [loading, setLoading] = useState(env.hasBackend);
+  const { user, patchUser, refreshUser } = useAuth();
+  // Prefill from the known user so the form is never blank, even with no backend.
+  const [name, setName] = useState(user?.name ?? "");
+  const [bio, setBio] = useState(user?.bio ?? "");
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(user?.avatarUrl);
+  const [loading, setLoading] = useState(env.apiConfigured);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!env.hasBackend) return;
+    // Only a real backend has canonical values to fetch; otherwise keep the prefill.
+    if (!env.apiConfigured) return;
     api
       .get<Me>("/users/me")
       .then((me) => {
@@ -55,9 +57,20 @@ export default function EditProfile() {
   };
 
   const save = async () => {
+    const payload = { name: name.trim(), bio, avatarUrl };
+    // No real backend configured (pure demo/snapshot): a PATCH would never
+    // resolve and hang on "Saving…". Reflect the change locally and be honest.
+    if (!env.apiConfigured) {
+      patchUser(payload);
+      Alert.alert("Preview only", "Connect a backend to save your profile. Your changes show here for now but won't persist yet.");
+      router.back();
+      return;
+    }
     setBusy(true);
     try {
-      await api.patch("/users/me", { name: name.trim(), bio, avatarUrl });
+      await api.patch("/users/me", payload);
+      patchUser(payload); // instant reflect; refreshUser pulls the canonical row
+      await refreshUser();
       router.back();
     } catch {
       setBusy(false);

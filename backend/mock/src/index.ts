@@ -157,6 +157,7 @@ app.post("/posts/:id/save", (req, res) => {
   const uid = req.userId!; p.savedBy.has(uid) ? p.savedBy.delete(uid) : p.savedBy.add(uid);
   res.json({ saved: p.savedBy.has(uid) });
 });
+app.get("/me/saved", (req, res) => res.json(posts.filter((p) => p.savedBy.has(req.userId!)).map((p) => postView(p, req.userId!))));
 app.post("/posts/:id/share", (req, res) => { const p = posts.find((x) => x.id === req.params.id); if (p) p.shareCount++; res.json({ shareCount: p?.shareCount ?? 0 }); });
 app.get("/posts/:id/comments", (req, res) => res.json(comments.filter((c) => c.postId === req.params.id)));
 app.post("/posts/:id/comments", (req, res) => {
