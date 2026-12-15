@@ -12,6 +12,7 @@ import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import type { Campaign } from "@/features/give/types";
 import { canBroadcast, startBroadcast, type StreamIngest, type BroadcastHandle } from "@/features/live/broadcast";
 import { BroadcastPreview } from "@/features/live/BroadcastPreview";
+import { LiveCameraPreview } from "@/features/live/LiveCameraPreview";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -109,7 +110,13 @@ export default function GoLive() {
         <Text className="text-muted mt-2">Camera preview</Text>
       </View>
 
-      {/* Live local camera (native broadcaster) covers the placeholder once up */}
+      {/* Web: open the camera immediately via getUserMedia (native renders null
+          and uses BroadcastPreview below). Released when we go live or leave. */}
+      <View className="absolute inset-0">
+        <LiveCameraPreview active={!isLive} />
+      </View>
+
+      {/* Live local camera (native broadcaster) covers everything once up */}
       <View className="absolute inset-0">
         <BroadcastPreview url={previewUrl} />
       </View>
