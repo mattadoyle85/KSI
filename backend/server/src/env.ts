@@ -18,7 +18,9 @@ function normalizeKey(v: string): string {
 
 export const env = {
   port: Number(process.env.PORT ?? 4000),
-  appOrigins: optional("APP_ORIGIN", "http://localhost:8081")
+  // Expo web dev (:8081) + admin console Vite dev (:5173). Production origins
+  // (the deployed app + admin console) are supplied via APP_ORIGIN (comma-sep).
+  appOrigins: optional("APP_ORIGIN", "http://localhost:8081,http://localhost:5173")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
