@@ -93,6 +93,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-apple-authentication",
     "@stripe/stripe-react-native",
     [
+      "@config-plugins/react-native-webrtc",
+      {
+        cameraPermission: "KSI uses your camera so you can broadcast live.",
+        microphonePermission: "KSI uses your microphone so you can broadcast live.",
+      },
+    ],
+    [
       "expo-splash-screen",
       {
         backgroundColor: "#fafbf7",
