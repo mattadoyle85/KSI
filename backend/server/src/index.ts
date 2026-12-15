@@ -6,6 +6,7 @@ import cors from "cors";
 import { env } from "./env.js";
 import { errorHandler } from "./http.js";
 import { stripeWebhookHandler } from "./routes/webhooks.js";
+import { cloudflareStreamWebhookHandler } from "./routes/cloudflareWebhook.js";
 import { meRouter } from "./routes/me.js";
 import { charitiesRouter } from "./routes/charities.js";
 import { campaignsRouter } from "./routes/campaigns.js";
@@ -35,8 +36,10 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "ksi-server", time: new Date().toISOString() });
 });
 
-// Stripe webhook FIRST, with the raw body parser scoped to just this route.
+// Webhooks FIRST, with a raw body parser scoped to each route (signatures are
+// verified against the unparsed bytes).
 app.post("/webhooks/stripe", express.raw({ type: "application/json" }), stripeWebhookHandler);
+app.post("/webhooks/cloudflare-stream", express.raw({ type: "application/json" }), cloudflareStreamWebhookHandler);
 
 // JSON for everything else.
 app.use(express.json({ limit: "1mb" }));

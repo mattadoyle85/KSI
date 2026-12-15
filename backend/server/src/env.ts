@@ -45,6 +45,17 @@ export const env = {
     `${process.env.FIREBASE_PROJECT_ID ?? "ksi-app-6ed14"}.firebasestorage.app`
   ),
 
+  // Live video (Cloudflare Stream). All optional — the server boots and runs
+  // without them; go-live just won't create a real live input until they're set.
+  cloudflare: {
+    accountId: optional("CLOUDFLARE_ACCOUNT_ID", ""),
+    streamApiToken: optional("CLOUDFLARE_STREAM_API_TOKEN", ""),
+    // The account's Stream customer subdomain, e.g. "customer-m033z5x00ks6nunl"
+    // (Dashboard → Stream). Used to build the HLS manifest URL.
+    streamCustomerSubdomain: optional("CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN", ""),
+    streamWebhookSecret: optional("CLOUDFLARE_STREAM_WEBHOOK_SECRET", ""),
+  },
+
   adminEmails: optional("ADMIN_EMAILS", "shawnleege@gmail.com,matt@buildarray.com")
     .split(",")
     .map((s) => s.trim().toLowerCase())
