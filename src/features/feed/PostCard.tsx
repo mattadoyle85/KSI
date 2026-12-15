@@ -321,7 +321,7 @@ export function PostCard({ item }: { item: FeedItem }) {
       <View className="px-4 gap-1">
         {item.kind === "campaign" ? (
           <Text className="text-[15px]">
-            <Text className="font-semibold text-gold">{money(item.raised, item.currency)} raised</Text>
+            <Text className="font-semibold text-money">{money(item.raised, item.currency)} raised</Text>
             <Text className="text-muted"> of {money(item.goal, item.currency)}</Text>
           </Text>
         ) : null}

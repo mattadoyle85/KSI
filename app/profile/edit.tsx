@@ -92,7 +92,7 @@ export default function EditProfile() {
           <View className="items-center gap-2">
             <Avatar author={author} size={88} />
             <Pressable onPress={changePhoto} disabled={busy}>
-              <Text className="font-semibold" style={{ color: colors.brand.bright }}>Change photo</Text>
+              <Text className="font-semibold text-accentText">Change photo</Text>
             </Pressable>
           </View>
 

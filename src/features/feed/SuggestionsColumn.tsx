@@ -12,7 +12,6 @@ import { useAuth } from "@/lib/auth";
 import { useFollow } from "@/features/social/useFollow";
 import { useThemeColors } from "@/theme/useTheme";
 
-const LINK = "#3f7ef5";
 
 const SUGGESTED = [
   { id: "u_grace", name: "Grace Okafor", handle: "grace", sub: "Followed by river" },
@@ -35,7 +34,7 @@ function SuggestionRow({ s }: { s: (typeof SUGGESTED)[number] }) {
         </View>
       </Pressable>
       <Pressable hitSlop={6} onPress={toggle}>
-        <Text style={{ color: following ? tc.muted : LINK, fontWeight: "700", fontSize: 12 }}>
+        <Text style={{ color: following ? tc.muted : tc.link, fontWeight: "700", fontSize: 12 }}>
           {following ? "Following" : "Follow"}
         </Text>
       </Pressable>
@@ -71,7 +70,7 @@ export function SuggestionsColumn() {
           <Text className="font-semibold text-sm text-foreground" numberOfLines={1}>{handle}</Text>
           <Text className="text-xs text-muted" numberOfLines={1}>{user?.name ?? "Demo User"}</Text>
         </View>
-        <Text style={{ color: LINK, fontWeight: "700", fontSize: 12 }}>Switch</Text>
+        <Text style={{ color: tc.link, fontWeight: "700", fontSize: 12 }}>Switch</Text>
       </View>
 
       {/* Suggestions */}

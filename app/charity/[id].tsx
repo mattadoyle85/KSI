@@ -71,7 +71,7 @@ export default function Charity() {
                     <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
                   </View>
                   <Text className="text-sm">
-                    <Text className="font-semibold text-gold">{money(c.raised, c.currency)}</Text>
+                    <Text className="font-semibold text-money">{money(c.raised, c.currency)}</Text>
                     <Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text>
                   </Text>
                 </Pressable>

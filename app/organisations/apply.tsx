@@ -110,7 +110,7 @@ export default function Apply() {
           <Text className="text-sm text-muted leading-5">• The registered address and your mission statement</Text>
           <Text className="text-sm text-muted leading-5">• A registration document, as a PDF or a photo up to 5MB</Text>
           <Pressable onPress={() => router.push("/organisations")}>
-            <Text className="font-semibold mt-1" style={{ color: colors.brand.bright }}>How KSI reviews organisations ›</Text>
+            <Text className="font-semibold mt-1 text-accentText">How KSI reviews organisations ›</Text>
           </Pressable>
         </View>
 

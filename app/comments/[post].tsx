@@ -201,7 +201,7 @@ export default function Comments() {
         </View>
         {text.trim() ? (
           <Pressable hitSlop={6} onPress={send}>
-            <Text style={{ color: colors.brand.bright, fontWeight: "700", fontSize: 15 }}>Post</Text>
+            <Text className="text-accentText" style={{ fontWeight: "700", fontSize: 15 }}>Post</Text>
           </Pressable>
         ) : null}
       </View>

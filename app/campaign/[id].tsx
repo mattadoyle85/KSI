@@ -70,7 +70,7 @@ export default function CampaignDetail() {
             <View className="flex-row items-center gap-4">
               <View className="flex-1 gap-3">
                 <Text className="text-2xl">
-                  <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
+                  <Text className="font-display text-money">{money(c.raised, c.currency)}</Text>
                   <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
                 </Text>
                 <View className="h-2 rounded-full bg-border overflow-hidden">

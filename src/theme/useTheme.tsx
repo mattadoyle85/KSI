@@ -82,10 +82,12 @@ export function useThemeMode(): ThemeCtx {
 // `danger` is scheme-aware on purpose: the fixed brand red (#d32f2f) only meets
 // WCAG AA as text on the light surface (4.85:1); on the dark surface it drops to
 // 3.67:1, so dark mode uses a lighter red (#f87171, 6.6:1) for destructive text.
-export type ThemeColors = { background: string; foreground: string; muted: string; border: string; card: string; danger: string };
+// `link` is scheme-aware too: the follow/link blue only meets AA on one surface
+// per value (dark #3f7ef5 passes dark, fails light), so light uses a deeper blue.
+export type ThemeColors = { background: string; foreground: string; muted: string; border: string; card: string; danger: string; link: string };
 
-const LIGHT: ThemeColors = { background: "#fcfcfc", foreground: "#0a0a0a", muted: "#6b6b6b", border: "#ececec", card: "#f4f4f4", danger: "#d32f2f" };
-const DARK: ThemeColors = { background: "#151515", foreground: "#f2f2f2", muted: "#8f8f8f", border: "#262626", card: "#1c1c1c", danger: "#f87171" };
+const LIGHT: ThemeColors = { background: "#fcfcfc", foreground: "#0a0a0a", muted: "#6b6b6b", border: "#ececec", card: "#f4f4f4", danger: "#d32f2f", link: "#2563eb" };
+const DARK: ThemeColors = { background: "#151515", foreground: "#f2f2f2", muted: "#8f8f8f", border: "#262626", card: "#1c1c1c", danger: "#f87171", link: "#60a5fa" };
 
 /** Resolved theme colors for the active scheme (re-renders on scheme change). */
 export function useThemeColors(): ThemeColors {
