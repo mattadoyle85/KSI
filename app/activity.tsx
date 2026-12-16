@@ -128,6 +128,8 @@ export default function Activity() {
         <Pressable
           hitSlop={8}
           className="w-9 h-9 items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Back"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
           <AppIcon name="back" size={24} color={tc.foreground} />
@@ -135,7 +137,7 @@ export default function Activity() {
         <Text className="flex-1 font-display text-2xl text-foreground ml-1">Activity</Text>
         {tab === "notifications" ? (
           <Pressable hitSlop={8} onPress={markAllRead}>
-            <Text className="font-semibold" style={{ color: colors.brand.bright }}>
+            <Text className="font-semibold text-accentText">
               Mark all read
             </Text>
           </Pressable>
@@ -185,7 +187,7 @@ export default function Activity() {
                 <Text className="font-semibold text-foreground">{g.campaign}</Text>
                 <Text className="text-sm text-muted">{g.charity} · {g.date}</Text>
               </View>
-              <Text className="font-bold text-gold">{money(g.amount, g.currency, { cents: true })}</Text>
+              <Text className="font-bold text-money">{money(g.amount, g.currency, { cents: true })}</Text>
             </View>
           ))
         ) : (

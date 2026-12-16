@@ -61,7 +61,7 @@ export default function NewMessage() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center gap-2 px-3 h-12 border-b border-border">
-        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/messages"))} className="p-1">
+        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/messages"))} className="p-1" accessibilityRole="button" accessibilityLabel="Close">
           <AppIcon name="close" size={24} color={tc.foreground} />
         </Pressable>
         <Text className="flex-1 font-semibold text-base text-foreground">New message</Text>

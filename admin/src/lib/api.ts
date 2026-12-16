@@ -1,0 +1,74 @@
+// HTTP client for the KSI Postgres backend's /admin API. The console authenticates
+// with the signed-in admin's Firebase ID token (Bearer); the backend verifies it,
+// upserts the user and gates /admin/* with requireAdmin (founders are promoted to
+// role 'admin'). This replaces the old direct-to-Firestore data layer so the admin
+// console and the app read/write ONE dataset (Postgres).
+import { auth } from "@/lib/firebase";
+
+const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function buildHeaders(hasBody: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (hasBody) headers["Content-Type"] = "application/json";
+  const user = auth.currentUser;
+  if (user) headers["Authorization"] = `Bearer ${await user.getIdToken()}`;
+  return headers;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (!BASE) {
+    throw new ApiError(0, "The console isn't pointed at a backend yet (VITE_API_URL is unset).");
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers: await buildHeaders(body !== undefined),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the backend. It may not be deployed yet.");
+  }
+  if (!res.ok) {
+    let msg = `Request failed (${res.status}).`;
+    try {
+      const j = await res.json();
+      if (j?.error) msg = String(j.error);
+    } catch {
+      /* non-JSON error body */
+    }
+    if (res.status === 401) {
+      msg = "Your admin sign-in isn't authorized on the backend.";
+    }
+    throw new ApiError(res.status, msg);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>("GET", path),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+  del: <T>(path: string) => request<T>("DELETE", path),
+};
+
+/**
+ * Set (or provision) an admin's login password. The backend restricts the
+ * target to the configured admin accounts and marks the login email verified.
+ * `created` is true when a brand-new login was provisioned.
+ */
+export function setAdminPassword(email: string, password: string) {
+  return api.post<{ ok: true; email: string; created: boolean }>("/admin/set-password", {
+    email,
+    password,
+  });
+}

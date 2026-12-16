@@ -21,3 +21,26 @@ export const adminAuth = getAuth();
 export function verifyIdToken(token: string): Promise<DecodedIdToken> {
   return adminAuth.verifyIdToken(token);
 }
+
+/**
+ * Set (or create) the password for a Firebase Auth user by email, and mark the
+ * email verified so they can sign in immediately. Lets an admin provision admin
+ * logins directly while there's no password-reset-email flow set up.
+ * Returns whether a brand-new account was created.
+ */
+export async function setPasswordForEmail(
+  email: string,
+  password: string
+): Promise<{ created: boolean }> {
+  try {
+    const user = await adminAuth.getUserByEmail(email);
+    await adminAuth.updateUser(user.uid, { password, emailVerified: true });
+    return { created: false };
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "auth/user-not-found") {
+      await adminAuth.createUser({ email, password, emailVerified: true });
+      return { created: true };
+    }
+    throw e;
+  }
+}

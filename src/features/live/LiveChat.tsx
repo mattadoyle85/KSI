@@ -70,7 +70,7 @@ export function LiveChat({
       {/* Input bar */}
       <View className="flex-row items-center gap-2 px-3 pt-2">
         <View className="flex-1 flex-row items-center gap-2 bg-foreground/10 border border-white/15 rounded-full px-4 h-11">
-          <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)}>
+          <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} accessibilityRole="button" accessibilityLabel="Emoji">
             <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : "rgba(255,255,255,0.6)"} />
           </Pressable>
           <TextInput
@@ -82,7 +82,7 @@ export function LiveChat({
             onSubmitEditing={submit}
             returnKeyType="send"
           />
-          <Pressable hitSlop={6} onPress={submit} disabled={!text.trim()}>
+          <Pressable hitSlop={6} onPress={submit} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send">
             <AppIcon
               name="send"
               size={26}
@@ -91,7 +91,7 @@ export function LiveChat({
             />
           </Pressable>
         </View>
-        <Pressable className="w-11 h-11 rounded-full items-center justify-center bg-gold">
+        <Pressable className="w-11 h-11 rounded-full items-center justify-center bg-gold" accessibilityRole="button" accessibilityLabel="Give">
           <AppIcon name="give" size={22} color="#0a1410" filled />
         </Pressable>
       </View>

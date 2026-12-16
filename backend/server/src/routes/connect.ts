@@ -8,6 +8,7 @@ import { env } from "../env.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { charityForUser } from "../lib/charityForUser.js";
+import { syncCharityAccount } from "../lib/syncCharityAccount.js";
 
 export const connectRouter = Router();
 
@@ -77,18 +78,20 @@ connectRouter.post(
   })
 );
 
-// GET /stripe-connect/status?charityId=... -> onboarding state
+// GET /stripe-connect/status[?charityId=...] -> onboarding state
 connectRouter.get(
   "/stripe-connect/status",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = String(req.query.charityId ?? "");
+    // Like the POST above: the app doesn't know its charity id.
+    const charityId = String(req.query.charityId ?? "") || (await charityForUser(req.user!.id)) || "";
     if (!charityId) throw new HttpError(400, "charityId required");
     const charity = await loadCharity(charityId);
     if (!charity.stripe_account_id) {
       return res.json({ onboarded: false, chargesEnabled: false, payoutsEnabled: false });
     }
     const account = await stripe.accounts.retrieve(charity.stripe_account_id);
+    await syncCharityAccount(account);
     res.json({
       onboarded: account.details_submitted === true,
       chargesEnabled: account.charges_enabled === true,

@@ -25,6 +25,12 @@ export const env = {
   staticData: STATIC_DATA,
   /** True once a real backend URL has been configured (not the placeholder). */
   hasBackend: (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) !== DEFAULT_API || !!STATIC_DATA,
+  /**
+   * Bundled sample content (made-up people, campaigns, streams, totals) may only
+   * show when no real API is configured. With one, screens must show real data
+   * or an empty/error state: never a made-up campaign someone might give to.
+   */
+  sampleContent: (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) === DEFAULT_API,
   /** Demo/test build: auto sign-in + sample data even in a production export. */
   demo: process.env.EXPO_PUBLIC_DEMO === "1",
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? "KSI",

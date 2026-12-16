@@ -48,6 +48,8 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
           <Pressable
             className="items-center w-16"
             onPress={() => router.push(hasMyStory ? "/story/me" : "/create/story")}
+            accessibilityRole="button"
+            accessibilityLabel="Your story"
           >
             <View>
               <Avatar author={me} size={60} ring={hasMyStory ? "story" : "none"} />
@@ -55,6 +57,8 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
               <Pressable
                 hitSlop={6}
                 onPress={() => router.push("/create/story")}
+                accessibilityRole="button"
+                accessibilityLabel="Add to your story"
                 className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center"
                 style={{ backgroundColor: colors.brand.bright, borderWidth: 2, borderColor: tc.background }}
               >
@@ -78,6 +82,8 @@ export function StoryRail({ stories, me }: { stories: Story[]; me?: Author }) {
                   ? router.push(`/live/${s.author.id}`)
                   : router.push(`/story/${s.author.id}`)
               }
+              accessibilityRole="button"
+              accessibilityLabel={`${s.author.name}'s ${live ? "live" : "story"}`}
             >
               <View>
                 <Avatar

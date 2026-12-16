@@ -132,6 +132,9 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
             <Pressable
               key={name}
               onPress={() => go(name)}
+              accessibilityRole="button"
+              accessibilityLabel={META[name].label}
+              accessibilityState={{ selected: active }}
               style={({ hovered }: any) => ({
                 flexDirection: "row",
                 alignItems: "center",
@@ -182,7 +185,7 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
         {ORDER.map((name) => {
           const active = name === activeName;
           return (
-            <Pressable key={name} onPress={() => go(name)} hitSlop={4} style={{ width: 52, alignItems: "center", justifyContent: "center" }}>
+            <Pressable key={name} onPress={() => go(name)} hitSlop={4} accessibilityRole="button" accessibilityLabel={META[name].label} accessibilityState={{ selected: active }} style={{ width: 52, alignItems: "center", justifyContent: "center" }}>
               <View
                 style={{
                   width: 44,

@@ -72,6 +72,19 @@ notificationsRouter.get(
   })
 );
 
+// GET /notifications/unread-count — { count } for the header bell badge.
+notificationsRouter.get(
+  "/notifications/unread-count",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{ count: number }>(
+      `select count(*)::int as count from notifications where user_id = $1 and read_at is null`,
+      [req.user!.id]
+    );
+    res.json({ count: r.rows[0].count });
+  })
+);
+
 // POST /notifications/read-all — mark everything read.
 notificationsRouter.post(
   "/notifications/read-all",

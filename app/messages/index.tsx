@@ -57,7 +57,7 @@ export default function Inbox() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center gap-2 px-3 h-12">
-        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} className="p-1">
+        <Pressable hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} className="p-1" accessibilityRole="button" accessibilityLabel="Back">
           <AppIcon name="back" size={26} color={tc.foreground} />
         </Pressable>
         <Text className="flex-1 font-semibold text-lg text-foreground" numberOfLines={1}>{handle}</Text>

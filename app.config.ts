@@ -131,6 +131,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { color: "#1f7a4d", defaultChannel: "default", icon: "./assets/notification-icon.png" },
     ],
     ["@stripe/stripe-react-native", { enableGooglePay: true }],
+    // Adopt the iOS UIScene life cycle (required by iOS 26/27, harmless earlier).
+    "./plugins/withIosSceneLifecycle",
   ],
 
   web: { bundler: "metro", output: "single", favicon: "./assets/icon.png" },

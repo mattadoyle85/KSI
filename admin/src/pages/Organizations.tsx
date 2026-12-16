@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2, Circle } from "lucide-react";
+import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2, Circle, Plus, Loader2 } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,7 @@ export function OrganizationsPage() {
   const { organizations: orgs, updateOrg, completeRequirement } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const selected = orgs.find((o) => o.id === selId) ?? null;
 
   const guard = (p: Promise<unknown>) =>
@@ -97,6 +98,16 @@ export function OrganizationsPage() {
           <AlertTriangle className="size-4 shrink-0" /> {error}
         </div>
       ) : null}
+      <div className="mb-3 flex items-center justify-between">
+        <div className="text-sm text-muted-foreground">{orgs.length} organization{orgs.length === 1 ? "" : "s"}</div>
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+        >
+          <Plus className="size-4" /> New organization
+        </button>
+      </div>
       <DataTable data={orgs} columns={columns} getRowId={(o) => o.id} height={520} onRowClick={(o) => setSelId(o.id)} />
       {selected ? (
         <OrgDrawer
@@ -107,7 +118,108 @@ export function OrganizationsPage() {
           onMarkProvided={(label) => markProvided(selected.id, label)}
         />
       ) : null}
+      {creating ? <NewOrgModal onClose={() => setCreating(false)} /> : null}
     </>
+  );
+}
+
+function NewOrgModal({ onClose }: { onClose: () => void }) {
+  const { createOrg } = useAdminData();
+  const [name, setName] = useState("");
+  const [country, setCountry] = useState("US");
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState<OrgStatus>("approved");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!name.trim()) return setError("Give the organization a name.");
+    setBusy(true);
+    setError(null);
+    try {
+      await createOrg({ name: name.trim(), country: country.trim() || undefined, type: type.trim() || undefined, status });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create the organization.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button aria-label="Close" className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">New organization</h2>
+          <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted">
+            <X className="size-5" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-3">
+          <label>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Living River Church"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+            />
+          </label>
+          <div className="flex gap-3">
+            <label className="w-28">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Country</span>
+              <input
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                placeholder="US"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+              />
+            </label>
+            <label className="flex-1">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Type</span>
+              <input
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                placeholder="e.g. Relief / missions"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+              />
+            </label>
+          </div>
+          <label>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Review status</span>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as OrgStatus)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+            >
+              <option value="approved">Approved</option>
+              <option value="pending">Pending</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+
+          {error ? (
+            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <AlertTriangle className="size-4 shrink-0" /> {error}
+            </div>
+          ) : null}
+
+          <div className="mt-1 flex justify-end gap-2">
+            <button onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
+              Cancel
+            </button>
+            <button
+              onClick={() => void submit()}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Create organization
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -166,7 +278,7 @@ function OrgDrawer({
         <div className="flex flex-col gap-5 p-5">
           <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             <AlertTriangle className="size-3.5 shrink-0 text-gold" />
-            Sample data — not connected to live Stripe. Wires up in backend Phase 2.
+            Charges/payouts reflect the backend. Stripe Connect onboarding (requirements, hosted link) isn’t wired to this console yet.
           </div>
 
           {org.disabledReason ? (

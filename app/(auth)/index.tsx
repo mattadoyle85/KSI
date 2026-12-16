@@ -82,7 +82,7 @@ export default function Welcome() {
           </Pressable>
 
           <Pressable className="items-center py-3" onPress={continueAsGuest}>
-            <Text className="font-semibold" style={{ color: colors.brand.bright }}>Explore as guest</Text>
+            <Text className="font-semibold text-accentText">Explore as guest</Text>
           </Pressable>
         </View>
 
@@ -97,10 +97,10 @@ export default function Welcome() {
         </Text>
 
         <View className="flex-row items-center justify-center gap-2 mt-5">
-          <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>What is KSI?</Text>
+          <Text className="font-semibold text-sm text-accentText">What is KSI?</Text>
           <Text className="text-muted">·</Text>
           <Pressable onPress={() => router.push("/organisations")}>
-            <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>Representing a charity?</Text>
+            <Text className="font-semibold text-sm text-accentText">Representing a charity?</Text>
           </Pressable>
         </View>
       </ScrollView>

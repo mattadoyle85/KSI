@@ -6,6 +6,24 @@ import type Stripe from "stripe";
 import { stripe } from "../stripe.js";
 import { env } from "../env.js";
 import { query, tx } from "../db.js";
+import { syncCharityAccount } from "../lib/syncCharityAccount.js";
+
+// Two Stripe endpoints post to this route, each with its own signing secret: one
+// for our own account (payments) and one for connected accounts (account.updated).
+const webhookSecrets = [env.stripeWebhookSecret, env.stripeConnectWebhookSecret].filter(Boolean);
+
+// Return the event if any configured secret verifies it; otherwise throw.
+function verifyEvent(body: Buffer, sig: string): Stripe.Event {
+  let lastError: unknown;
+  for (const secret of webhookSecrets) {
+    try {
+      return stripe.webhooks.constructEvent(body, sig, secret);
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
 
 export async function stripeWebhookHandler(req: Request, res: Response) {
   const sig = req.header("stripe-signature");
@@ -14,7 +32,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
   let event: Stripe.Event;
   try {
     // req.body is a Buffer thanks to express.raw on this route.
-    event = stripe.webhooks.constructEvent(req.body as Buffer, sig, env.stripeWebhookSecret);
+    event = verifyEvent(req.body as Buffer, sig);
   } catch (e) {
     console.error("[webhook] signature verification failed:", e);
     return res.status(400).send("invalid signature");
@@ -29,7 +47,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         await onPaymentFailed(event.data.object);
         break;
       case "account.updated":
-        await onAccountUpdated(event.data.object);
+        await syncCharityAccount(event.data.object);
         break;
       default:
         // Unhandled events are fine — acknowledge so Stripe stops retrying.
@@ -73,17 +91,5 @@ async function onPaymentFailed(pi: Stripe.PaymentIntent) {
     `update donations set status = 'failed'
        where stripe_payment_intent_id = $1 and status = 'pending'`,
     [pi.id]
-  );
-}
-
-// Keep the charity's charges/payouts flags in sync as onboarding progresses.
-async function onAccountUpdated(account: Stripe.Account) {
-  await query(
-    `update charities
-        set charges_enabled = $1,
-            payouts_enabled = $2,
-            verified_at = case when $1 and verified_at is null then now() else verified_at end
-      where stripe_account_id = $3`,
-    [account.charges_enabled === true, account.payouts_enabled === true, account.id]
   );
 }
