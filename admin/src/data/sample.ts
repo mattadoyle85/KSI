@@ -26,6 +26,22 @@ export type StripeStatus = "active" | "onboarding" | "restricted" | "none";
 export type ReqStatus = "complete" | "due" | "past_due" | "pending";
 export type Requirement = { label: string; status: ReqStatus };
 
+/** What a charity submitted when it applied. Null means it was left out. */
+export type OrgApplication = {
+  submittedAt: string;
+  legalName: string | null;
+  taxId: string | null;
+  /** Two-letter country code. */
+  country: string | null;
+  countryName: string | null;
+  address: string | null;
+  mission: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  documentAttached: boolean;
+};
+
 export type Organization = {
   id: string;
   name: string;
@@ -43,6 +59,8 @@ export type Organization = {
   /** Set when Stripe has paused the account; shown as a warning. */
   disabledReason?: string;
   requirements: Requirement[];
+  /** Latest application; null when the org never applied (created here). */
+  application: OrgApplication | null;
 };
 
 export type CampaignStatus = "active" | "paused" | "ended";

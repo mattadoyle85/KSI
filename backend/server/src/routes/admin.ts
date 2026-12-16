@@ -14,6 +14,38 @@ export const adminRouter = Router();
 // route added outside these prefixes needs its own entry here.
 adminRouter.use(["/admin", "/withdrawals/admin"], requireAuth, requireAdmin);
 
+type ApplicationRow = {
+  applicationPayload: unknown;
+  applicationDocumentKey: string | null;
+  applicationSubmittedAt: Date | null;
+};
+
+// What the charity told us, for the reviewer. The payload is whatever the
+// applicant posted, so pick known fields and drop anything that isn't text.
+// Null when the charity never applied (e.g. created from the console).
+function toApplication(row: ApplicationRow) {
+  if (!row.applicationSubmittedAt) return null;
+  const p = (row.applicationPayload ?? {}) as Record<string, unknown>;
+  const text = (key: string) => {
+    const v = p[key];
+    return typeof v === "string" && v.trim() ? v.trim() : null;
+  };
+  return {
+    submittedAt: row.applicationSubmittedAt,
+    legalName: text("legalName"),
+    taxId: text("taxId"),
+    country: text("country"),
+    countryName: text("countryName"),
+    address: text("address"),
+    mission: text("mission"),
+    email: text("email"),
+    phone: text("phone"),
+    website: text("website"),
+    // Only a stored file counts; the applicant's own flag isn't proof of one.
+    documentAttached: !!row.applicationDocumentKey,
+  };
+}
+
 // GET /admin/overview — platform counts for the dashboard.
 adminRouter.get(
   "/admin/overview",
@@ -51,11 +83,11 @@ adminRouter.get(
   })
 );
 
-// GET /admin/organizations
+// GET /admin/organizations — each with its latest application, or null.
 adminRouter.get(
   "/admin/organizations",
   asyncHandler(async (_req, res) => {
-    const r = await query(
+    const r = await query<ApplicationRow>(
       `select ch.id, ch.name, ch.country, ch.type, ch.status,
               ch.stripe_account_id as "stripeAccountId",
               ch.charges_enabled as "chargesEnabled",
@@ -66,10 +98,27 @@ adminRouter.get(
                 select sum(d.amount_cents) from donations d
                   join campaigns c on c.id = d.campaign_id
                  where c.charity_id = ch.id and d.status = 'succeeded'
-              ), 0)::bigint as "raisedCents"
-         from charities ch order by ch.created_at desc limit 500`
+              ), 0)::bigint as "raisedCents",
+              app.payload as "applicationPayload",
+              app.document_key as "applicationDocumentKey",
+              app.created_at as "applicationSubmittedAt"
+         from charities ch
+         left join lateral (
+           select a.payload, a.document_key, a.created_at
+             from charity_applications a
+            where a.charity_id = ch.id
+            order by a.created_at desc limit 1
+         ) app on true
+        order by ch.created_at desc limit 500`
     );
-    res.json({ organizations: r.rows });
+    res.json({
+      organizations: r.rows.map(
+        ({ applicationPayload, applicationDocumentKey, applicationSubmittedAt, ...org }) => ({
+          ...org,
+          application: toApplication({ applicationPayload, applicationDocumentKey, applicationSubmittedAt }),
+        })
+      ),
+    });
   })
 );
 

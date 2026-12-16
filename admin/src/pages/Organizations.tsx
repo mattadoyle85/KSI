@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2, Circle, Plus, Loader2 } from "lucide-react";
+import { Check, X, ChevronRight, CreditCard, FileText, Link2, Send, AlertTriangle, CheckCircle2, Circle, Plus, Loader2 } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
 import { useAdminData } from "@/data/store";
 import {
   type Organization,
+  type OrgApplication,
   type OrgStatus,
   type StripeStatus,
   type ReqStatus,
@@ -232,6 +233,71 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+/** Only http(s) becomes a link: the address is whatever the applicant typed. */
+function webLink(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Label above value, so long addresses and mission statements can wrap. */
+function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="py-2 text-sm">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 whitespace-pre-line break-words">
+        {value || <span className="text-muted-foreground">Not provided</span>}
+      </dd>
+    </div>
+  );
+}
+
+function ApplicationDetails({ application: a }: { application: OrgApplication | null }) {
+  const href = a?.website ? webLink(a.website) : null;
+  const country = a?.countryName && a.country ? `${a.countryName} (${a.country})` : (a?.countryName ?? a?.country);
+  return (
+    <section>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <FileText className="size-4 text-primary" /> Application
+        </span>
+        {a ? <span className="text-xs text-muted-foreground">Submitted {a.submittedAt}</span> : null}
+      </div>
+      {a ? (
+        <dl className="divide-y divide-border rounded-xl border border-border px-3">
+          <Detail label="Legal name" value={a.legalName} />
+          <Detail label="Tax ID / registration number" value={a.taxId} />
+          <Detail label="Country of registration" value={country} />
+          <Detail label="Registered address" value={a.address} />
+          <Detail label="Mission" value={a.mission} />
+          <Detail label="Contact email" value={a.email} />
+          <Detail label="Phone" value={a.phone} />
+          <Detail
+            label="Website"
+            value={
+              href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  {a.website}
+                </a>
+              ) : (
+                a.website
+              )
+            }
+          />
+          <Detail label="Registration document" value={a.documentAttached ? "Attached" : "Not attached"} />
+        </dl>
+      ) : (
+        <div className="rounded-xl border border-border px-3 py-2.5 text-sm text-muted-foreground">
+          No application on file for this organization.
+        </div>
+      )}
+    </section>
+  );
+}
+
 function OrgDrawer({
   org,
   onClose,
@@ -287,6 +353,8 @@ function OrgDrawer({
               Payouts paused: {org.disabledReason}
             </div>
           ) : null}
+
+          <ApplicationDetails application={org.application} />
 
           {/* Connect account */}
           <section>

@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import {
   type User,
   type Organization,
+  type OrgApplication,
   type Post,
   type Campaign,
   type OrgStatus,
@@ -23,6 +24,7 @@ type ApiOrg = {
   id: string; name: string; country: string | null; type: string | null; status: OrgStatus;
   stripeAccountId: string | null; chargesEnabled: boolean; payoutsEnabled: boolean;
   appliedAt: string; campaigns: number; raisedCents: number | string;
+  application?: OrgApplication | null;
 };
 type ApiCampaign = {
   id: string; title: string; charityId: string; charityName: string;
@@ -74,6 +76,7 @@ function mapOrg(o: ApiOrg): Organization {
     payoutsEnabled: !!o.payoutsEnabled,
     // No Postgres source for Connect requirements yet → empty (the drawer hides them).
     requirements: [],
+    application: o.application ? { ...o.application, submittedAt: dateOnly(o.application.submittedAt) } : null,
   };
 }
 function mapCampaign(c: ApiCampaign): Campaign {
