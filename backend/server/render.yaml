@@ -23,6 +23,8 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: STRIPE_CONNECT_WEBHOOK_SECRET
+        sync: false
       - key: PLATFORM_FEE_BPS
         value: "500"
       - key: STRIPE_CONNECT_RETURN_URL

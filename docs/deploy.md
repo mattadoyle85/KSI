@@ -86,12 +86,15 @@ Do this **after** §3 (you need the live URL first).
 
 - [ ] Stripe **Developers → Webhooks → Add endpoint**.
 - [ ] Endpoint URL: `https://ksi-server.onrender.com/webhooks/stripe`.
-- [ ] Events: at minimum `payment_intent.succeeded`, `checkout.session.completed`,
-      and the Connect `account.updated` event (confirm against what the server
-      handles in `backend/server/src/routes/webhooks.ts`).
+- [ ] Listen to events on **your account**: `payment_intent.succeeded` and
+      `payment_intent.payment_failed`.
 - [ ] Copy the endpoint's **Signing secret** (`whsec_…`).
 - [ ] Render `ksi-server` → Environment → set `STRIPE_WEBHOOK_SECRET` to that
       real value (replacing `whsec_placeholder`). Save → Render redeploys.
+- [ ] Add a **second endpoint** with the same URL that listens to events on
+      **connected accounts**, for `account.updated`. Set its signing secret as
+      `STRIPE_CONNECT_WEBHOOK_SECRET` in Render. Without it, charities that finish
+      onboarding are never marked ready, and donations to them are refused.
 
 ## 7. App — point it at the live backend
 

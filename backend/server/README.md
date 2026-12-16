@@ -76,8 +76,10 @@ Manual (Web Service):
 
 Then in the Stripe dashboard (test mode): enable **Connect (Express)**, add a
 webhook endpoint `https://<service>.onrender.com/webhooks/stripe` for
-`payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`,
-and copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+`payment_intent.succeeded` and `payment_intent.payment_failed`, and copy its
+signing secret into `STRIPE_WEBHOOK_SECRET`. Add a second endpoint at the same URL
+that listens to events on **connected accounts**, for `account.updated`, and copy
+its secret into `STRIPE_CONNECT_WEBHOOK_SECRET`.
 
 > Render's free Postgres expires after ~30 days — fine for a test run; upgrade
 > before relying on it.
