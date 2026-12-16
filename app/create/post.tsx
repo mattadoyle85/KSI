@@ -1,5 +1,27 @@
+/**
+ * New post — Instagram-style, gallery-first.
+ *
+ * Step 1 "pick": a live preview on top, the in-app media grid below (native) or
+ * the one-tap library picker (web), and the Post/Story/Reel/Live switcher
+ * pinned at the bottom. Step 2 "compose": caption, an optional campaign and the
+ * audience, then Post.
+ *
+ * The preview is sized from the window width (never a runtime-measured width),
+ * so a picked photo always fills the frame instead of collapsing behind the
+ * green backing.
+ */
 import { useState } from "react";
-import { View, Text, Pressable, TextInput, ScrollView, Alert, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  TextInput,
+  ScrollView,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
 import { EmojiPicker } from "@/features/emoji/EmojiPicker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -10,13 +32,17 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
-import { pickMedia, pickImages, uploadMedia, createPost, type PickedMedia } from "@/features/create/upload";
+import { uploadMedia, createPost, type PickedMedia } from "@/features/create/upload";
+import { MediaGrid } from "@/features/create/MediaGrid";
+import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
 export default function CreatePost() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [step, setStep] = useState<"pick" | "compose">("pick");
   const [media, setMedia] = useState<PickedMedia[]>([]);
-  const [cw, setCw] = useState(0);
+  const [mediaKind, setMediaKind] = useState<"images" | "videos">("images");
   const [page, setPage] = useState(0);
   const [caption, setCaption] = useState("");
   const [campaign, setCampaign] = useState<string | null>(null);
@@ -27,26 +53,6 @@ export default function CreatePost() {
   const isVideo = media[0]?.type === "video";
   const hasMedia = media.length > 0;
   const canPost = (hasMedia || caption.trim().length > 0) && !busy;
-
-  const addPhotos = async () => {
-    try {
-      const imgs = await pickImages(10);
-      if (imgs.length) setMedia((prev) => [...prev.filter((m) => m.type === "image"), ...imgs].slice(0, 10));
-    } catch {
-      Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
-    }
-  };
-
-  const addVideo = async () => {
-    try {
-      const v = await pickMedia("videos");
-      if (v) setMedia([v]);
-    } catch {
-      Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
-    }
-  };
-
-  const removeAt = (i: number) => setMedia((prev) => prev.filter((_, j) => j !== i));
 
   const post = async () => {
     if (!env.apiConfigured) {
@@ -72,12 +78,112 @@ export default function CreatePost() {
     }
   };
 
+  // ── Step 1: pick from the gallery ──────────────────────────────────────────
+  if (step === "pick") {
+    const previewH = Math.min(width, 420);
+    return (
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        <View className="flex-row items-center justify-between px-4 h-12">
+          <Pressable hitSlop={8} onPress={() => router.back()}>
+            <Text className="text-foreground text-base">Cancel</Text>
+          </Pressable>
+          <Text className="font-semibold text-foreground">New post</Text>
+          <Pressable hitSlop={8} onPress={() => hasMedia && setStep("compose")} disabled={!hasMedia}>
+            <Text className="font-bold text-base" style={{ color: hasMedia ? colors.brand.bright : tc.muted }}>
+              Next
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Live preview of the current selection */}
+        <View style={{ width, height: previewH, backgroundColor: "#000" }}>
+          {hasMedia ? (
+            isVideo ? (
+              <VideoPlayer url={media[0].uri} muted style={{ width: "100%", height: "100%" }} />
+            ) : (
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                scrollEventThrottle={16}
+                onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+              >
+                {media.map((m, i) => (
+                  <Image key={`${m.uri}:${i}`} source={{ uri: m.uri }} style={{ width, height: previewH }} contentFit="cover" />
+                ))}
+              </ScrollView>
+            )
+          ) : (
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <AppIcon name={mediaKind === "videos" ? "clip" : "image"} size={40} color="rgba(255,255,255,0.65)" />
+              <Text style={{ color: "rgba(255,255,255,0.85)" }}>
+                {mediaKind === "videos" ? "Select a video to get started" : "Select photos to get started"}
+              </Text>
+            </View>
+          )}
+          {hasMedia && !isVideo && media.length > 1 ? (
+            <View style={{ position: "absolute", top: 10, right: 10, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>
+                {Math.min(page + 1, media.length)}/{media.length}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View className="px-4 py-2 flex-row items-center justify-between">
+          {/* Photos / Video picker toggle */}
+          <View className="flex-row rounded-full overflow-hidden border border-border">
+            {(["images", "videos"] as const).map((k) => {
+              const on = mediaKind === k;
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    if (!on) {
+                      setMediaKind(k);
+                      setMedia([]);
+                      setPage(0);
+                    }
+                  }}
+                  className="px-4 py-1.5"
+                  style={{ backgroundColor: on ? tc.foreground : "transparent" }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={{ color: on ? tc.background : tc.muted, fontWeight: "600", fontSize: 13 }}>
+                    {k === "images" ? "Photos" : "Video"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {hasMedia ? <Text className="text-xs text-muted">{media.length} selected</Text> : null}
+        </View>
+
+        {/* The gallery grid (native) / library picker (web) */}
+        <View style={{ flex: 1 }}>
+          <MediaGrid
+            kind={mediaKind}
+            multiple={mediaKind === "images"}
+            selected={media}
+            onChange={setMedia}
+          />
+        </View>
+
+        {/* Mode switcher */}
+        <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 12, alignItems: "center" }}>
+          <CreateModeSwitcher active="post" />
+        </View>
+      </View>
+    );
+  }
+
+  // ── Step 2: compose (caption, campaign, audience) ───────────────────────────
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top }}>
-      {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
-        <Pressable hitSlop={8} onPress={() => router.back()}>
-          <Text className="text-foreground text-base">Cancel</Text>
+        <Pressable hitSlop={8} onPress={() => setStep("pick")}>
+          <Text className="text-foreground text-base">Back</Text>
         </Pressable>
         <Text className="font-semibold text-foreground">New post</Text>
         <Pressable hitSlop={8} onPress={post} disabled={!canPost}>
@@ -88,67 +194,24 @@ export default function CreatePost() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-        {/* Media */}
+        {/* Chosen media summary */}
         {hasMedia ? (
-          <View className="rounded-2xl overflow-hidden bg-brand-deep" style={{ aspectRatio: 4 / 5 }} onLayout={(e) => setCw(e.nativeEvent.layout.width)}>
-            {isVideo ? (
-              <VideoPlayer url={media[0]?.uri ?? ""} muted style={{ width: "100%", height: "100%" }} />
-            ) : (
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                style={StyleSheet.absoluteFill}
-                scrollEventThrottle={16}
-                onScroll={(e) => {
-                  if (cw > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / cw));
-                }}
-              >
-                {media.map((m, i) => (
-                  <Image key={i} source={{ uri: m.uri }} style={{ width: cw || 1, height: "100%" }} contentFit="cover" />
-                ))}
-              </ScrollView>
-            )}
-
-            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" accessibilityRole="button" accessibilityLabel="Remove" onPress={() => removeAt(isVideo ? 0 : page)}>
-              <AppIcon name="close" size={18} color="#fff" />
-            </Pressable>
-
-            {!isVideo && media.length > 1 ? (
-              <>
-                <View style={{ position: "absolute", top: 12, left: 12, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>{page + 1}/{media.length}</Text>
-                </View>
-                <View pointerEvents="none" style={{ position: "absolute", bottom: 10, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 }}>
-                  {media.map((_, i) => (
-                    <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? "#fff" : "rgba(255,255,255,0.5)" }} />
-                  ))}
-                </View>
-              </>
-            ) : null}
-
-            {!isVideo ? (
-              <Pressable className="absolute bottom-3 right-3 bg-black/55 rounded-full pl-2 pr-3 h-8 flex-row items-center gap-1" onPress={addPhotos}>
-                <AppIcon name="create" size={14} color="#fff" strokeWidth={3} />
-                <Text className="text-white text-xs font-semibold">Add</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : (
-          <View className="rounded-2xl items-center justify-center gap-3 border border-dashed border-border" style={{ aspectRatio: 4 / 5 }}>
-            <View className="flex-row gap-8">
-              <Pressable className="items-center gap-1" onPress={addPhotos}>
-                <AppIcon name="image" size={30} color={colors.brand.bright} />
-                <Text className="text-muted text-xs">Photos</Text>
-              </Pressable>
-              <Pressable className="items-center gap-1" onPress={addVideo}>
-                <AppIcon name="clips" size={30} color={colors.brand.bright} />
-                <Text className="text-muted text-xs">Video</Text>
-              </Pressable>
+          <View className="flex-row items-center gap-3">
+            <View style={{ width: 64, height: 80, borderRadius: 10, overflow: "hidden", backgroundColor: "#000" }}>
+              {isVideo ? (
+                <VideoPlayer url={media[0].uri} muted style={{ width: "100%", height: "100%" }} />
+              ) : (
+                <Image source={{ uri: media[0].uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+              )}
             </View>
-            <Text className="text-muted">Add photos or a video</Text>
+            <Text className="text-muted">
+              {isVideo ? "1 video" : media.length > 1 ? `${media.length} photos` : "1 photo"}
+            </Text>
+            <Pressable hitSlop={8} className="ml-auto" onPress={() => setStep("pick")}>
+              <Text style={{ color: colors.brand.bright, fontWeight: "700" }}>Edit</Text>
+            </Pressable>
           </View>
-        )}
+        ) : null}
 
         {/* Caption */}
         <TextInput
@@ -160,7 +223,7 @@ export default function CreatePost() {
           value={caption}
           onChangeText={setCaption}
         />
-        <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1" accessibilityRole="button" accessibilityLabel="Emoji">
+        <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1">
           <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : tc.muted} />
         </Pressable>
         {showEmoji ? (
@@ -169,8 +232,8 @@ export default function CreatePost() {
           </View>
         ) : null}
 
-        {/* Attach campaign: a mock-up only (posts can't carry a campaign yet) */}
-        {env.sampleContent ? <Pressable
+        {/* Attach campaign */}
+        <Pressable
           className="flex-row items-center gap-3 border-t border-b border-border py-4"
           onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
         >
@@ -188,7 +251,7 @@ export default function CreatePost() {
           ) : (
             <AppIcon name="chevron" size={18} color={tc.muted} />
           )}
-        </Pressable> : null}
+        </Pressable>
 
         {/* Audience */}
         <Pressable
