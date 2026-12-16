@@ -6,6 +6,8 @@ import { query, tx } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { USER_VISIBLE, notBlocked } from "../lib/visibility.js";
+import { separateUsers } from "../realtime.js";
 
 export const postsRouter = Router();
 
@@ -73,14 +75,8 @@ export const POST_SELECT = `
     from posts p
     join users u on u.id = p.author_id`;
 
-// SQL visibility rules; $1 is always the viewer. Use them in any query that
-// returns members' posts, stories or profiles.
-
-/** User `u` is not suspended and neither side has blocked the other. */
-const USER_VISIBLE = `u.status <> 'suspended'
-  and not exists (select 1 from blocks b
-                   where (b.blocker_id = $1 and b.blocked_id = u.id)
-                      or (b.blocker_id = u.id and b.blocked_id = $1))`;
+// SQL visibility rules; $1 is always the viewer. Use them (and USER_VISIBLE) in
+// any query that returns members' posts, stories or profiles.
 
 /** Post `p` by author `u` is public, the viewer's own, or by someone they follow. */
 const POST_VISIBLE = `${USER_VISIBLE}
@@ -479,9 +475,9 @@ postsRouter.get(
               u.id as author_id, u.name as author_name, u.handle as author_handle,
               u.avatar_key as author_avatar_key, u.verified as author_verified
          from comments c join users u on u.id = c.author_id
-        where c.post_id = $1
+        where c.post_id = $2 and ${notBlocked("$1", "c.author_id")}
         order by c.created_at asc`,
-      [req.params.id]
+      [req.user!.id, req.params.id]
     );
     res.json(r.rows.map((row) => ({ id: row.id, author: authorFrom(row), text: row.body, time: relativeTime(row.created_at) })));
   })
@@ -591,6 +587,7 @@ postsRouter.post(
         [req.user!.id, req.params.id]
       );
     });
+    await separateUsers(req.user!.id, req.params.id);
     res.json({ blocked: true });
   })
 );
@@ -619,6 +616,11 @@ postsRouter.post(
       res.json({ following: false });
       return;
     }
+    const target = await query(`select 1 from users u where u.id = $2 and ${USER_VISIBLE}`, [
+      req.user!.id,
+      req.params.id,
+    ]);
+    if (!target.rowCount) throw new HttpError(404, "user not found");
     await query(`insert into follows (follower_id, followee_id) values ($1, $2) on conflict do nothing`, [
       req.user!.id,
       req.params.id,

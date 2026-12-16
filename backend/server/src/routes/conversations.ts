@@ -6,6 +6,7 @@ import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
 import { publish } from "../realtime.js";
+import { notBlocked } from "../lib/visibility.js";
 
 export const conversationsRouter = Router();
 
@@ -68,7 +69,7 @@ conversationsRouter.get(
              from dm_messages where conversation_id = c.id
              order by created_at desc limit 1
          ) lm on true
-        where me.user_id = $1
+        where me.user_id = $1 and ${notBlocked("$1", "op.user_id")}
         order by coalesce(lm.created_at, c.created_at) desc`,
       [req.user!.id]
     );
@@ -93,7 +94,8 @@ conversationsRouter.get(
 );
 
 /** Load the other participant of a 1:1 conversation, or throw 404 if the caller
- *  isn't in it. */
+ *  isn't in it or either side has blocked the other. The thread is only hidden:
+ *  it comes back if the block is lifted. */
 async function otherParticipant(conversationId: string, viewerId: string) {
   const r = await query<OtherUser>(
     `select ${OTHER_COLS}
@@ -101,6 +103,7 @@ async function otherParticipant(conversationId: string, viewerId: string) {
        join conversation_participants op on op.conversation_id = me.conversation_id and op.user_id <> me.user_id
        join users other on other.id = op.user_id
       where me.conversation_id = $1 and me.user_id = $2
+        and ${notBlocked("$2", "op.user_id")}
       limit 1`,
     [conversationId, viewerId]
   );
@@ -171,7 +174,10 @@ conversationsRouter.post(
   asyncHandler(async (req, res) => {
     const userId = typeof req.body?.userId === "string" ? req.body.userId : "";
     if (!userId || userId === req.user!.id) throw new HttpError(400, "a valid userId is required");
-    const target = await query(`select 1 from users where id = $1`, [userId]);
+    const target = await query(`select 1 from users where id = $2 and ${notBlocked("$1", "users.id")}`, [
+      req.user!.id,
+      userId,
+    ]);
     if (!target.rowCount) throw new HttpError(404, "user not found");
 
     const existing = await query<{ id: string }>(

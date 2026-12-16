@@ -4,9 +4,11 @@
 // out to subscribers. No broker, no third party.
 //
 // Channels:
-//   stream:<id>        live-room chat (public to any authenticated viewer)
+//   stream:<id>        live-room chat (any authenticated viewer)
 //   conversation:<id>  a 1:1 DM thread (participants only)
+//   presence:<id>      whether a user is online
 //   user:<id>          a user's own inbox signal (self only)
+// A block closes stream, conversation and presence channels between two people.
 //
 // Client protocol (JSON text frames):
 //   → { type: "subscribe", channel }      ← { type: "subscribed", channel }
@@ -17,6 +19,7 @@ import WebSocket from "ws";
 import type { Server as HttpServer, IncomingMessage } from "http";
 import { verifyIdToken } from "./firebase.js";
 import { query } from "./db.js";
+import { notBlocked } from "./lib/visibility.js";
 
 type Client = {
   socket: WebSocket;
@@ -78,28 +81,50 @@ function dropClient(c: Client) {
 
 /** May this user listen on this channel? */
 async function canSubscribe(userId: string, channel: string): Promise<boolean> {
-  if (channel.startsWith("stream:")) return true; // live rooms are public to viewers
-  if (channel.startsWith("presence:")) return true; // online status is not sensitive
   if (channel === `user:${userId}`) return true; // only your own inbox signal
-  if (channel.startsWith("conversation:")) {
-    const id = channel.slice("conversation:".length);
-    const r = await query(
-      `select 1 from conversation_participants where conversation_id = $1 and user_id = $2`,
-      [id, userId]
-    );
-    return !!r.rowCount;
+  const [kind, id] = channel.split(":");
+  const sql = kind && id ? CHANNEL_RULES[kind] : undefined;
+  if (!sql) return false;
+  try {
+    return !!(await query(sql, [userId, id])).rowCount;
+  } catch (e) {
+    console.error("[realtime] subscribe check failed:", (e as Error).message); // e.g. an id that is not a uuid
+    return false;
   }
-  return false;
+}
+
+// Each returns a row when user $1 may listen to the channel with id $2.
+const CHANNEL_RULES: Record<string, string | undefined> = {
+  stream: `select 1 from streams s where s.id = $2 and ${notBlocked("$1", "s.host_id")}`,
+  presence: `select 1 from users u where u.id = $2 and ${notBlocked("$1", "u.id")}`,
+  conversation: `select 1
+                   from conversation_participants me
+                   join conversation_participants op
+                     on op.conversation_id = me.conversation_id and op.user_id <> me.user_id
+                  where me.conversation_id = $2 and me.user_id = $1
+                    and ${notBlocked("$1", "op.user_id")}`,
+};
+
+/** After a block: close any channel either person already has open that they may
+ *  no longer listen on, so the block applies at once, not on the next reconnect. */
+export async function separateUsers(a: string, b: string): Promise<void> {
+  for (const c of [...clients]) {
+    if (c.userId !== a && c.userId !== b) continue;
+    for (const channel of [...c.channels]) {
+      if (!(await canSubscribe(c.userId, channel))) leaveChannel(c, channel);
+    }
+  }
 }
 
 /** Fan a payload out to everyone subscribed to `channel`. Safe to call for a
  *  channel with no listeners. The channel name is injected so a multiplexed
- *  client can route the frame. */
-export function publish(channel: string, payload: Record<string, unknown>): void {
+ *  client can route the frame. Users in `except` are skipped. */
+export function publish(channel: string, payload: Record<string, unknown>, except?: Set<string>): void {
   const set = channelClients.get(channel);
   if (!set || !set.size) return;
   const frame = JSON.stringify({ channel, ...payload });
   for (const c of set) {
+    if (except?.has(c.userId)) continue;
     if (c.socket.readyState === WebSocket.OPEN) {
       try {
         c.socket.send(frame);

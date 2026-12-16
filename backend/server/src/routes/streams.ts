@@ -7,6 +7,7 @@ import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
 import { publish } from "../realtime.js";
+import { blockedWith, notBlocked } from "../lib/visibility.js";
 import { cloudflareStreamConfigured, createLiveInput, deleteLiveInput } from "../lib/cloudflareStream.js";
 
 export const streamsRouter = Router();
@@ -33,6 +34,15 @@ type StreamRow = {
   host_verified: boolean;
   viewers: number;
 };
+
+/** 404 unless the stream exists and its host and the viewer haven't blocked each other. */
+async function assertStreamVisible(viewerId: string, streamId: string): Promise<void> {
+  const r = await query(`select 1 from streams s where s.id = $2 and ${notBlocked("$1", "s.host_id")}`, [
+    viewerId,
+    streamId,
+  ]);
+  if (!r.rowCount) throw new HttpError(404, "stream not found");
+}
 
 function toApiStream(r: StreamRow) {
   return {
@@ -65,8 +75,11 @@ const STREAM_SELECT = `
 streamsRouter.get(
   "/streams",
   requireAuth,
-  asyncHandler(async (_req, res) => {
-    const r = await query<StreamRow>(`${STREAM_SELECT} where s.status = 'live' order by s.started_at desc`);
+  asyncHandler(async (req, res) => {
+    const r = await query<StreamRow>(
+      `${STREAM_SELECT} where s.status = 'live' and ${notBlocked("$1", "s.host_id")} order by s.started_at desc`,
+      [req.user!.id]
+    );
     res.json(r.rows.map(toApiStream));
   })
 );
@@ -76,6 +89,7 @@ streamsRouter.get(
   "/streams/:id",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertStreamVisible(req.user!.id, req.params.id);
     const r = await query<StreamRow>(`${STREAM_SELECT} where s.id = $1`, [req.params.id]);
     if (!r.rowCount) throw new HttpError(404, "stream not found");
     res.json(toApiStream(r.rows[0]));
@@ -189,9 +203,11 @@ streamsRouter.get(
   "/streams/:id/chat",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertStreamVisible(req.user!.id, req.params.id);
     const r = await query<ChatRow>(
-      `${CHAT_SELECT} where m.stream_id = $1 order by m.created_at desc limit 200`,
-      [req.params.id]
+      `${CHAT_SELECT} where m.stream_id = $2 and ${notBlocked("$1", "m.author_id")}
+        order by m.created_at desc limit 200`,
+      [req.user!.id, req.params.id]
     );
     res.json(r.rows.reverse().map(toChatMessage));
   })
@@ -204,16 +220,16 @@ streamsRouter.post(
   asyncHandler(async (req, res) => {
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) throw new HttpError(400, "message text required");
-    const exists = await query(`select 1 from streams where id = $1`, [req.params.id]);
-    if (!exists.rowCount) throw new HttpError(404, "stream not found");
+    await assertStreamVisible(req.user!.id, req.params.id);
     const ins = await query<{ id: string }>(
       `insert into stream_messages (stream_id, author_id, kind, body) values ($1, $2, 'message', $3) returning id`,
       [req.params.id, req.user!.id, text]
     );
     const r = await query<ChatRow>(`${CHAT_SELECT} where m.id = $1`, [ins.rows[0].id]);
     const message = toChatMessage(r.rows[0]);
-    // Fan out to everyone watching the room (the sender dedupes by id).
-    publish(`stream:${req.params.id}`, { type: "chat", message });
+    // Fan out to everyone watching the room (the sender dedupes by id), except
+    // people on either side of a block with the sender.
+    publish(`stream:${req.params.id}`, { type: "chat", message }, await blockedWith(req.user!.id));
     res.status(201).json(message);
   })
 );
@@ -223,8 +239,7 @@ streamsRouter.post(
   "/streams/:id/viewer/heartbeat",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const exists = await query(`select 1 from streams where id = $1`, [req.params.id]);
-    if (!exists.rowCount) throw new HttpError(404, "stream not found");
+    await assertStreamVisible(req.user!.id, req.params.id);
     await query(
       `insert into stream_viewers (stream_id, viewer_id, last_seen) values ($1, $2, now())
        on conflict (stream_id, viewer_id) do update set last_seen = now()`,

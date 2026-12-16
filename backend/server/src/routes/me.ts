@@ -4,6 +4,7 @@ import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl, keyFromUrl } from "../storage.js";
+import { USER_VISIBLE, notBlocked } from "../lib/visibility.js";
 
 export const meRouter = Router();
 
@@ -104,8 +105,7 @@ meRouter.get(
         where id <> $1
           and status <> 'suspended'
           and (name ilike $2 or handle ilike $2)
-          and not exists (select 1 from blocks where blocker_id = $1 and blocked_id = users.id)
-          and not exists (select 1 from blocks where blocker_id = users.id and blocked_id = $1)
+          and ${notBlocked("$1", "users.id")}
         order by (handle ilike $3) desc, (name ilike $3) desc, name asc
         limit 20`,
       [req.user!.id, `%${esc}%`, `${esc}%`]
@@ -129,8 +129,8 @@ meRouter.get(
   asyncHandler(async (req, res) => {
     const r = await query(
       `select id, handle, name, bio, interests, verified, created_at
-         from users where id = $1 and status <> 'suspended'`,
-      [req.params.id]
+         from users u where u.id = $2 and ${USER_VISIBLE}`,
+      [req.user!.id, req.params.id]
     );
     if (!r.rowCount) throw new HttpError(404, "user not found");
     res.json(r.rows[0]);

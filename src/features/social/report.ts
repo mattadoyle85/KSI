@@ -1,7 +1,7 @@
 /**
  * Report content for moderation. POST /reports with the target type + id.
  */
-import { Alert } from "react-native";
+import { Alert } from "@/lib/alert";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 

@@ -7,6 +7,7 @@ import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { USER_VISIBLE } from "../lib/visibility.js";
 import { POST_SELECT, assemble, type PostRow } from "./posts.js";
 import { CAMPAIGN_SELECT } from "./campaigns.js";
 
@@ -17,15 +18,9 @@ const CLIPS_LIMIT = 50;
 const SEARCH_LIMIT = 20;
 const SEARCH_MAX_CHARS = 100;
 
-/** SQL: the user `u` is not suspended and neither side has blocked the other ($1 = viewer). */
-const VISIBLE_USER = `u.status <> 'suspended'
-  and not exists (select 1 from blocks b
-                   where (b.blocker_id = $1 and b.blocked_id = u.id)
-                      or (b.blocker_id = u.id and b.blocked_id = $1))`;
-
 // Discover shows public posts only. Followers-only posts stay in /feed, even
 // for people who follow the author.
-const PUBLIC_POST = `p.visibility = 'public' and ${VISIBLE_USER}`;
+const PUBLIC_POST = `p.visibility = 'public' and ${USER_VISIBLE}`;
 
 // Cursor = "<created_at ISO>_<post id>". The id breaks ties so posts sharing a
 // timestamp are neither skipped nor repeated. JS dates only hold milliseconds,
@@ -105,7 +100,7 @@ discoverRouter.get(
       query<{ id: string; handle: string; name: string; avatar_key: string | null; verified: boolean }>(
         `select u.id, u.handle, u.name, u.avatar_key, u.verified
            from users u
-          where (u.name ilike $2 or u.handle ilike $2) and ${VISIBLE_USER}
+          where (u.name ilike $2 or u.handle ilike $2) and ${USER_VISIBLE}
           order by (u.handle ilike $3) desc, (u.name ilike $3) desc, u.name asc, u.id
           limit $4`,
         [req.user!.id, contains, prefix, SEARCH_LIMIT]

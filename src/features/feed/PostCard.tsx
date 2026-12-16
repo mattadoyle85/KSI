@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { View, Text, Pressable, Alert, StyleSheet, ScrollView } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay } from "react-native-reanimated";
 import { router } from "expo-router";
@@ -13,6 +13,7 @@ import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { relativeTime, compact, money, colorFromId } from "@/lib/format";
+import { Alert } from "@/lib/alert";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
@@ -265,14 +266,19 @@ export function PostCard({ item }: { item: FeedItem }) {
   };
 
   const onBlock = () => {
-    Alert.alert(`Block ${a.name}?`, `They won't be able to find your profile or posts, and you won't see theirs. They won't be told.`, [
+    Alert.alert(`Block ${a.name}?`, `You won't see or message each other anywhere in the app. They won't be told.`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Block",
         style: "destructive",
-        onPress: () => {
+        onPress: async () => {
           setDeleted(true); // hide their post from the feed straight away
-          if (env.hasBackend && item.kind === "post") api.post(`/users/${a.id}/block`).catch(() => {});
+          try {
+            if (env.hasBackend && item.kind === "post") await api.post(`/users/${a.id}/block`);
+          } catch {
+            setDeleted(false);
+            Alert.alert(`Couldn't block ${a.name}`, "They are not blocked. Please try again.");
+          }
         },
       },
     ]);

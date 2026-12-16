@@ -4,6 +4,7 @@ import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { notBlocked } from "../lib/visibility.js";
 
 export const notificationsRouter = Router();
 
@@ -48,7 +49,7 @@ notificationsRouter.get(
               u.avatar_key as actor_avatar_key, u.verified as actor_verified
          from notifications n
          left join users u on u.id = n.actor_id
-        where n.user_id = $1
+        where n.user_id = $1 and ${notBlocked("$1", "n.actor_id")}
         order by n.created_at desc
         limit 50`,
       [req.user!.id]
@@ -78,7 +79,8 @@ notificationsRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const r = await query<{ count: number }>(
-      `select count(*)::int as count from notifications where user_id = $1 and read_at is null`,
+      `select count(*)::int as count from notifications n
+        where n.user_id = $1 and n.read_at is null and ${notBlocked("$1", "n.actor_id")}`,
       [req.user!.id]
     );
     res.json({ count: r.rows[0].count });
