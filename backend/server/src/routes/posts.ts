@@ -443,6 +443,24 @@ postsRouter.post(
   })
 );
 
+// GET /me/saved — the signed-in user's bookmarked posts (Profile → Saved tab),
+// newest-saved first. Returns full post items (same shape as the feed).
+postsRouter.get(
+  "/me/saved",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<PostRow>(
+      `${POST_SELECT}
+         join saves sv on sv.post_id = p.id and sv.user_id = $1
+        order by sv.created_at desc
+        limit 90`,
+      [req.user!.id]
+    );
+    const items = await assemble(r.rows);
+    res.json(items);
+  })
+);
+
 // POST /posts/:id/share — bump the share counter.
 postsRouter.post(
   "/posts/:id/share",

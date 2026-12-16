@@ -5,8 +5,10 @@
 import { Router } from "express";
 import { query } from "../db.js";
 import { stripe, platformFeeCents, estimatedStripeFeeCents } from "../stripe.js";
+import { env } from "../env.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
+import { getOrCreateStripeCustomer } from "../customers.js";
 
 export const givingRouter = Router();
 
@@ -55,11 +57,19 @@ givingRouter.post(
     // KSI's platform fee + any fee-cover routed back so the charity nets the gift.
     const applicationFee = platformFeeCents(amountCents) + coverCents;
 
+    // Attach the donor's platform Customer + an ephemeral key so the native
+    // PaymentSheet can show saved cards and offer to save this one. Whether the
+    // card is retained is the sheet's "save" checkbox (it sets setup_future_usage
+    // at confirm time), so we don't force it here.
+    const customerId = await getOrCreateStripeCustomer(req.user!.id);
+    const ephemeralKey = await stripe.ephemeralKeys.create({ customer: customerId }, { apiVersion: env.stripeApiVersion });
+
     const intent = await stripe.paymentIntents.create({
       amount: chargedCents,
       currency: campaign.currency.toLowerCase(),
       application_fee_amount: applicationFee,
       transfer_data: { destination: campaign.stripe_account_id },
+      customer: customerId,
       metadata: {
         campaignId: campaign.id,
         charityId: campaign.charity_id,
@@ -93,6 +103,8 @@ givingRouter.post(
       chargedCents,
       feeCents: coverCents,
       status: intent.status,
+      customerId,
+      customerEphemeralKeySecret: ephemeralKey.secret,
     });
   })
 );

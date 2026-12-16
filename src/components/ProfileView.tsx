@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, View, Text, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, View, Text, Pressable, ScrollView, Share } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
+import { env } from "@/lib/env";
 import { compact, colorFromId } from "@/lib/format";
 import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
@@ -63,6 +64,11 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
     );
   }
 
+  const onShare = () => {
+    const url = `https://${env.deepLinkHost}/u/${p.id}`;
+    Share.share({ message: `${p.name} (@${p.handle}) on ${env.appName}\n${url}`, url }).catch(() => {});
+  };
+
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -83,10 +89,19 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         <Text className="flex-1 font-display text-2xl text-foreground" numberOfLines={1}>
           {p.handle}
         </Text>
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Share profile">
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={onShare} accessibilityRole="button" accessibilityLabel="Share profile">
           <AppIcon name="share" size={22} color={tc.foreground} />
         </Pressable>
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel={isOwn ? "Settings" : "More options"}>
+        <Pressable
+          hitSlop={8}
+          className="w-9 h-9 items-center justify-center"
+          onPress={() => {
+            if (isOwn) router.push("/settings" as never);
+            else onShare();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={isOwn ? "Settings" : "More options"}
+        >
           <AppIcon name={isOwn ? "settings" : "more"} size={22} color={tc.foreground} />
         </Pressable>
       </View>

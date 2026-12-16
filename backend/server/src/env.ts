@@ -29,6 +29,10 @@ export const env = {
 
   stripeSecretKey: required("STRIPE_SECRET_KEY"),
   stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
+  // API version used for Stripe ephemeral keys (the mobile PaymentSheet reads
+  // the Customer with it). Should match what @stripe/stripe-react-native expects;
+  // overridable if the SDK bumps it.
+  stripeApiVersion: optional("STRIPE_API_VERSION", "2024-06-20"),
   // Signing secret of the second Stripe endpoint, the one that listens to
   // connected accounts (account.updated). Optional so the server boots without it.
   stripeConnectWebhookSecret: optional("STRIPE_CONNECT_WEBHOOK_SECRET", ""),
