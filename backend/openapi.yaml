@@ -81,7 +81,13 @@ paths:
       parameters: [{ name: cursor, in: query, schema: { type: string } }]
       responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Post" } }, nextCursor: { type: [string, "null"] } } } } } } }
   /clips:
-    get: { tags: [feed, discovery], summary: Vertical video feed., responses: { "200": { description: OK } } }
+    get: { tags: [feed, discovery], summary: Newest public video posts., responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Post" } } } } } } }
+  /explore:
+    get:
+      tags: [discovery]
+      summary: Recent public posts with media, cursor-paginated. The cursor is opaque.
+      parameters: [{ name: cursor, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Post" } }, nextCursor: { type: [string, "null"] } } } } } } }
 
   /stories:
     get:
@@ -138,7 +144,7 @@ paths:
     get:
       tags: [discovery]
       parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { people: { type: array, items: { $ref: "#/components/schemas/Author" } }, charities: { type: array, items: { $ref: "#/components/schemas/Charity" } }, campaigns: { type: array, items: { $ref: "#/components/schemas/Campaign" } } } } } } } }
 
   /campaigns:
     get: { tags: [giving], responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Campaign" } } } } } } }

@@ -110,7 +110,7 @@ export default function CreatePost() {
               </ScrollView>
             )}
 
-            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" onPress={() => removeAt(isVideo ? 0 : page)}>
+            <Pressable className="absolute top-3 right-3 bg-black/55 rounded-full w-8 h-8 items-center justify-center" accessibilityRole="button" accessibilityLabel="Remove" onPress={() => removeAt(isVideo ? 0 : page)}>
               <AppIcon name="close" size={18} color="#fff" />
             </Pressable>
 
@@ -160,7 +160,7 @@ export default function CreatePost() {
           value={caption}
           onChangeText={setCaption}
         />
-        <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1">
+        <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1" accessibilityRole="button" accessibilityLabel="Emoji">
           <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : tc.muted} />
         </Pressable>
         {showEmoji ? (
@@ -169,8 +169,8 @@ export default function CreatePost() {
           </View>
         ) : null}
 
-        {/* Attach campaign */}
-        <Pressable
+        {/* Attach campaign: a mock-up only (posts can't carry a campaign yet) */}
+        {env.sampleContent ? <Pressable
           className="flex-row items-center gap-3 border-t border-b border-border py-4"
           onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
         >
@@ -188,7 +188,7 @@ export default function CreatePost() {
           ) : (
             <AppIcon name="chevron" size={18} color={tc.muted} />
           )}
-        </Pressable>
+        </Pressable> : null}
 
         {/* Audience */}
         <Pressable

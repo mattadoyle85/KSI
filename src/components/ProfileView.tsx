@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, View, Text, Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { compact, colorFromId } from "@/lib/format";
@@ -27,10 +29,39 @@ function Stat({ n, label }: { n: number; label: string }) {
 export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { profile: p, following, toggleFollow } = useProfile(profileId, isOwn);
+  const { user } = useAuth();
+  const { profile: p, loading, following, toggleFollow } = useProfile(profileId, isOwn);
   const [tab, setTab] = useState<"grid" | "clips" | "saved">("grid");
   const savedPosts = useSaved(isOwn);
   const tabs: ("grid" | "clips" | "saved")[] = isOwn ? ["grid", "clips", "saved"] : ["grid", "clips"];
+
+  if (!p) {
+    return (
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        <View className="flex-row items-center px-3 h-12">
+          {isOwn ? null : (
+            <Pressable
+              hitSlop={8}
+              className="w-9 h-9 items-center justify-center"
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <AppIcon name="back" size={24} color={tc.foreground} />
+            </Pressable>
+          )}
+        </View>
+        {loading ? (
+          <ActivityIndicator color={colors.brand.bright} style={{ marginTop: 64 }} />
+        ) : user?.id === "guest" ? (
+          <SignInPrompt icon="profile" title={isOwn ? "Sign in to see your profile" : "Sign in to see this profile"} />
+        ) : (
+          <EmptyState icon="profile" title="Profile not available" body="It may have been removed, or we couldn't load it." />
+        )}
+        {isOwn ? <View className="px-4"><ThemeToggle /></View> : null}
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -43,6 +74,8 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             hitSlop={8}
             className="w-9 h-9 items-center justify-center"
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
           >
             <AppIcon name="back" size={24} color={tc.foreground} />
           </Pressable>
@@ -50,10 +83,10 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         <Text className="flex-1 font-display text-2xl text-foreground" numberOfLines={1}>
           {p.handle}
         </Text>
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center">
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Share profile">
           <AppIcon name="share" size={22} color={tc.foreground} />
         </Pressable>
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center">
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel={isOwn ? "Settings" : "More options"}>
           <AppIcon name={isOwn ? "settings" : "more"} size={22} color={tc.foreground} />
         </Pressable>
       </View>
@@ -114,7 +147,14 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
           {tabs.map((t) => {
             const active = t === tab;
             return (
-              <Pressable key={t} className="flex-1 items-center pb-3" onPress={() => setTab(t)}>
+              <Pressable
+                key={t}
+                className="flex-1 items-center pb-3"
+                onPress={() => setTab(t)}
+                accessibilityRole="button"
+                accessibilityLabel={t === "grid" ? "Posts" : t === "clips" ? "Clips" : "Saved"}
+                accessibilityState={{ selected: active }}
+              >
                 <AppIcon
                   name={t === "grid" ? "grid" : t === "clips" ? "clips" : "bookmark"}
                   size={24}
@@ -138,7 +178,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             {savedPosts.map((s) => {
               const uri = s.thumbnailUrl ?? s.imageUrl;
               return (
-                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${s.id}`)}>
+                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${s.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
                   <View className="aspect-square overflow-hidden items-end p-1.5" style={{ backgroundColor: colorFromId(s.id) + "30" }}>
                     {uri ? (
                       <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
@@ -156,7 +196,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         /* Posts grid */
         <View className="flex-row flex-wrap">
           {p.grid.map((g) => (
-            <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)}>
+            <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
               <View
                 className="aspect-square items-end justify-start p-1.5 overflow-hidden"
                 style={{ backgroundColor: colorFromId(p.id + g.id) + "40" }}

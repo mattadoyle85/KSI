@@ -7,6 +7,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money, compact, colorFromId } from "@/lib/format";
 import { useCampaign } from "@/features/give/useCampaigns";
+import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { GoalLiquid } from "@/features/give/GoalLiquid";
 import { confirmReport } from "@/features/social/report";
 
@@ -17,7 +18,8 @@ export default function CampaignDetail() {
   const { id, thanks } = useLocalSearchParams<{ id: string; thanks?: string }>();
   const campaignId = id ?? "camp";
   const insets = useSafeAreaInsets();
-  const { campaign: c } = useCampaign(campaignId);
+  const { campaign: c, loading } = useCampaign(campaignId);
+  if (!c) return <CampaignMissing loading={loading} />;
   const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
 
   return (
@@ -70,7 +72,7 @@ export default function CampaignDetail() {
             <View className="flex-row items-center gap-4">
               <View className="flex-1 gap-3">
                 <Text className="text-2xl">
-                  <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
+                  <Text className="font-display text-money">{money(c.raised, c.currency)}</Text>
                   <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
                 </Text>
                 <View className="h-2 rounded-full bg-border overflow-hidden">
@@ -124,6 +126,8 @@ export default function CampaignDetail() {
         className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
         style={{ top: insets.top + 8 }}
         hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
       >
         <AppIcon name="back" size={22} color="#fff" />

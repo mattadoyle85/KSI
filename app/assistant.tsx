@@ -17,7 +17,7 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -35,6 +35,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
+import { env } from "@/lib/env";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { RunCard } from "@/features/assistant/RunCard";
 import { PartnerCard } from "@/features/assistant/PartnerCard";
@@ -315,7 +316,15 @@ function MessageView({
 
 /* ----------------------------------------------------------------- screen */
 
+/**
+ * The assistant is scripted: it suggests sample campaigns and "confirms" gifts
+ * that never happen. Live builds don't link here and don't show it.
+ */
 export default function Assistant() {
+  return env.sampleContent ? <DemoAssistant /> : <Redirect href="/(tabs)" />;
+}
+
+function DemoAssistant() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[]>([GREETING]);
@@ -344,7 +353,7 @@ export default function Assistant() {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: tc.background, paddingTop: insets.top }}>
       {/* Connection header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, height: 56, borderBottomWidth: 1, borderBottomColor: tc.border }}>
-        <Pressable hitSlop={8} onPress={() => router.back()} style={{ padding: 4 }}>
+        <Pressable hitSlop={8} onPress={() => router.back()} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Back">
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
         <AssistantAvatar />
@@ -411,6 +420,8 @@ export default function Assistant() {
         <Pressable
           onPress={() => send(draft)}
           disabled={!draft.trim() || typing}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
           style={{
             width: 44,
             height: 44,

@@ -13,6 +13,7 @@
     "migrate": "tsx src/scripts/migrate.ts",
     "seed": "tsx src/scripts/seed.ts",
     "smoke": "tsx src/scripts/smoke.ts",
+    "admin:ui": "node scripts/admin-ui/server.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,7 +22,8 @@
     "firebase-admin": "^13.0.2",
     "pg": "^8.13.1",
     "stripe": "^17.5.0",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "ws": "^7.5.15"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

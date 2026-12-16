@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
+import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { PostCard } from "@/features/feed/PostCard";
@@ -15,6 +16,7 @@ import { useFeed } from "@/features/feed/useFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
 import { useUnreadDMs } from "@/features/messages/useMessages";
 import { useAuth } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
 import type { FeedItem } from "@/features/feed/types";
 
@@ -27,13 +29,22 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
-  const { items, loading, refreshing, refresh, loadMore, stories } = useFeed();
+  const { items, loading, refreshing, refresh, loadMore, stories, error } = useFeed();
   const unread = useUnreadCount();
   const dmUnread = useUnreadDMs();
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
+
+  const empty =
+    error === "signin" ? (
+      <SignInPrompt icon="home" title="Sign in to see your feed" body="You can still look around Discover without an account." />
+    ) : error === "failed" ? (
+      <EmptyState icon="home" title="Couldn't load your feed" body="Check your connection and try again." action={{ label: "Try again", onPress: refresh }} />
+    ) : (
+      <EmptyState icon="home" title="No posts yet" body="Posts from the people and ministries you follow will show here." action={{ label: "Discover", onPress: () => router.push("/(tabs)/search") }} />
+    );
 
   const feed = loading ? (
     <FeedSkeleton />
@@ -42,7 +53,8 @@ export default function Home() {
       data={items}
       keyExtractor={(it) => it.id}
       renderItem={renderItem}
-      ListHeaderComponent={<StoryRail stories={stories} me={me} />}
+      ListHeaderComponent={error === "signin" ? null : <StoryRail stories={stories} me={me} />}
+      ListEmptyComponent={empty}
       showsVerticalScrollIndicator={false}
       ItemSeparatorComponent={() => <View className="h-px bg-border" />}
       refreshControl={
@@ -78,7 +90,7 @@ export default function Home() {
           <Text className="font-display text-2xl text-foreground">Kingdom Seed</Text>
         </View>
         <View className="flex-row items-center gap-4">
-          <AssistantButton color={tc.foreground} />
+          {env.sampleContent ? <AssistantButton color={tc.foreground} /> : null}
           <Pressable hitSlop={8} onPress={() => router.push("/activity")}>
             <View>
               <AppIcon name="bell" size={24} color={tc.foreground} />

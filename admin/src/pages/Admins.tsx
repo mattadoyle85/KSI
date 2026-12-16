@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from "firebase/firestore";
-import { ShieldCheck, UserPlus, Trash2, Loader2, Crown } from "lucide-react";
+import { ShieldCheck, UserPlus, Trash2, Loader2, Crown, KeyRound } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 import { BOOTSTRAP_ADMINS, isBootstrap } from "@/lib/auth";
+import { setAdminPassword } from "@/lib/api";
 
 type AdminDoc = { email: string; addedBy?: string; addedAt?: string };
 
@@ -18,6 +19,10 @@ export function AdminsPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pwTarget, setPwTarget] = useState<string | null>(null);
+  const [pwValue, setPwValue] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -77,6 +82,35 @@ export function AdminsPage() {
     }
   };
 
+  const openPw = (e: string) => {
+    setPwTarget((cur) => (cur === e ? null : e));
+    setPwValue("");
+    setPwMsg(null);
+  };
+
+  const savePassword = async (e: string) => {
+    setPwMsg(null);
+    if (pwValue.length < 8) {
+      setPwMsg({ ok: false, text: "Password must be at least 8 characters." });
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const r = await setAdminPassword(e, pwValue);
+      setPwMsg({
+        ok: true,
+        text: r.created
+          ? "Login created — they can sign in with this password now."
+          : "Password updated.",
+      });
+      setPwValue("");
+    } catch (err) {
+      setPwMsg({ ok: false, text: err instanceof Error ? err.message : "Could not set password." });
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       {/* Add admin */}
@@ -121,11 +155,52 @@ export function AdminsPage() {
         ) : null}
         <ul className="flex flex-col divide-y divide-border">
           {BOOTSTRAP_ADMINS.map((e) => (
-            <li key={e} className="flex items-center gap-3 py-3">
-              <Avatar name={e} size={32} />
-              <span className="min-w-0 flex-1 truncate text-sm">{e}</span>
-              {user?.email?.toLowerCase() === e ? <Badge tone="blue">you</Badge> : null}
-              <Badge tone="amber" icon={<Crown />}>Owner</Badge>
+            <li key={e} className="flex flex-col gap-2 py-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={e} size={32} />
+                <span className="min-w-0 flex-1 truncate text-sm">{e}</span>
+                {user?.email?.toLowerCase() === e ? <Badge tone="blue">you</Badge> : null}
+                <Badge tone="amber" icon={<Crown />}>Owner</Badge>
+                <button
+                  type="button"
+                  onClick={() => openPw(e)}
+                  title="Set login password"
+                  className="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-primary/10 hover:text-primary"
+                >
+                  <KeyRound className="size-4" />
+                </button>
+              </div>
+              {pwTarget === e ? (
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/60 p-3">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="password"
+                      value={pwValue}
+                      onChange={(ev) => setPwValue(ev.target.value)}
+                      onKeyDown={(ev) => ev.key === "Enter" && void savePassword(e)}
+                      placeholder="New password (min 8 characters)"
+                      autoComplete="new-password"
+                      className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void savePassword(e)}
+                      disabled={pwBusy}
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+                    >
+                      {pwBusy ? <Loader2 className="size-4 animate-spin" /> : null}
+                      Save password
+                    </button>
+                  </div>
+                  {pwMsg ? (
+                    <p className={`text-xs ${pwMsg.ok ? "text-emerald-600" : "text-destructive"}`}>{pwMsg.text}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Sets this owner’s sign-in password directly. Share it with them privately.
+                    </p>
+                  )}
+                </div>
+              ) : null}
             </li>
           ))}
 

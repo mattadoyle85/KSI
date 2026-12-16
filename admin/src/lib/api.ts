@@ -46,7 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* non-JSON error body */
     }
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) {
       msg = "Your admin sign-in isn't authorized on the backend.";
     }
     throw new ApiError(res.status, msg);
@@ -60,3 +60,15 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   del: <T>(path: string) => request<T>("DELETE", path),
 };
+
+/**
+ * Set (or provision) an admin's login password. The backend restricts the
+ * target to the configured admin accounts and marks the login email verified.
+ * `created` is true when a brand-new login was provisioned.
+ */
+export function setAdminPassword(email: string, password: string) {
+  return api.post<{ ok: true; email: string; created: boolean }>("/admin/set-password", {
+    email,
+    password,
+  });
+}
