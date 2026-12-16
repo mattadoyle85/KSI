@@ -96,13 +96,13 @@ export default function ForOrganisations() {
           <Need>The organisation's legal name, and its tax ID or charity registration number (an EIN in the US).</Need>
           <Need>What kind of organisation it is, and the country it is registered in.</Need>
           <Need>Its registered address and its mission statement.</Need>
-          <Need>A registration document: an IRS determination letter, a charity register entry or a certificate of registration, as a PDF or a photo up to 5MB.</Need>
+          <Need>A registration document: an IRS determination letter, a charity register entry or a certificate of registration. Keep it ready for the reviewer.</Need>
           <Need>A contact email for the review. It is not shown publicly.</Need>
         </View>
 
         <Heading>How it works</Heading>
         <View className="mt-1">
-          <Step n={1} title="Apply in the app" body="Fill in the application and attach your registration document. Applying takes a few minutes." />
+          <Step n={1} title="Apply in the app" body="Fill in the application and keep your registration document ready for the reviewer. Applying takes a few minutes." />
           <Step n={2} title="A person reviews it" body="Someone at KSI reads every application, and every organisation is screened against international sanctions lists. It usually takes a day or two." />
           <Step n={3} title="Write a campaign" body="Once you are approved you get the verified badge. Each campaign is reviewed before it can take a gift." />
           <Step n={4} title="Get paid" body="Payouts go through Stripe, which verifies the organisation's identity and bank account first. An admin at KSI approves each payout before any money moves." />
