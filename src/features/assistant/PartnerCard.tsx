@@ -1,7 +1,7 @@
 /**
  * Monthly-partner card — a giving-first adaptation of beUI Pro's
- * native-paywall-screen (via the beui-pro MCP), rebuilt on NativeWind. KSI
- * keeps no share of gifts, so the SaaS paywall is reframed as "become a monthly
+ * native-paywall-screen (via the beui-pro MCP), rebuilt on NativeWind. The
+ * SaaS paywall is reframed as "become a monthly
  * giving partner": a foil partner card that sways and catches the light (an SVG
  * gradient + a sweeping sheen, no Skia), segmented monthly-amount tiles with a
  * fill that glides to the one you pick, a few partner benefits, and the same
