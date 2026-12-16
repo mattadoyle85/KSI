@@ -88,6 +88,83 @@ adminRouter.get(
   })
 );
 
+// GET /admin/campaigns — every campaign with its charity, newest first. Amounts
+// stay in cents (bigint → string over the wire; the console converts). This is
+// the campaign visibility the admin console was missing.
+adminRouter.get(
+  "/admin/campaigns",
+  asyncHandler(async (_req, res) => {
+    const r = await query(
+      `select c.id, c.title, c.charity_id as "charityId", ch.name as "charityName",
+              c.goal_cents as "goalCents", c.raised_cents as "raisedCents",
+              c.currency, c.status, c.created_at as "createdAt"
+         from campaigns c join charities ch on ch.id = c.charity_id
+        order by c.created_at desc limit 500`
+    );
+    res.json({ campaigns: r.rows });
+  })
+);
+
+// POST /admin/organizations — create an organization (charity) from the console.
+// Admin-created orgs default to 'approved' (trusted). Shape matches a row of
+// GET /admin/organizations so the list can prepend it without a refetch.
+adminRouter.post(
+  "/admin/organizations",
+  asyncHandler(async (req, res) => {
+    const name = String(req.body?.name ?? "").trim();
+    if (!name) throw new HttpError(400, "name required");
+    const country = req.body?.country ? String(req.body.country).trim() : null;
+    const type = req.body?.type ? String(req.body.type).trim() : null;
+    const status = String(req.body?.status ?? "approved");
+    if (!["approved", "pending", "rejected"].includes(status)) {
+      throw new HttpError(400, "status must be approved, pending or rejected");
+    }
+    const r = await query(
+      `insert into charities (name, country, type, status, verified_at)
+         values ($1, $2, $3, $4, case when $4 = 'approved' then now() else null end)
+       returning id, name, country, type, status,
+                 stripe_account_id as "stripeAccountId",
+                 charges_enabled as "chargesEnabled",
+                 payouts_enabled as "payoutsEnabled",
+                 created_at as "appliedAt"`,
+      [name, country, type, status]
+    );
+    res.status(201).json({ ...r.rows[0], campaigns: 0, raisedCents: 0 });
+  })
+);
+
+// POST /admin/campaigns — create a campaign under a charity.
+adminRouter.post(
+  "/admin/campaigns",
+  asyncHandler(async (req, res) => {
+    const charityId = String(req.body?.charityId ?? "").trim();
+    const title = String(req.body?.title ?? "").trim();
+    const goalCents = Number(req.body?.goalCents);
+    if (!charityId) throw new HttpError(400, "charityId required");
+    if (!title) throw new HttpError(400, "title required");
+    if (!Number.isFinite(goalCents) || goalCents <= 0) {
+      throw new HttpError(400, "goalCents must be a positive number");
+    }
+    const story = req.body?.story ? String(req.body.story) : null;
+    const currency = String(req.body?.currency ?? "USD");
+    try {
+      const r = await query(
+        `insert into campaigns (charity_id, title, story, goal_cents, currency, status)
+           values ($1, $2, $3, $4, $5, 'active')
+         returning id, charity_id as "charityId", title,
+                   goal_cents as "goalCents", raised_cents as "raisedCents",
+                   currency, status, created_at as "createdAt"`,
+        [charityId, title, story, Math.round(goalCents), currency]
+      );
+      res.status(201).json(r.rows[0]);
+    } catch (e: any) {
+      // Unknown charity → foreign-key violation; surface as a clean 404.
+      if (e?.code === "23503") throw new HttpError(404, "charity not found");
+      throw e;
+    }
+  })
+);
+
 // POST /admin/organizations/:id/approve
 adminRouter.post(
   "/admin/organizations/:id/approve",
