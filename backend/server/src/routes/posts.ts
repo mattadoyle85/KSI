@@ -73,6 +73,30 @@ const POST_SELECT = `
     from posts p
     join users u on u.id = p.author_id`;
 
+// SQL visibility rules; $1 is always the viewer. Use them in any query that
+// returns members' posts, stories or profiles.
+
+/** User `u` is not suspended and neither side has blocked the other. */
+const USER_VISIBLE = `u.status <> 'suspended'
+  and not exists (select 1 from blocks b
+                   where (b.blocker_id = $1 and b.blocked_id = u.id)
+                      or (b.blocker_id = u.id and b.blocked_id = $1))`;
+
+/** Post `p` by author `u` is public, the viewer's own, or by someone they follow. */
+const POST_VISIBLE = `${USER_VISIBLE}
+  and (p.visibility = 'public'
+       or p.author_id = $1
+       or exists (select 1 from follows f where f.follower_id = $1 and f.followee_id = p.author_id))`;
+
+/** 404 unless the viewer may see the post, so a hidden post looks like a missing one. */
+async function assertPostVisible(viewerId: string, postId: string): Promise<void> {
+  const r = await query(
+    `select 1 from posts p join users u on u.id = p.author_id where p.id = $2 and ${POST_VISIBLE}`,
+    [viewerId, postId]
+  );
+  if (!r.rowCount) throw new HttpError(404, "post not found");
+}
+
 /** Attach ordered media (image carousel / video) to a set of posts. */
 async function mediaByPost(postIds: string[]): Promise<Map<string, { type: string; url: string; status: string }[]>> {
   const map = new Map<string, { type: string; url: string; status: string }[]>();
@@ -128,9 +152,7 @@ postsRouter.get(
   asyncHandler(async (req, res) => {
     const cursor = typeof req.query.cursor === "string" ? new Date(req.query.cursor) : null;
     const params: unknown[] = [req.user!.id];
-    let where = `where (p.visibility = 'public'
-                    or p.author_id = $1
-                    or p.author_id in (select followee_id from follows where follower_id = $1))`;
+    let where = `where ${POST_VISIBLE}`;
     if (cursor && !Number.isNaN(cursor.getTime())) {
       params.push(cursor);
       where += ` and p.created_at < $${params.length}`;
@@ -167,7 +189,7 @@ postsRouter.get(
               u.avatar_key as author_avatar_key, u.verified as author_verified,
               exists(select 1 from story_views v where v.story_id = s.id and v.viewer_id = $1) as seen
          from stories s join users u on u.id = s.author_id
-        where s.expires_at > now()
+        where s.expires_at > now() and ${USER_VISIBLE}
         order by s.author_id, s.created_at desc`,
       [req.user!.id]
     );
@@ -253,10 +275,10 @@ postsRouter.get(
       author_avatar_key: string | null;
       author_verified: boolean;
     }>(
-      `select id as author_id, name as author_name, handle as author_handle,
-              avatar_key as author_avatar_key, verified as author_verified
-         from users where id = $1`,
-      [authorId]
+      `select u.id as author_id, u.name as author_name, u.handle as author_handle,
+              u.avatar_key as author_avatar_key, u.verified as author_verified
+         from users u where u.id = $2 and ${USER_VISIBLE}`,
+      [req.user!.id, authorId]
     );
     if (!author.rowCount) throw new HttpError(404, "user not found");
 
@@ -344,7 +366,10 @@ postsRouter.get(
   "/posts/:id",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const r = await query<PostRow>(`${POST_SELECT} where p.id = $2`, [req.user!.id, req.params.id]);
+    const r = await query<PostRow>(`${POST_SELECT} where p.id = $2 and ${POST_VISIBLE}`, [
+      req.user!.id,
+      req.params.id,
+    ]);
     if (!r.rowCount) throw new HttpError(404, "post not found");
     res.json((await assemble(r.rows))[0]);
   })
@@ -371,6 +396,7 @@ postsRouter.post(
   "/posts/:id/like",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertPostVisible(req.user!.id, req.params.id);
     const out = await tx(async (client) => {
       const existing = await client.query(
         `select id from reactions where user_id = $1 and post_id = $2 and comment_id is null and type = 'like'`,
@@ -403,6 +429,7 @@ postsRouter.post(
   "/posts/:id/save",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertPostVisible(req.user!.id, req.params.id);
     const del = await query(`delete from saves where user_id = $1 and post_id = $2`, [req.user!.id, req.params.id]);
     if (del.rowCount) {
       res.json({ saved: false });
@@ -421,6 +448,7 @@ postsRouter.post(
   "/posts/:id/share",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertPostVisible(req.user!.id, req.params.id);
     const r = await query<{ share_count: number }>(
       `update posts set share_count = share_count + 1 where id = $1 returning share_count`,
       [req.params.id]
@@ -436,6 +464,7 @@ postsRouter.get(
   "/posts/:id/comments",
   requireAuth,
   asyncHandler(async (req, res) => {
+    await assertPostVisible(req.user!.id, req.params.id);
     const r = await query<{
       id: string;
       body: string;
@@ -465,9 +494,8 @@ postsRouter.post(
   asyncHandler(async (req, res) => {
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) throw new HttpError(400, "comment text required");
+    await assertPostVisible(req.user!.id, req.params.id);
     const created = await tx(async (client) => {
-      const exists = await client.query(`select 1 from posts where id = $1`, [req.params.id]);
-      if (!exists.rowCount) throw new HttpError(404, "post not found");
       const ins = await client.query<{ id: string; created_at: Date }>(
         `insert into comments (post_id, author_id, body) values ($1, $2, $3) returning id, created_at`,
         [req.params.id, req.user!.id, text]
@@ -511,10 +539,10 @@ postsRouter.get(
               (select count(*) from posts p where p.author_id = u.id) as posts,
               (select count(*) from follows f where f.followee_id = u.id) as followers,
               (select count(*) from follows f where f.follower_id = u.id) as following,
-              exists(select 1 from follows f where f.follower_id = $2 and f.followee_id = u.id) as is_following
+              exists(select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id) as is_following
          from users u
-        where u.id = $1 and u.status <> 'suspended'`,
-      [req.params.id, req.user!.id]
+        where u.id = $2 and ${USER_VISIBLE}`,
+      [req.user!.id, req.params.id]
     );
     if (!r.rowCount) throw new HttpError(404, "user not found");
     const u = r.rows[0];
@@ -539,7 +567,7 @@ postsRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const r = await query<PostRow>(
-      `${POST_SELECT} where p.author_id = $2 order by p.created_at desc limit 60`,
+      `${POST_SELECT} where p.author_id = $2 and ${POST_VISIBLE} order by p.created_at desc limit 60`,
       [req.user!.id, req.params.id]
     );
     const items = await assemble(r.rows);
