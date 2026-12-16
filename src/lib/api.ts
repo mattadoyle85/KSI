@@ -161,6 +161,7 @@ export const endpoints = {
   },
   payments: {
     stripeConnect: "/stripe-connect",
+    stripeConnectStatus: "/stripe-connect/status",
     payoutMethods: "/payouts/methods",
     withdrawalsBalance: "/withdrawals/balance",
     withdrawalsRequest: "/withdrawals/request",
