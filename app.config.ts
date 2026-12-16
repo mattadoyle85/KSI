@@ -117,6 +117,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     [
+      "expo-media-library",
+      {
+        photosPermission:
+          "This app shows your photos and videos so you can choose what to post.",
+        savePhotosPermission:
+          "This app saves photos and videos you create to your library.",
+        isAccessMediaLocationEnabled: false,
+      },
+    ],
+    [
       "expo-notifications",
       { color: "#1f7a4d", defaultChannel: "default", icon: "./assets/notification-icon.png" },
     ],

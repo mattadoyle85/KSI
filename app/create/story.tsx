@@ -21,6 +21,7 @@ import { pickMedia, type PickedMedia } from "@/features/create/upload";
 import { StoryBg } from "@/features/stories/StoryBg";
 import { addMyStory, STORY_GRADIENTS, STORY_TEXT_COLORS } from "@/features/stories/draft";
 import { publishStory } from "@/features/stories/publishStory";
+import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
 export default function CreateStory() {
   const insets = useSafeAreaInsets();
@@ -138,6 +139,11 @@ export default function CreateStory() {
 
         {/* Tool rows */}
         <View style={{ paddingBottom: insets.bottom + 10, gap: 14 }}>
+          {!editing && text.length === 0 ? (
+            <View style={{ alignItems: "center" }}>
+              <CreateModeSwitcher active="story" onDark />
+            </View>
+          ) : null}
           {/* Text colours (shown while typing) */}
           {editing || text.length > 0 ? (
             <View className="flex-row justify-center gap-3">
