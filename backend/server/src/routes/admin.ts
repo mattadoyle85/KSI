@@ -7,7 +7,10 @@ import { requireAuth, requireAdmin } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 
 export const adminRouter = Router();
-adminRouter.use(requireAuth, requireAdmin);
+// Gate by path: this router is mounted at the root, so a bare use() would also
+// apply to every router mounted after it and lock ordinary users out. Any admin
+// route added outside these prefixes needs its own entry here.
+adminRouter.use(["/admin", "/withdrawals/admin"], requireAuth, requireAdmin);
 
 // GET /admin/overview — platform counts for the dashboard.
 adminRouter.get(
