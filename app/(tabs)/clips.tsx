@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, FlatList, useWindowDimensions, type ViewToken } from "react-native";
+import { View, Text, Pressable, FlatList, useWindowDimensions, type GestureResponderEvent, type ViewToken } from "react-native";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -109,7 +109,10 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
       <View className="absolute right-3" style={{ bottom: insets.bottom + 110 }}>
         <ActionRail
           actions={[
-            { key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) },
+            // A clip has no campaign behind it, so only sample builds offer Give.
+            ...(env.sampleContent
+              ? [{ key: "give", icon: "give" as const, label: "Give", gold: true, onPress: (e: GestureResponderEvent) => give(`/give/${item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) }]
+              : []),
             { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: item.commentCount, onPress: () => router.push(`/comments/${item.id}`) },
             {

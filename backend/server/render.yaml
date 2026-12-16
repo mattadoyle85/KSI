@@ -23,12 +23,14 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: STRIPE_CONNECT_WEBHOOK_SECRET
+        sync: false
       - key: PLATFORM_FEE_BPS
         value: "500"
       - key: STRIPE_CONNECT_RETURN_URL
-        value: https://ksi-app-6ed14.web.app/connect/return
+        value: https://mattadoyle85.github.io/KSI/connect/return
       - key: STRIPE_CONNECT_REFRESH_URL
-        value: https://ksi-app-6ed14.web.app/connect/refresh
+        value: https://mattadoyle85.github.io/KSI/connect/refresh
       - key: FIREBASE_PROJECT_ID
         value: ksi-app-6ed14
       - key: FIREBASE_CLIENT_EMAIL
@@ -38,7 +40,7 @@ services:
       - key: FIREBASE_STORAGE_BUCKET
         value: ksi-app-6ed14.firebasestorage.app
       - key: APP_ORIGIN
-        value: https://ksi-app-6ed14.web.app
+        value: https://ksi-app-6ed14.web.app,https://mattadoyle85.github.io
       - key: ADMIN_EMAILS
         value: shawnleege@gmail.com,matt@buildarray.com
 

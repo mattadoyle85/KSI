@@ -41,7 +41,7 @@ export function FeedPost({ item, height }: { item: FeedItem; height: number }) {
       {/* Top scrim + author */}
       <View className="absolute top-0 left-0 right-0 pt-3 px-4 pb-6" style={{ backgroundColor: "rgba(0,0,0,0.25)" }}>
         <View className="flex-row items-center gap-3">
-          <Pressable onPress={() => router.push(`/u/${a.id}`)}>
+          <Pressable onPress={() => router.push(`/u/${a.id}`)} accessibilityRole="button" accessibilityLabel={`${a.name}, profile`}>
             <Avatar author={a} size={40} ring={a.isLive ? "gold" : "none"} />
           </Pressable>
           <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>

@@ -5,9 +5,14 @@ import { Router } from "express";
 import { query, tx } from "../db.js";
 import { requireAuth, requireAdmin } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
+import { env } from "../env.js";
+import { setPasswordForEmail } from "../firebase.js";
 
 export const adminRouter = Router();
-adminRouter.use(requireAuth, requireAdmin);
+// Gate by path: this router is mounted at the root, so a bare use() would also
+// apply to every router mounted after it and lock ordinary users out. Any admin
+// route added outside these prefixes needs its own entry here.
+adminRouter.use(["/admin", "/withdrawals/admin"], requireAuth, requireAdmin);
 
 // GET /admin/overview — platform counts for the dashboard.
 adminRouter.get(
@@ -85,6 +90,83 @@ adminRouter.get(
   })
 );
 
+// GET /admin/campaigns — every campaign with its charity, newest first. Amounts
+// stay in cents (bigint → string over the wire; the console converts). This is
+// the campaign visibility the admin console was missing.
+adminRouter.get(
+  "/admin/campaigns",
+  asyncHandler(async (_req, res) => {
+    const r = await query(
+      `select c.id, c.title, c.charity_id as "charityId", ch.name as "charityName",
+              c.goal_cents as "goalCents", c.raised_cents as "raisedCents",
+              c.currency, c.status, c.created_at as "createdAt"
+         from campaigns c join charities ch on ch.id = c.charity_id
+        order by c.created_at desc limit 500`
+    );
+    res.json({ campaigns: r.rows });
+  })
+);
+
+// POST /admin/organizations — create an organization (charity) from the console.
+// Admin-created orgs default to 'approved' (trusted). Shape matches a row of
+// GET /admin/organizations so the list can prepend it without a refetch.
+adminRouter.post(
+  "/admin/organizations",
+  asyncHandler(async (req, res) => {
+    const name = String(req.body?.name ?? "").trim();
+    if (!name) throw new HttpError(400, "name required");
+    const country = req.body?.country ? String(req.body.country).trim() : null;
+    const type = req.body?.type ? String(req.body.type).trim() : null;
+    const status = String(req.body?.status ?? "approved");
+    if (!["approved", "pending", "rejected"].includes(status)) {
+      throw new HttpError(400, "status must be approved, pending or rejected");
+    }
+    const r = await query(
+      `insert into charities (name, country, type, status, verified_at)
+         values ($1, $2, $3, $4, case when $4 = 'approved' then now() else null end)
+       returning id, name, country, type, status,
+                 stripe_account_id as "stripeAccountId",
+                 charges_enabled as "chargesEnabled",
+                 payouts_enabled as "payoutsEnabled",
+                 created_at as "appliedAt"`,
+      [name, country, type, status]
+    );
+    res.status(201).json({ ...r.rows[0], campaigns: 0, raisedCents: 0 });
+  })
+);
+
+// POST /admin/campaigns — create a campaign under a charity.
+adminRouter.post(
+  "/admin/campaigns",
+  asyncHandler(async (req, res) => {
+    const charityId = String(req.body?.charityId ?? "").trim();
+    const title = String(req.body?.title ?? "").trim();
+    const goalCents = Number(req.body?.goalCents);
+    if (!charityId) throw new HttpError(400, "charityId required");
+    if (!title) throw new HttpError(400, "title required");
+    if (!Number.isFinite(goalCents) || goalCents <= 0) {
+      throw new HttpError(400, "goalCents must be a positive number");
+    }
+    const story = req.body?.story ? String(req.body.story) : null;
+    const currency = String(req.body?.currency ?? "USD");
+    try {
+      const r = await query(
+        `insert into campaigns (charity_id, title, story, goal_cents, currency, status)
+           values ($1, $2, $3, $4, $5, 'active')
+         returning id, charity_id as "charityId", title,
+                   goal_cents as "goalCents", raised_cents as "raisedCents",
+                   currency, status, created_at as "createdAt"`,
+        [charityId, title, story, Math.round(goalCents), currency]
+      );
+      res.status(201).json(r.rows[0]);
+    } catch (e: any) {
+      // Unknown charity → foreign-key violation; surface as a clean 404.
+      if (e?.code === "23503") throw new HttpError(404, "charity not found");
+      throw e;
+    }
+  })
+);
+
 // POST /admin/organizations/:id/approve
 adminRouter.post(
   "/admin/organizations/:id/approve",
@@ -155,5 +237,25 @@ adminRouter.post(
     // NOTE: a full build would create a Stripe Transfer/Payout here, then the
     // webhook marks it 'paid'. Left as a follow-up to keep the scaffold safe.
     res.json(r.rows[0]);
+  })
+);
+
+// POST /admin/set-password  { email, password }
+// Set (or provision) an admin's Firebase login password directly — there's no
+// password-reset-email flow yet, so an admin sets it here. Restricted to the
+// configured admin accounts (ADMIN_EMAILS) so it can't be used to seize ordinary
+// user accounts. The account is marked email-verified so it can sign in at once.
+adminRouter.post(
+  "/admin/set-password",
+  asyncHandler(async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const password = String(req.body?.password ?? "");
+    if (!email) throw new HttpError(400, "email required");
+    if (password.length < 8) throw new HttpError(400, "password must be at least 8 characters");
+    if (!env.adminEmails.includes(email)) {
+      throw new HttpError(403, "passwords can only be set for admin accounts");
+    }
+    const { created } = await setPasswordForEmail(email, password);
+    res.json({ ok: true, email, created });
   })
 );

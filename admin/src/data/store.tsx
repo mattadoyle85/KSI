@@ -1,162 +1,230 @@
-// Live admin data, backed by Firestore (project ksi-app-6ed14).
-// Subscribes to the users / organizations / posts collections in real time, so
-// moderation actions and (eventually) real app writes show up without a refresh.
-// Demo data from sample.ts is used only to seed a confirmed-empty database.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+// Live admin data, backed by the KSI Postgres backend (same dataset as the app).
+// Reads GET /admin/{users,organizations,campaigns,posts} and writes through the
+// admin mutation endpoints. There's no realtime channel, so the console fetches
+// on mount and refetches after each mutation (and via the header Refresh button).
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, ApiError } from "@/lib/api";
 import {
-  collection,
-  doc,
-  onSnapshot,
-  updateDoc,
-  writeBatch,
-  runTransaction,
-  getCountFromServer,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import {
-  users as seedUsers,
-  organizations as seedOrgs,
-  posts as seedPosts,
   type User,
   type Organization,
   type Post,
-  type ReqStatus,
+  type Campaign,
+  type OrgStatus,
+  type StripeStatus,
 } from "@/data/sample";
+
+// ---- backend row shapes (as returned by /admin/*) ----
+type ApiUser = {
+  id: string; name: string | null; handle: string | null; email: string | null;
+  role: User["role"]; status: User["status"]; verified: boolean;
+  joined: string; posts: number;
+};
+type ApiOrg = {
+  id: string; name: string; country: string | null; type: string | null; status: OrgStatus;
+  stripeAccountId: string | null; chargesEnabled: boolean; payoutsEnabled: boolean;
+  appliedAt: string; campaigns: number; raisedCents: number | string;
+};
+type ApiCampaign = {
+  id: string; title: string; charityId: string; charityName: string;
+  goalCents: number | string; raisedCents: number | string; currency: string;
+  status: string; createdAt: string;
+};
+type ApiPost = {
+  id: string; caption: string | null; createdAt: string; likes: number; comments: number;
+  author: string | null; handle: string | null; reports: number;
+};
+
+// ---- mappers (backend row -> console type) ----
+function dateOnly(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso) : d.toISOString().slice(0, 10);
+}
+function deriveStripe(o: ApiOrg): StripeStatus {
+  if (o.chargesEnabled && o.payoutsEnabled) return "active";
+  if (o.stripeAccountId) return "onboarding";
+  return "none";
+}
+function mapUser(u: ApiUser): User {
+  return {
+    id: u.id,
+    name: u.name ?? "—",
+    handle: u.handle ?? "",
+    email: u.email ?? "",
+    role: u.role,
+    status: u.status,
+    verified: !!u.verified,
+    posts: Number(u.posts ?? 0),
+    joined: dateOnly(u.joined),
+  };
+}
+function mapOrg(o: ApiOrg): Organization {
+  return {
+    id: o.id,
+    name: o.name,
+    country: o.country ?? "",
+    type: o.type ?? "",
+    status: o.status,
+    stripe: deriveStripe(o),
+    raisedCents: Number(o.raisedCents ?? 0),
+    campaigns: Number(o.campaigns ?? 0),
+    appliedAt: dateOnly(o.appliedAt),
+    stripeAccountId: o.stripeAccountId,
+    chargesEnabled: !!o.chargesEnabled,
+    payoutsEnabled: !!o.payoutsEnabled,
+    // No Postgres source for Connect requirements yet → empty (the drawer hides them).
+    requirements: [],
+  };
+}
+function mapCampaign(c: ApiCampaign): Campaign {
+  return {
+    id: c.id,
+    title: c.title,
+    charityId: c.charityId,
+    charityName: c.charityName,
+    goalCents: Number(c.goalCents ?? 0),
+    raisedCents: Number(c.raisedCents ?? 0),
+    currency: c.currency || "USD",
+    status: c.status,
+    createdAt: dateOnly(c.createdAt),
+  };
+}
+function mapPost(p: ApiPost): Post {
+  return {
+    id: p.id,
+    author: p.author ?? "—",
+    handle: p.handle ?? "",
+    caption: p.caption ?? "",
+    image: "", // backend post rows carry no media URL here → neutral tile
+    likes: Number(p.likes ?? 0),
+    comments: Number(p.comments ?? 0),
+    reports: Number(p.reports ?? 0),
+    status: "live", // backend hard-deletes; a listed post is live
+    createdAt: dateOnly(p.createdAt),
+  };
+}
+
+export type CreateOrgInput = { name: string; country?: string; type?: string; status?: OrgStatus };
+export type CreateCampaignInput = {
+  charityId: string; title: string; goalCents: number; currency?: string; story?: string;
+};
 
 type AdminData = {
   users: User[];
   organizations: Organization[];
+  campaigns: Campaign[];
   posts: Post[];
   loading: boolean;
-  /** A collection subscription failed (e.g. permission denied); data is unreliable. */
+  /** A fetch failed (e.g. backend unreachable / unauthorized); data is unreliable. */
   error: string | null;
-  /** True once all collections have loaded with no error and all are empty. */
+  /** True once everything loaded cleanly and there's no data yet. */
   empty: boolean;
-  seeding: boolean;
-  seedError: string | null;
-  seedDemoData: () => Promise<void>;
+  refreshing: boolean;
+  refresh: () => Promise<void>;
+  // Org moderation (maps to approve/reject).
   updateOrg: (id: string, patch: Partial<Organization>) => Promise<void>;
+  // Kept for the Organizations drawer's interface; requirements aren't in Postgres yet.
   completeRequirement: (id: string, label: string) => Promise<void>;
+  // Post moderation (removed -> hard delete; keep/restore aren't persisted server-side).
   updatePost: (id: string, patch: Partial<Post>) => Promise<void>;
+  createOrg: (input: CreateOrgInput) => Promise<void>;
+  createCampaign: (input: CreateCampaignInput) => Promise<void>;
 };
 
 const Ctx = createContext<AdminData | null>(null);
 
-function useCollection<T extends { id: string }>(
-  name: string,
-): { rows: T[]; loaded: boolean; error: string | null } {
-  const [rows, setRows] = useState<T[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const unsub = onSnapshot(
-      collection(db, name),
-      (snap) => {
-        setRows(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })));
-        setError(null);
-        setLoaded(true);
-      },
-      (err) => {
-        console.error(`[store] ${name} subscription error`, err);
-        setError(err instanceof Error ? err.message : `Could not load ${name}.`);
-        setLoaded(true);
-      },
-    );
-    return unsub;
-  }, [name]);
-  return { rows, loaded, error };
-}
-
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { rows: users, loaded: uLoaded, error: uErr } = useCollection<User>("users");
-  const { rows: organizations, loaded: oLoaded, error: oErr } = useCollection<Organization>("organizations");
-  const { rows: posts, loaded: pLoaded, error: pErr } = useCollection<Post>("posts");
+  const [users, setUsers] = useState<User[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
-  const [seeding, setSeeding] = useState(false);
-  const [seedError, setSeedError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      const [u, o, c, p] = await Promise.all([
+        api.get<{ users: ApiUser[] }>("/admin/users"),
+        api.get<{ organizations: ApiOrg[] }>("/admin/organizations"),
+        api.get<{ campaigns: ApiCampaign[] }>("/admin/campaigns"),
+        api.get<{ posts: ApiPost[] }>("/admin/posts"),
+      ]);
+      setUsers(u.users.map(mapUser));
+      setOrganizations(o.organizations.map(mapOrg));
+      setCampaigns(c.campaigns.map(mapCampaign));
+      setPosts(p.posts.map(mapPost));
+      setLoaded(true);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not load data from the backend.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-  const loading = !uLoaded || !oLoaded || !pLoaded;
-  const error = uErr || oErr || pErr || null;
-  // Only "empty" when every collection loaded cleanly (no error) and is empty.
-  const empty = !loading && !error && users.length === 0 && organizations.length === 0 && posts.length === 0;
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const value = useMemo<AdminData>(() => {
-    const seedDemoData = async () => {
-      setSeeding(true);
-      setSeedError(null);
-      try {
-        // Confirm emptiness against the SERVER (not a possibly-stale offline cache)
-        // so seeding can't overwrite real data that a cached snapshot didn't show.
-        const counts = await Promise.all([
-          getCountFromServer(collection(db, "users")),
-          getCountFromServer(collection(db, "organizations")),
-          getCountFromServer(collection(db, "posts")),
-        ]);
-        if (counts.some((c) => c.data().count > 0)) {
-          setSeedError("The database already has data — seeding was cancelled so nothing is overwritten.");
-          return;
-        }
-        const batch = writeBatch(db);
-        for (const u of seedUsers) batch.set(doc(db, "users", u.id), u);
-        for (const o of seedOrgs) batch.set(doc(db, "organizations", o.id), o);
-        for (const p of seedPosts) batch.set(doc(db, "posts", p.id), p);
-        await batch.commit();
-      } catch (e) {
-        setSeedError(e instanceof Error ? e.message : "Failed to seed data.");
-      } finally {
-        setSeeding(false);
-      }
-    };
-
     const updateOrg = async (id: string, patch: Partial<Organization>) => {
-      await updateDoc(doc(db, "organizations", id), patch);
+      if (patch.status === "approved") await api.post(`/admin/organizations/${id}/approve`);
+      else if (patch.status === "rejected") await api.post(`/admin/organizations/${id}/reject`);
+      else return; // other fields (e.g. derived stripe) aren't independently writable
+      await load();
     };
 
-    // Read-modify-write the requirements array atomically, so concurrent moderator
-    // edits can't clobber one another or persist stale funding state.
-    const completeRequirement = async (id: string, label: string) => {
-      await runTransaction(db, async (tx) => {
-        const ref = doc(db, "organizations", id);
-        const snap = await tx.get(ref);
-        if (!snap.exists()) return;
-        const o = snap.data() as Organization;
-        const requirements = (o.requirements ?? []).map((r) =>
-          r.label === label ? { ...r, status: "complete" as ReqStatus } : r,
-        );
-        const allDone = requirements.every((r) => r.status === "complete");
-        tx.update(ref, {
-          requirements,
-          ...(allDone && o.status === "approved"
-            ? { payoutsEnabled: true, chargesEnabled: true, stripe: "active", disabledReason: "" }
-            : {}),
-        });
-      });
-    };
+    // Connect requirements aren't modeled in Postgres yet; no-op keeps the drawer's API.
+    const completeRequirement = async () => {};
 
     const updatePost = async (id: string, patch: Partial<Post>) => {
-      await updateDoc(doc(db, "posts", id), patch);
+      if (patch.status === "removed") {
+        await api.del(`/admin/posts/${id}`);
+        await load();
+      }
+      // keep (reports:0) / restore (status:live) have no backend endpoint yet.
     };
 
-    // Sort for stable display (Firestore returns by document id otherwise).
+    const createOrg = async (input: CreateOrgInput) => {
+      await api.post("/admin/organizations", input);
+      await load();
+    };
+
+    const createCampaign = async (input: CreateCampaignInput) => {
+      await api.post("/admin/campaigns", input);
+      await load();
+    };
+
+    const empty =
+      loaded && !error && users.length === 0 && organizations.length === 0 && campaigns.length === 0 && posts.length === 0;
+
+    // Stable display order (newest first) regardless of backend ordering.
     const byJoined = [...users].sort((a, b) => (a.joined < b.joined ? 1 : -1));
     const byApplied = [...organizations].sort((a, b) => (a.appliedAt < b.appliedAt ? 1 : -1));
-    const byCreated = [...posts].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const byCreatedC = [...campaigns].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const byCreatedP = [...posts].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
     return {
       users: byJoined,
       organizations: byApplied,
-      posts: byCreated,
+      campaigns: byCreatedC,
+      posts: byCreatedP,
       loading,
       error,
       empty,
-      seeding,
-      seedError,
-      seedDemoData,
+      refreshing,
+      refresh: load,
       updateOrg,
       completeRequirement,
       updatePost,
+      createOrg,
+      createCampaign,
     };
-  }, [users, organizations, posts, loading, error, empty, seeding, seedError]);
+  }, [users, organizations, campaigns, posts, loading, error, refreshing, loaded, load]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

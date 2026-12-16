@@ -122,7 +122,7 @@ export function PostMenuSheet({
 
         <View style={{ paddingTop: 4 }}>
           {rows.map((r, i) => {
-            const color = r.danger ? colors.danger : tc.foreground;
+            const color = r.danger ? tc.danger : tc.foreground;
             return (
               <Pressable
                 key={r.key}

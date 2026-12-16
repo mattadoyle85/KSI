@@ -64,6 +64,9 @@ function RootNavigator() {
       {/* Reachable whether signed in or not (e.g. "Representing a charity?") */}
       <Stack.Screen name="organisations/index" />
       <Stack.Screen name="organisations/apply" />
+      {/* Stripe returns here, often in a browser that isn't signed in */}
+      <Stack.Screen name="connect/return" />
+      <Stack.Screen name="connect/refresh" />
     </Stack>
   );
 }

@@ -16,6 +16,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Why a screen has nothing to show: the viewer must sign in, or the load failed. */
+export type LoadError = "signin" | "failed";
+export const loadErrorOf = (e: unknown): LoadError =>
+  e instanceof ApiError && e.status === 401 ? "signin" : "failed";
+
 /**
  * Baked-snapshot resolver (public demo, no live server). GET requests resolve
  * from static JSON captured off the real seeded backend; anything not captured
@@ -161,6 +166,7 @@ export const endpoints = {
   },
   payments: {
     stripeConnect: "/stripe-connect",
+    stripeConnectStatus: "/stripe-connect/status",
     payoutMethods: "/payouts/methods",
     withdrawalsBalance: "/withdrawals/balance",
     withdrawalsRequest: "/withdrawals/request",

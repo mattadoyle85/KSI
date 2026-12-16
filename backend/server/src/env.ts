@@ -18,7 +18,9 @@ function normalizeKey(v: string): string {
 
 export const env = {
   port: Number(process.env.PORT ?? 4000),
-  appOrigins: optional("APP_ORIGIN", "http://localhost:8081")
+  // Expo web dev (:8081) + admin console Vite dev (:5173). Production origins
+  // (the deployed app + admin console) are supplied via APP_ORIGIN (comma-sep).
+  appOrigins: optional("APP_ORIGIN", "http://localhost:8081,http://localhost:5173")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
@@ -31,6 +33,9 @@ export const env = {
   // the Customer with it). Should match what @stripe/stripe-react-native expects;
   // overridable if the SDK bumps it.
   stripeApiVersion: optional("STRIPE_API_VERSION", "2024-06-20"),
+  // Signing secret of the second Stripe endpoint, the one that listens to
+  // connected accounts (account.updated). Optional so the server boots without it.
+  stripeConnectWebhookSecret: optional("STRIPE_CONNECT_WEBHOOK_SECRET", ""),
   platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "500")),
   connectReturnUrl: optional("STRIPE_CONNECT_RETURN_URL", "https://ksi-app-6ed14.web.app/connect/return"),
   connectRefreshUrl: optional("STRIPE_CONNECT_REFRESH_URL", "https://ksi-app-6ed14.web.app/connect/refresh"),

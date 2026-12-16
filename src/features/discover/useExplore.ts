@@ -3,19 +3,20 @@
  * paginated for endless scroll. Accumulates pages and exposes loadMore/hasMore.
  * Tolerates both the paginated shape ({ items, nextCursor }) and a plain array
  * (e.g. the static demo snapshot), treating the array as a single final page.
- * Returns items = null when there's no backend, so the caller shows sample tiles.
+ * Returns items = null while loading, on failure, or when there's no backend.
  */
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError, loadErrorOf, type LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
 import type { PostItem } from "@/features/feed/types";
 
 type ExploreResponse = { items: PostItem[]; nextCursor?: string | null };
 
 export function useExplore() {
-  const [items, setItems] = useState<PostItem[] | null>(null); // null => caller uses sample tiles
+  const [items, setItems] = useState<PostItem[] | null>(null); // null => nothing loaded
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(env.hasBackend);
+  const [error, setError] = useState<LoadError | null>(null);
   const [done, setDone] = useState(false);
 
   const fetchPage = useCallback(async (cur: string | null) => {
@@ -40,8 +41,12 @@ export function useExplore() {
         setCursor(next);
         setDone(!next);
       })
-      .catch(() => {
-        if (active) setDone(true);
+      .catch((e) => {
+        if (!active) return;
+        setDone(true);
+        // A server without the explore endpoint simply has nothing to explore.
+        if (e instanceof ApiError && e.status === 404) return;
+        setError(loadErrorOf(e));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -64,5 +69,5 @@ export function useExplore() {
       .finally(() => setLoading(false));
   }, [cursor, loading, done, fetchPage]);
 
-  return { items, loadMore, loading, hasMore: !done && !!cursor };
+  return { items, loadMore, loading, error, hasMore: !done && !!cursor };
 }

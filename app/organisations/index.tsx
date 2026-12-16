@@ -31,7 +31,7 @@ function Step({ n, title, body }: { n: number; title: string; body: string }) {
   return (
     <View className="flex-row gap-4 py-4 border-t border-border">
       <View className="w-10 h-10 rounded-full items-center justify-center" style={{ backgroundColor: "rgba(52,211,153,0.12)" }}>
-        <Text className="font-bold" style={{ color: colors.brand.bright }}>{n}</Text>
+        <Text className="font-bold text-accentText">{n}</Text>
       </View>
       <View className="flex-1 gap-1">
         <Text className="font-semibold text-foreground">{title}</Text>
@@ -51,7 +51,7 @@ export default function ForOrganisations() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
         <Text className="font-display text-2xl text-foreground">For organisations</Text>
@@ -71,7 +71,7 @@ export default function ForOrganisations() {
               <Text className="font-semibold text-foreground">Apply now</Text>
             </Pressable>
             <Pressable className="flex-row items-center gap-1 px-2 py-3" onPress={() => router.push("/organisations/dashboard")}>
-              <Text className="font-semibold" style={{ color: colors.brand.bright }}>Your organisation</Text>
+              <Text className="font-semibold text-accentText">Your organisation</Text>
               <AppIcon name="chevron" size={16} color={colors.brand.bright} />
             </Pressable>
           </View>
@@ -96,13 +96,13 @@ export default function ForOrganisations() {
           <Need>The organisation's legal name, and its tax ID or charity registration number (an EIN in the US).</Need>
           <Need>What kind of organisation it is, and the country it is registered in.</Need>
           <Need>Its registered address and its mission statement.</Need>
-          <Need>A registration document: an IRS determination letter, a charity register entry or a certificate of registration, as a PDF or a photo up to 5MB.</Need>
+          <Need>A registration document: an IRS determination letter, a charity register entry or a certificate of registration. Keep it ready for the reviewer.</Need>
           <Need>A contact email for the review. It is not shown publicly.</Need>
         </View>
 
         <Heading>How it works</Heading>
         <View className="mt-1">
-          <Step n={1} title="Apply in the app" body="Fill in the application and attach your registration document. Applying takes a few minutes." />
+          <Step n={1} title="Apply in the app" body="Fill in the application and keep your registration document ready for the reviewer. Applying takes a few minutes." />
           <Step n={2} title="A person reviews it" body="Someone at KSI reads every application, and every organisation is screened against international sanctions lists. It usually takes a day or two." />
           <Step n={3} title="Write a campaign" body="Once you are approved you get the verified badge. Each campaign is reviewed before it can take a gift." />
           <Step n={4} title="Get paid" body="Payouts go through Stripe, which verifies the organisation's identity and bank account first. An admin at KSI approves each payout before any money moves." />
@@ -123,7 +123,7 @@ export default function ForOrganisations() {
           </Pressable>
           <Text className="text-sm text-muted">
             Questions first? Write to{" "}
-            <Text style={{ color: colors.brand.bright }}>trust@kingdomseedinternational.org</Text>.
+            <Text className="text-accentText">trust@kingdomseedinternational.org</Text>.
           </Text>
         </View>
       </ScrollView>

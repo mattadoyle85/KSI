@@ -94,14 +94,14 @@ export default function CreateStory() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {/* Top bar */}
         <View className="flex-row items-center justify-between px-3" style={{ paddingTop: insets.top + 6 }}>
-          <Pressable hitSlop={10} onPress={() => router.back()} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+          <Pressable hitSlop={10} onPress={() => router.back()} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Close">
             <AppIcon name="close" size={24} color="#fff" />
           </Pressable>
           <View className="flex-row gap-2">
             <Pressable hitSlop={10} onPress={focusText} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
               <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
             </Pressable>
-            <Pressable hitSlop={10} onPress={addMedia} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+            <Pressable hitSlop={10} onPress={addMedia} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Add media">
               <AppIcon name="image" size={22} color="#fff" />
             </Pressable>
           </View>

@@ -1,18 +1,22 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ScrollView, FlatList } from "react-native";
+import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { EmptyState, SignInPrompt } from "@/components/EmptyState";
+import type { LoadError } from "@/lib/api";
+import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { colorFromId, compact, money } from "@/lib/format";
 import { sampleTiles, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
-import { useCampaignList } from "@/features/give/useCampaigns";
+import { useCampaigns } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
 import { useCharities } from "@/features/give/useCharities";
 import { useSearch } from "@/features/discover/useSearch";
+import type { IconName } from "@/components/icons";
 import { useExplore } from "@/features/discover/useExplore";
 import { MasonryGrid, type MasonryTile } from "@/features/discover/MasonryGrid";
 
@@ -26,9 +30,18 @@ function ratioFor(id: string): number {
   return TILE_RATIOS[h % TILE_RATIOS.length];
 }
 
+/** A live list with nothing in it: loading, needs sign-in, failed, or truly empty. */
+function NothingHere({ loading, error, icon, empty }: { loading: boolean; error: LoadError | null; icon: IconName; empty: string }) {
+  if (loading) return <ActivityIndicator color={colors.brand.bright} style={{ marginTop: 64 }} />;
+  if (error === "signin") return <SignInPrompt icon={icon} title="Sign in to see this" />;
+  if (error) return <EmptyState icon={icon} title="Couldn't load this" body="Check your connection and try again." />;
+  return <EmptyState icon={icon} title={empty} />;
+}
+
 function PostsGrid() {
-  const { items, loadMore, loading, hasMore } = useExplore();
+  const { items, loadMore, loading, error, hasMore } = useExplore();
   const live = !!items && items.length > 0;
+  if (!live && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="grid" empty="No posts yet" />;
   const tiles: MasonryTile[] = live
     ? items!.map((p) => ({
         key: p.id,
@@ -49,7 +62,8 @@ function PostsGrid() {
 }
 
 function CampaignsList() {
-  const live = useCampaignList();
+  const { campaigns: live, loading, error } = useCampaigns();
+  if (!live?.length && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="give" empty="No campaigns yet" />;
   const campaigns = live ?? [sampleCampaign("camp-6"), sampleCampaign("camp-77")];
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110, gap: 12 }} showsVerticalScrollIndicator={false}>
@@ -62,7 +76,7 @@ function CampaignsList() {
             <View className="h-1.5 rounded-full bg-border overflow-hidden mt-1">
               <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
             </View>
-            <Text className="text-sm"><Text className="font-semibold text-gold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+            <Text className="text-sm"><Text className="font-semibold text-money">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
           </Pressable>
         );
       })}
@@ -71,7 +85,8 @@ function CampaignsList() {
 }
 
 function CharitiesList() {
-  const live = useCharities();
+  const { charities: live, loading, error } = useCharities();
+  if (!live?.length && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="verified" empty="No charities yet" />;
   const data = live
     ? live.map((c) => ({ id: c.id, name: c.name, handle: c.id, verified: c.verified, subtitle: c.mission ?? c.country ?? "Verified charity", real: true }))
     : sampleCharities.map((c) => ({ ...c, subtitle: `${compact(c.followers)} followers`, real: false }));
@@ -110,7 +125,8 @@ const SAMPLE_STREAMS = [
 ];
 
 function StreamsGrid() {
-  const liveStreams = useLiveStreams();
+  const { streams: liveStreams, loading, error } = useLiveStreams();
+  if (!liveStreams?.length && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="live" empty="No one is live right now" />;
   const streams =
     liveStreams && liveStreams.length > 0
       ? liveStreams.map((s) => ({ id: s.id, title: s.title, host: s.host.name, viewers: s.viewers }))
@@ -194,7 +210,7 @@ function SearchResults({ query }: { query: string }) {
         return (
           <Pressable key={c.id} className="px-4 py-2.5" onPress={() => router.push(`/campaign/${c.id}`)}>
             <Text className="font-semibold text-foreground" numberOfLines={1}>{c.title}</Text>
-            <Text className="text-sm"><Text className="text-gold font-semibold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+            <Text className="text-sm"><Text className="text-money font-semibold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
           </Pressable>
         );
       })}

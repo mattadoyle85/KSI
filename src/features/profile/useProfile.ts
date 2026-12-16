@@ -1,6 +1,7 @@
 /**
  * Profile data hook. Reads a user's profile + posts from the backend when one
- * is configured and handles following; falls back to sample content otherwise.
+ * is configured and handles following. Only a no-backend build uses sample
+ * content; a live build has a null profile until (unless) the real one loads.
  */
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
@@ -25,7 +26,8 @@ type ApiProfile = {
 type ApiPost = { id: string; imageUrl: string | null };
 
 export function useProfile(profileId: string, isOwn: boolean) {
-  const [profile, setProfile] = useState<Profile>(() => sampleProfile(profileId, isOwn));
+  const [profile, setProfile] = useState<Profile | null>(() => (env.sampleContent ? sampleProfile(profileId, isOwn) : null));
+  const [loading, setLoading] = useState(env.hasBackend);
   const [following, setFollowing] = useState(false);
   const [live, setLive] = useState(false);
 
@@ -61,7 +63,9 @@ export function useProfile(profileId: string, isOwn: boolean) {
           setFollowing(p.isFollowing);
           setLive(true);
         } catch {
-          // keep sample fallback
+          // keep whatever is showing (the sample, in a no-backend build)
+        } finally {
+          if (active) setLoading(false);
         }
       })();
       return () => {
@@ -71,21 +75,23 @@ export function useProfile(profileId: string, isOwn: boolean) {
   );
 
   const toggleFollow = useCallback(async () => {
+    const bumpFollowers = (by: number) =>
+      setProfile((prev) => prev && { ...prev, followers: Math.max(0, prev.followers + by) });
     const next = !following;
     setFollowing(next); // optimistic
-    setProfile((prev) => ({ ...prev, followers: Math.max(0, prev.followers + (next ? 1 : -1)) }));
+    bumpFollowers(next ? 1 : -1);
     if (live) {
       try {
         const r = await api.post<{ following: boolean; followers: number }>(`/users/${profileId}/follow`);
         setFollowing(r.following);
-        setProfile((prev) => ({ ...prev, followers: r.followers }));
+        setProfile((prev) => prev && { ...prev, followers: r.followers });
       } catch {
         // revert on failure
         setFollowing(!next);
-        setProfile((prev) => ({ ...prev, followers: Math.max(0, prev.followers + (next ? -1 : 1)) }));
+        bumpFollowers(next ? -1 : 1);
       }
     }
   }, [following, live, profileId]);
 
-  return { profile, following, toggleFollow };
+  return { profile, loading, following, toggleFollow };
 }
