@@ -308,13 +308,13 @@ export function PostCard({ item }: { item: FeedItem }) {
         <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
         <SaveButton saved={saved} onPress={toggleSave} />
         <View className="flex-1" />
-        <Pressable
+        {campaignId || env.sampleContent ? <Pressable
           className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
           onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         >
           <AppIcon name="heart" size={16} color="#0a1410" filled />
           <Text className="text-brand-deep font-bold">Give</Text>
-        </Pressable>
+        </Pressable> : null}
       </View>
 
       {/* Caption + comments preview */}

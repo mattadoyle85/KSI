@@ -7,6 +7,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money, compact, colorFromId } from "@/lib/format";
 import { useCampaign } from "@/features/give/useCampaigns";
+import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { GoalLiquid } from "@/features/give/GoalLiquid";
 import { confirmReport } from "@/features/social/report";
 
@@ -17,7 +18,8 @@ export default function CampaignDetail() {
   const { id, thanks } = useLocalSearchParams<{ id: string; thanks?: string }>();
   const campaignId = id ?? "camp";
   const insets = useSafeAreaInsets();
-  const { campaign: c } = useCampaign(campaignId);
+  const { campaign: c, loading } = useCampaign(campaignId);
+  if (!c) return <CampaignMissing loading={loading} />;
   const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
 
   return (

@@ -10,7 +10,7 @@ import { sampleFeed } from "@/features/feed/sampleFeed";
 import { COMMENTS, type Comment } from "./sample";
 
 export function useComments(postId: string) {
-  const [post, setPost] = useState<FeedItem | undefined>(() => sampleFeed.find((f) => f.id === postId));
+  const [post, setPost] = useState<FeedItem | undefined>(() => (env.sampleContent ? sampleFeed.find((f) => f.id === postId) : undefined));
   const [comments, setComments] = useState<Comment[]>(env.hasBackend ? [] : COMMENTS[postId] ?? []);
   const [loading, setLoading] = useState(env.hasBackend);
 

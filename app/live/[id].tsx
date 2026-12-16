@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, KeyboardAvoidingView, Platform, type GestureResponderEvent } from "react-native";
+import { ActivityIndicator, Pressable, Text, View, KeyboardAvoidingView, Platform, type GestureResponderEvent } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,24 +11,46 @@ import { HeartButton } from "@/features/feed/HeartButton";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useLiveChat } from "@/features/live/useLiveChat";
 import { useStream } from "@/features/live/useStream";
+import { env } from "@/lib/env";
 
 export default function LiveRoom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const streamId = id ?? "live";
   const insets = useSafeAreaInsets();
   const { messages, viewers: liveViewers, send } = useLiveChat(streamId);
-  const { stream } = useStream(streamId);
+  const { stream, loading, error } = useStream(streamId);
   // Prefer the realtime presence count once we have it; fall back to the
   // stream's reported viewers.
-  const viewers = liveViewers || stream.viewers;
+  const viewers = liveViewers || (stream?.viewers ?? 0);
   // Stream reactions are a local tally (no per-post persistence for a live room).
   const give = useGiveSwoop();
   const [liked, setLiked] = useState(false);
-  const [reactions, setReactions] = useState(1240);
+  const [reactions, setReactions] = useState(env.sampleContent ? 1240 : 0);
   const react = () => {
     setReactions((n) => n + (liked ? -1 : 1));
     setLiked((v) => !v);
   };
+
+  if (!stream) {
+    return (
+      <View className="flex-1 bg-black items-center justify-center px-8 gap-4">
+        {loading ? (
+          <ActivityIndicator color="#ffffff" />
+        ) : (
+          <>
+            <Text className="text-white font-semibold text-lg text-center">{error === "signin" ? "Sign in to watch this stream" : "This stream isn't available"}</Text>
+            <Pressable
+              className="px-6 py-2.5 rounded-full border border-white/20"
+              accessibilityRole="button"
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            >
+              <Text className="text-white font-semibold">Close</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    );
+  }
 
   const onGive = (e: GestureResponderEvent) => {
     if (stream.campaignId) give(`/give/${stream.campaignId}?stream=${streamId}`, e.nativeEvent.pageX, e.nativeEvent.pageY);

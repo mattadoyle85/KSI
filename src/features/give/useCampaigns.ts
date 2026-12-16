@@ -4,7 +4,7 @@
  * bundled sample content so the UI still renders in a no-backend build.
  */
 import { useEffect, useState } from "react";
-import { api, endpoints } from "@/lib/api";
+import { api, endpoints, loadErrorOf, type LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
 import type { Campaign } from "./types";
 import { sampleCampaign } from "./sampleCampaigns";
@@ -38,11 +38,11 @@ function normalize(c: ApiCampaign): Campaign {
 
 /**
  * Resolve one campaign by id. `live` is true only when the record came from the
- * backend (so callers know a real donation can be posted). Unknown ids — e.g. a
- * post id passed from a feed "Give" pill — fall back to sample content.
+ * backend (so callers know a real donation can be posted). An unknown id gives
+ * null in a live build, and sample content in a no-backend build.
  */
 export function useCampaign(id: string) {
-  const [campaign, setCampaign] = useState<Campaign>(() => sampleCampaign(id));
+  const [campaign, setCampaign] = useState<Campaign | null>(() => (env.sampleContent ? sampleCampaign(id) : null));
   const [loading, setLoading] = useState<boolean>(env.hasBackend);
   const [live, setLive] = useState<boolean>(false);
 
@@ -53,6 +53,8 @@ export function useCampaign(id: string) {
       return;
     }
     setLoading(true);
+    setLive(false);
+    if (!env.sampleContent) setCampaign(null); // never show the previous id's campaign
     (async () => {
       try {
         const c = await api.get<ApiCampaign>(endpoints.campaigns.byId(id));
@@ -61,7 +63,7 @@ export function useCampaign(id: string) {
           setLive(true);
         }
       } catch {
-        // keep the sample fallback (e.g. a post id that isn't a campaign)
+        // unknown id: stays null (live) or on the sample (no backend)
       } finally {
         if (active) setLoading(false);
       }
@@ -74,9 +76,11 @@ export function useCampaign(id: string) {
   return { campaign, loading, live };
 }
 
-/** Active campaigns from the backend, or null when there's no backend (use samples). */
-export function useCampaignList() {
+/** Active campaigns, or null when there are none to show yet (loading, failed, or no backend). */
+export function useCampaigns() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
+  const [loading, setLoading] = useState(env.hasBackend);
 
   useEffect(() => {
     let active = true;
@@ -85,8 +89,13 @@ export function useCampaignList() {
       try {
         const list = await api.get<ApiCampaign[]>("/campaigns");
         if (active) setCampaigns(list.map(normalize));
-      } catch {
-        if (active) setCampaigns(null);
+      } catch (e) {
+        if (active) {
+          setCampaigns(null);
+          setError(loadErrorOf(e));
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -94,7 +103,12 @@ export function useCampaignList() {
     };
   }, []);
 
-  return campaigns;
+  return { campaigns, loading, error };
+}
+
+/** Just the list, for callers that don't tell loading from failed. */
+export function useCampaignList() {
+  return useCampaigns().campaigns;
 }
 
 export type DonateResult = {
