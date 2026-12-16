@@ -107,6 +107,10 @@ export function describeSubmitError(e: unknown): SubmitError {
     if (e.status === 403) {
       return { message: "This account can't submit an application. Write to trust@kingdomseedinternational.org if you think that's wrong.", needsSignIn: false };
     }
+    // The only conflict the server reports: one approved charity per account.
+    if (e.status === 409) {
+      return { message: "This account already runs an approved organisation, so this application wasn't submitted. Write to trust@kingdomseedinternational.org if you need to add another.", needsSignIn: false };
+    }
     if (e.status >= 400 && e.status < 500) {
       return { message: `The application wasn't accepted${typeof detail === "string" ? `: ${detail}` : ""}. Check your details and try again.`, needsSignIn: false };
     }
