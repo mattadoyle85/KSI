@@ -1,10 +1,11 @@
 /**
- * Home-feed data hook. Tries the real API; if there's no backend yet (or the
- * request fails) it falls back to sample data so the screen is always usable
- * during development. `usingSampleData` lets the UI show a small notice.
+ * Home-feed data hook. Reads the real API. A build with no backend falls back to
+ * sample data so the screen is usable during development; a live build reports
+ * `error` instead and never shows sample posts.
  */
 import { useCallback, useEffect, useState } from "react";
-import { api, endpoints } from "@/lib/api";
+import { api, endpoints, loadErrorOf, type LoadError } from "@/lib/api";
+import { env } from "@/lib/env";
 import type { FeedItem, Story } from "./types";
 import { sampleFeed, sampleStories } from "./sampleFeed";
 
@@ -16,6 +17,8 @@ type State = {
   loading: boolean;
   refreshing: boolean;
   usingSampleData: boolean;
+  /** Why a live build has no feed: "signin" when the viewer has no account session. */
+  error: LoadError | null;
   nextCursor: string | null;
   loadingMore: boolean;
 };
@@ -26,6 +29,7 @@ const initial: State = {
   loading: true,
   refreshing: false,
   usingSampleData: false,
+  error: null,
   nextCursor: null,
   loadingMore: false,
 };
@@ -50,10 +54,17 @@ export function useFeed() {
         loading: false,
         refreshing: false,
         usingSampleData: false,
+        error: null,
         nextCursor: feed.nextCursor ?? null,
         loadingMore: false,
       });
-    } catch {
+    } catch (e) {
+      if (!env.sampleContent) {
+        const error = loadErrorOf(e);
+        // Keep any real posts already on screen if a refresh fails.
+        setState((s) => ({ ...s, loading: false, refreshing: false, error }));
+        return;
+      }
       // No backend yet — show sample data so the screen is demonstrable.
       setState({
         items: sampleFeed,
@@ -61,6 +72,7 @@ export function useFeed() {
         loading: false,
         refreshing: false,
         usingSampleData: true,
+        error: null,
         nextCursor: null,
         loadingMore: false,
       });

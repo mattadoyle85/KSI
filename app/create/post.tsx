@@ -169,8 +169,8 @@ export default function CreatePost() {
           </View>
         ) : null}
 
-        {/* Attach campaign */}
-        <Pressable
+        {/* Attach campaign: a mock-up only (posts can't carry a campaign yet) */}
+        {env.sampleContent ? <Pressable
           className="flex-row items-center gap-3 border-t border-b border-border py-4"
           onPress={() => setCampaign((c) => (c ? null : "camp-6"))}
         >
@@ -188,7 +188,7 @@ export default function CreatePost() {
           ) : (
             <AppIcon name="chevron" size={18} color={tc.muted} />
           )}
-        </Pressable>
+        </Pressable> : null}
 
         {/* Audience */}
         <Pressable

@@ -10,6 +10,7 @@ import { money } from "@/lib/format";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
 import { processingFee } from "@/features/give/types";
 import { useCampaign, donate } from "@/features/give/useCampaigns";
+import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { confirmDonation } from "@/features/give/payments";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -19,7 +20,7 @@ export default function GiveSheet() {
   const { campaign, stream } = useLocalSearchParams<{ campaign: string; stream?: string }>();
   const campaignId = campaign ?? "camp";
   const insets = useSafeAreaInsets();
-  const { campaign: c, live } = useCampaign(campaignId);
+  const { campaign: c, live, loading } = useCampaign(campaignId);
 
   const [amount, setAmount] = useState<number>(25);
   const [custom, setCustom] = useState(false);
@@ -32,6 +33,8 @@ export default function GiveSheet() {
   const gift = custom ? Math.max(0, parseFloat(customText) || 0) : amount;
   const fee = coverFees ? processingFee(gift) : 0;
   const total = gift + fee;
+
+  if (!c) return <CampaignMissing loading={loading} />;
 
   const charityShort = c.charity.name.split(",")[0];
 

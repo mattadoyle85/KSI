@@ -3,7 +3,7 @@
  * active campaigns. Backend-backed, with sample fallback when there's none.
  */
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, loadErrorOf, type LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
 import type { Campaign } from "./types";
 
@@ -45,6 +45,8 @@ function normalizeCampaign(c: ApiCampaign): Campaign {
 /** Approved charities, or null when there's no backend (caller uses samples). */
 export function useCharities() {
   const [charities, setCharities] = useState<Charity[] | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
+  const [loading, setLoading] = useState(env.hasBackend);
 
   useEffect(() => {
     let active = true;
@@ -53,8 +55,13 @@ export function useCharities() {
       try {
         const list = await api.get<Charity[]>("/charities");
         if (active) setCharities(list);
-      } catch {
-        if (active) setCharities(null);
+      } catch (e) {
+        if (active) {
+          setCharities(null);
+          setError(loadErrorOf(e));
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -62,7 +69,7 @@ export function useCharities() {
     };
   }, []);
 
-  return charities;
+  return { charities, loading, error };
 }
 
 /** One charity plus its active campaigns. */

@@ -1,10 +1,10 @@
 /**
  * Live-stream metadata + the list of currently-live streams. Reads the backend
- * when one is configured, otherwise falls back to the bundled sample so the
- * live room and Discover still render in a no-backend build.
+ * when one is configured; only a no-backend build uses the bundled sample, so
+ * the live room and Discover still render there.
  */
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, loadErrorOf, type LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
 import type { Author } from "@/features/feed/types";
 import type { StreamInfo } from "./types";
@@ -34,23 +34,27 @@ function normalize(s: ApiStream): StreamInfo {
   };
 }
 
-/** One stream by id. `live` is true only when it came from the backend. */
+/** One stream by id; null while loading or when a live build has no such stream. */
 export function useStream(streamId: string) {
-  const [stream, setStream] = useState<StreamInfo>(() => sampleStream(streamId));
-  const [live, setLive] = useState(false);
+  const [stream, setStream] = useState<StreamInfo | null>(() => (env.sampleContent ? sampleStream(streamId) : null));
+  const [loading, setLoading] = useState(env.apiConfigured);
+  const [error, setError] = useState<LoadError | null>(null);
 
   useEffect(() => {
     let active = true;
     if (!env.apiConfigured) return; // static demo uses the sample stream
+    setStream(null);
+    setError(null);
+    setLoading(true);
     (async () => {
       try {
         const s = await api.get<ApiStream>(`/streams/${streamId}`);
-        if (active) {
-          setStream(normalize(s));
-          setLive(true);
-        }
-      } catch {
-        // keep sample fallback
+        if (active) setStream(normalize(s));
+      } catch (e) {
+        // stays null: no such stream, or it couldn't be loaded
+        if (active) setError(loadErrorOf(e));
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -58,12 +62,14 @@ export function useStream(streamId: string) {
     };
   }, [streamId]);
 
-  return { stream, live };
+  return { stream, loading, error };
 }
 
 /** Currently-live streams, or null when there's no backend (caller uses samples). */
 export function useLiveStreams() {
   const [streams, setStreams] = useState<StreamInfo[] | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
+  const [loading, setLoading] = useState(env.apiConfigured);
 
   useEffect(() => {
     let active = true;
@@ -72,8 +78,13 @@ export function useLiveStreams() {
       try {
         const list = await api.get<ApiStream[]>("/streams");
         if (active) setStreams(list.map(normalize));
-      } catch {
-        if (active) setStreams(null);
+      } catch (e) {
+        if (active) {
+          setStreams(null);
+          setError(loadErrorOf(e));
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -81,5 +92,5 @@ export function useLiveStreams() {
     };
   }, []);
 
-  return streams;
+  return { streams, loading, error };
 }

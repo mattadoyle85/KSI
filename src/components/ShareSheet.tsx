@@ -2,8 +2,8 @@
  * Share sheet — a bottom sheet (Instagram-style) that slides up when you tap the
  * share icon. A search, a grid of people to send to (tap to "send", tap again to
  * undo), and a row of actions (Copy link, Add to story, Share to…, Messages).
- * Copy link and Share to… are real; the rest are demo affordances. Honours
- * reduce-motion.
+ * Copy link and Share to… are real; the rest only pretend, so just a no-backend
+ * build shows them. Honours reduce-motion.
  */
 import { useMemo, useState, useEffect } from "react";
 import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -15,6 +15,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { GlassFill } from "@/components/Glass";
 import type { IconName } from "@/components/icons";
+import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import type { Author } from "@/features/feed/types";
@@ -40,6 +41,7 @@ const ACTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: "external", label: "Share to…", icon: "share" },
   { key: "message", label: "Messages", icon: "comment" },
 ];
+const LIVE_ACTIONS = ACTIONS.filter((a) => a.key === "copy" || a.key === "external");
 
 export function ShareSheet({ visible, onClose, link, title }: { visible: boolean; onClose: () => void; link: string; title?: string }) {
   const tc = useThemeColors();
@@ -124,6 +126,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
           </View>
         </GestureDetector>
 
+        {env.sampleContent ? <>
         {/* Search */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 4 }}>
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: tc.foreground + "12", borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
@@ -153,10 +156,12 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
           {people.length === 0 ? <Text style={{ color: tc.muted, width: "100%", textAlign: "center", paddingVertical: 20 }}>No one matches “{query}”.</Text> : null}
         </ScrollView>
 
+        </> : null}
+
         {/* Action row */}
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12", paddingTop: 12 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 22 }}>
-            {ACTIONS.map((a) => (
+            {(env.sampleContent ? ACTIONS : LIVE_ACTIONS).map((a) => (
               <Pressable key={a.key} onPress={() => runAction(a.key)} style={{ alignItems: "center", width: 64 }}>
                 <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: tc.foreground + "12", alignItems: "center", justifyContent: "center" }}>
                   <AppIcon name={a.key === "copy" && copied ? "check" : a.icon} size={24} color={a.key === "copy" && copied ? GREEN : tc.foreground} />
