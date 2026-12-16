@@ -5,6 +5,8 @@ import { Router } from "express";
 import { query, tx } from "../db.js";
 import { requireAuth, requireAdmin } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
+import { env } from "../env.js";
+import { setPasswordForEmail } from "../firebase.js";
 
 export const adminRouter = Router();
 // Gate by path: this router is mounted at the root, so a bare use() would also
@@ -235,5 +237,25 @@ adminRouter.post(
     // NOTE: a full build would create a Stripe Transfer/Payout here, then the
     // webhook marks it 'paid'. Left as a follow-up to keep the scaffold safe.
     res.json(r.rows[0]);
+  })
+);
+
+// POST /admin/set-password  { email, password }
+// Set (or provision) an admin's Firebase login password directly — there's no
+// password-reset-email flow yet, so an admin sets it here. Restricted to the
+// configured admin accounts (ADMIN_EMAILS) so it can't be used to seize ordinary
+// user accounts. The account is marked email-verified so it can sign in at once.
+adminRouter.post(
+  "/admin/set-password",
+  asyncHandler(async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const password = String(req.body?.password ?? "");
+    if (!email) throw new HttpError(400, "email required");
+    if (password.length < 8) throw new HttpError(400, "password must be at least 8 characters");
+    if (!env.adminEmails.includes(email)) {
+      throw new HttpError(403, "passwords can only be set for admin accounts");
+    }
+    const { created } = await setPasswordForEmail(email, password);
+    res.json({ ok: true, email, created });
   })
 );
