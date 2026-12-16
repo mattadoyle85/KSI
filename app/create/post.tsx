@@ -42,6 +42,7 @@ export default function CreatePost() {
   const { width } = useWindowDimensions();
   const [step, setStep] = useState<"pick" | "compose">("pick");
   const [media, setMedia] = useState<PickedMedia[]>([]);
+  const [mediaKind, setMediaKind] = useState<"images" | "videos">("images");
   const [page, setPage] = useState(0);
   const [caption, setCaption] = useState("");
   const [campaign, setCampaign] = useState<string | null>(null);
@@ -95,7 +96,7 @@ export default function CreatePost() {
         </View>
 
         {/* Live preview of the current selection */}
-        <View style={{ width, height: previewH, backgroundColor: colors.brand.deep }}>
+        <View style={{ width, height: previewH, backgroundColor: "#000" }}>
           {hasMedia ? (
             isVideo ? (
               <VideoPlayer url={media[0].uri} muted style={{ width: "100%", height: "100%" }} />
@@ -114,8 +115,10 @@ export default function CreatePost() {
             )
           ) : (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
-              <AppIcon name="image" size={40} color="rgba(255,255,255,0.65)" />
-              <Text style={{ color: "rgba(255,255,255,0.85)" }}>Select photos to get started</Text>
+              <AppIcon name={mediaKind === "videos" ? "clip" : "image"} size={40} color="rgba(255,255,255,0.65)" />
+              <Text style={{ color: "rgba(255,255,255,0.85)" }}>
+                {mediaKind === "videos" ? "Select a video to get started" : "Select photos to get started"}
+              </Text>
             </View>
           )}
           {hasMedia && !isVideo && media.length > 1 ? (
@@ -128,13 +131,43 @@ export default function CreatePost() {
         </View>
 
         <View className="px-4 py-2 flex-row items-center justify-between">
-          <Text className="font-semibold text-foreground">Recents</Text>
+          {/* Photos / Video picker toggle */}
+          <View className="flex-row rounded-full overflow-hidden border border-border">
+            {(["images", "videos"] as const).map((k) => {
+              const on = mediaKind === k;
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    if (!on) {
+                      setMediaKind(k);
+                      setMedia([]);
+                      setPage(0);
+                    }
+                  }}
+                  className="px-4 py-1.5"
+                  style={{ backgroundColor: on ? tc.foreground : "transparent" }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={{ color: on ? tc.background : tc.muted, fontWeight: "600", fontSize: 13 }}>
+                    {k === "images" ? "Photos" : "Video"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {hasMedia ? <Text className="text-xs text-muted">{media.length} selected</Text> : null}
         </View>
 
         {/* The gallery grid (native) / library picker (web) */}
         <View style={{ flex: 1 }}>
-          <MediaGrid kind="images" multiple selected={media} onChange={setMedia} />
+          <MediaGrid
+            kind={mediaKind}
+            multiple={mediaKind === "images"}
+            selected={media}
+            onChange={setMedia}
+          />
         </View>
 
         {/* Mode switcher */}
@@ -164,7 +197,7 @@ export default function CreatePost() {
         {/* Chosen media summary */}
         {hasMedia ? (
           <View className="flex-row items-center gap-3">
-            <View style={{ width: 64, height: 80, borderRadius: 10, overflow: "hidden", backgroundColor: colors.brand.deep }}>
+            <View style={{ width: 64, height: 80, borderRadius: 10, overflow: "hidden", backgroundColor: "#000" }}>
               {isVideo ? (
                 <VideoPlayer url={media[0].uri} muted style={{ width: "100%", height: "100%" }} />
               ) : (
