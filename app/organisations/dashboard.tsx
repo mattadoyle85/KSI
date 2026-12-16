@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
-import { View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Platform } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
@@ -8,6 +8,13 @@ import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
+import {
+  fetchConnectStatus,
+  isConnectReady,
+  onboardingErrorMessage,
+  startOnboarding,
+  type ConnectStatus,
+} from "@/features/connect/onboarding";
 
 type Balance = { balance: number; currency: string };
 type PayoutMethod = { type: string; brand: string; last4: string; default: boolean };
@@ -22,6 +29,11 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
+// Shown on the page rather than in an Alert, which does nothing on web.
+const LINK_EXPIRED = "That Stripe link expired. Tap above to get a new one.";
+const STATUS_FAILED = "Couldn't check your payout status with Stripe. Please try again in a moment.";
+const DEMO_NOTICE = "This is a demo. In the live app, this opens Stripe to verify your organisation and bank account.";
+
 export default function OrgDashboard() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -31,25 +43,66 @@ export default function OrgDashboard() {
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(env.hasBackend);
   const [busy, setBusy] = useState(false);
+  const { connect } = useLocalSearchParams<{ connect?: string }>();
+  const [status, setStatus] = useState<ConnectStatus | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(connect === "expired" ? LINK_EXPIRED : null);
 
   const load = useCallback(() => {
     if (!env.hasBackend) {
       setLoading(false);
-      return;
+      return Promise.resolve();
     }
-    Promise.all([
+    return Promise.all([
       api.get<Balance>("/withdrawals/balance").catch(() => ({ balance: 0, currency: "USD" })),
       api.get<PayoutMethod[]>("/payouts/methods").catch(() => []),
       api.get<Withdrawal[]>("/withdrawals").catch(() => []),
-    ]).then(([b, m, w]) => {
+      fetchConnectStatus().then((s) => ({ s, failed: false }), () => ({ s: null, failed: true })),
+    ]).then(([b, m, w, { s, failed }]) => {
       setBalance(b);
       setMethods(m);
       setWithdrawals(w);
+      setStatus(s);
+      setStatusFailed(failed);
       setLoading(false);
     });
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Pressing Back on Stripe's page can restore this one from the browser's
+  // cache without reloading it, so check the status again.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) load(); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [load]);
+
+  const connectPayouts = async () => {
+    setConnecting(true);
+    setNotice(null);
+    try {
+      const result = await startOnboarding();
+      if (result === "demo") setNotice(DEMO_NOTICE);
+      if (result === "expired") setNotice(LINK_EXPIRED);
+      if (result === "returned" || result === "expired") await load();
+    } catch (e) {
+      setNotice(onboardingErrorMessage(e));
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  const payoutsReady = isConnectReady(status);
+  // A bank can be on file while Stripe still needs something else.
+  const needsConnect = status ? !payoutsReady : methods.length === 0;
+  const connectLabel = status?.onboarded
+    ? "Review your details with Stripe"
+    : status?.accountId
+      ? "Finish setting up payouts"
+      : "Connect a bank for payouts";
 
   const requestPayout = async () => {
     const amt = parseFloat(amount) || balance.balance;
@@ -92,26 +145,36 @@ export default function OrgDashboard() {
           {/* Payout method */}
           <View className="gap-2">
             <Text className="font-semibold text-foreground">Payout method</Text>
-            {methods.length > 0 ? (
-              methods.map((m, idx) => (
-                <View key={idx} className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-4">
-                  <AppIcon name="give" size={22} color={colors.brand.bright} />
-                  <Text className="flex-1 text-foreground font-semibold">{m.brand} ••{m.last4}</Text>
-                  {m.default ? <Text className="text-xs text-muted">Default</Text> : null}
-                </View>
-              ))
-            ) : (
+            {methods.map((m, idx) => (
+              <View key={idx} className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-4">
+                <AppIcon name="give" size={22} color={colors.brand.bright} />
+                <Text className="flex-1 text-foreground font-semibold">{m.brand} ••{m.last4}</Text>
+                {m.default ? <Text className="text-xs text-muted">Default</Text> : null}
+              </View>
+            ))}
+            {needsConnect ? (
               <Pressable
+                accessibilityRole="button"
                 className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-4"
-                onPress={async () => {
-                  try { const r = await api.post<{ url: string }>("/stripe-connect"); Alert.alert("Connect payouts", "Stripe onboarding would open here."); load(); } catch { Alert.alert("Couldn't start", "Please try again."); }
-                }}
+                disabled={connecting}
+                onPress={connectPayouts}
               >
                 <AppIcon name="give" size={22} color={colors.brand.bright} />
-                <Text className="flex-1 text-foreground font-semibold">Connect a bank for payouts</Text>
-                <AppIcon name="chevron" size={18} color={tc.muted} />
+                <Text className="flex-1 text-foreground font-semibold">{connectLabel}</Text>
+                {connecting ? <ActivityIndicator color={colors.brand.bright} /> : <AppIcon name="chevron" size={18} color={tc.muted} />}
               </Pressable>
-            )}
+            ) : null}
+            {notice ? (
+              <Text accessibilityRole="alert" className="text-sm leading-5 text-foreground">{notice}</Text>
+            ) : statusFailed ? (
+              <Text accessibilityRole="alert" className="text-sm leading-5 text-foreground">{STATUS_FAILED}</Text>
+            ) : payoutsReady ? (
+              <Text className="text-sm leading-5 text-foreground">Payouts are ready. Stripe has verified your organisation.</Text>
+            ) : status?.onboarded ? (
+              <Text className="text-sm leading-5 text-muted">Stripe is still checking your details. Review them to see if anything is missing.</Text>
+            ) : status?.accountId ? (
+              <Text className="text-sm leading-5 text-muted">Stripe still needs some details before you can receive donations.</Text>
+            ) : null}
           </View>
 
           {/* Request payout */}

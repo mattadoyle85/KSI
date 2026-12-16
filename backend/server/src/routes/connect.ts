@@ -78,12 +78,13 @@ connectRouter.post(
   })
 );
 
-// GET /stripe-connect/status?charityId=... -> onboarding state
+// GET /stripe-connect/status[?charityId=...] -> onboarding state
 connectRouter.get(
   "/stripe-connect/status",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = String(req.query.charityId ?? "");
+    // Like the POST above: the app doesn't know its charity id.
+    const charityId = String(req.query.charityId ?? "") || (await charityForUser(req.user!.id)) || "";
     if (!charityId) throw new HttpError(400, "charityId required");
     const charity = await loadCharity(charityId);
     if (!charity.stripe_account_id) {
