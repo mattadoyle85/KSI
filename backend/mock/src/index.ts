@@ -113,6 +113,14 @@ app.get("/users/me", (_req, res) => res.json(me));
 app.patch("/users/me", (req, res) => { Object.assign(me, req.body ?? {}); res.json(me); });
 app.patch("/users/me/interests", (req, res) => { me.interests = req.body?.interests ?? me.interests; res.json({ interests: me.interests }); });
 
+// Saved cards (demo). Real Stripe lives on the server; here we just echo a card.
+const mockCards: { id: string; brand: string; last4: string; expMonth: number; expYear: number }[] = [
+  { id: "pm_demo1", brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 },
+];
+app.get("/users/me/payment-methods", (_req, res) => res.json(mockCards));
+app.post("/users/me/payment-setup", (_req, res) => res.json({ customerId: "cus_demo", ephemeralKeySecret: "ek_demo_secret", setupIntentClientSecret: "seti_demo_secret" }));
+app.delete("/users/me/payment-methods/:id", (req, res) => { const i = mockCards.findIndex((c) => c.id === req.params.id); if (i >= 0) mockCards.splice(i, 1); res.json({ ok: true }); });
+
 app.get("/users/:id/profile", (req, res) => {
   const a = authors[req.params.id] ?? author(req.params.id, "User", req.params.id);
   const mine = posts.filter((p) => p.author.id === a.id);

@@ -16,6 +16,7 @@ create table users (
   avatar_key    text,
   bio           text,
   interests     text[] not null default '{}',
+  stripe_customer_id text,   -- lazily created Stripe Customer for saved cards
   role          text not null default 'user'
                   check (role in ('user','charity_admin','moderator','admin')),
   status        text not null default 'active'
