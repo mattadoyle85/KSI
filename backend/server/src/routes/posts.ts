@@ -48,7 +48,7 @@ function relativeTime(d: Date): string {
   return `${Math.floor(days / 7)}w`;
 }
 
-type PostRow = {
+export type PostRow = {
   id: string;
   caption: string | null;
   like_count: number;
@@ -64,7 +64,7 @@ type PostRow = {
   saved: boolean;
 };
 
-const POST_SELECT = `
+export const POST_SELECT = `
   select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at,
          u.id as author_id, u.name as author_name, u.handle as author_handle,
          u.avatar_key as author_avatar_key, u.verified as author_verified,
@@ -138,7 +138,7 @@ function toFeedItem(p: PostRow, media: { type: string; url: string; status: stri
   };
 }
 
-async function assemble(rows: PostRow[]) {
+export async function assemble(rows: PostRow[]) {
   const media = await mediaByPost(rows.map((r) => r.id));
   return rows.map((r) => toFeedItem(r, media.get(r.id) ?? []));
 }
