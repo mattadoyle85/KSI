@@ -49,10 +49,15 @@ Verify: open `https://ksi-server.onrender.com/health` → `{"ok":true,"service":
 - Stripe dashboard (Test mode) → **Connect** → get started → platform type **Express**.
 - Developers → **Webhooks** → **Add endpoint**:
   - URL: `https://ksi-server.onrender.com/webhooks/stripe`
-  - Events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`
+  - Listen to: events on **your account**
+  - Events: `payment_intent.succeeded`, `payment_intent.payment_failed`
   - Create it, then copy the **Signing secret** (`whsec_…`).
 - Back in Render → `ksi-server` → Environment → set `STRIPE_WEBHOOK_SECRET` to that
   value → save (Render redeploys).
+- Add a **second endpoint** with the same URL that listens to events on **connected
+  accounts**, for `account.updated`. Set its signing secret as
+  `STRIPE_CONNECT_WEBHOOK_SECRET` in Render. Without it, charities that finish
+  onboarding are never marked ready, and donations to them are refused.
 
 ## 5. Enable Firebase Storage (for photo/video uploads)
 Media bytes live in Firebase Storage (Google Cloud Storage), not in Postgres — the

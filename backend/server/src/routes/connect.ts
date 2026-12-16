@@ -8,6 +8,7 @@ import { env } from "../env.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { charityForUser } from "../lib/charityForUser.js";
+import { syncCharityAccount } from "../lib/syncCharityAccount.js";
 
 export const connectRouter = Router();
 
@@ -89,6 +90,7 @@ connectRouter.get(
       return res.json({ onboarded: false, chargesEnabled: false, payoutsEnabled: false });
     }
     const account = await stripe.accounts.retrieve(charity.stripe_account_id);
+    await syncCharityAccount(account);
     res.json({
       onboarded: account.details_submitted === true,
       chargesEnabled: account.charges_enabled === true,
