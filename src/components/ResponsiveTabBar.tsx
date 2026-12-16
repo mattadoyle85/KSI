@@ -18,6 +18,9 @@ import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { useThemeColors } from "@/theme/useTheme";
 import { colors } from "@/theme/colors";
+import { router } from "expo-router";
+import { useUnreadCount } from "@/features/activity/useUnread";
+import { useUnreadDMs } from "@/features/messages/useMessages";
 
 export const WIDE_BREAKPOINT = 1000;
 // Icon-only rail (Instagram-web style): narrow, labels appear on hover.
@@ -77,6 +80,10 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
+  // Messages + Notifications live in the wide rail (the feed hides its mobile
+  // header on wide web, so these have no other home there). Badges track app-wide.
+  const unread = useUnreadCount();
+  const dmUnread = useUnreadDMs();
 
   // Instagram-style active state: the current tab's icon is filled + full
   // contrast; inactive tabs are outlined and dimmed (muted), so the page you're
@@ -114,6 +121,23 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const sheet = <CreateSheet visible={createOpen} onClose={() => setCreateOpen(false)} />;
 
   if (wide) {
+    // Rail items: the tab routes plus Messages + Notifications. Those two are
+    // stack routes reached from the mobile header, which the feed drops on wide
+    // web — so without this they're unreachable at full-screen. Inserted just
+    // before Profile so Profile stays last (Instagram-web style).
+    const tabEntries = ORDER.map((name) => ({
+      key: name,
+      label: META[name].label,
+      badge: 0,
+      onPress: () => go(name),
+      node: glyph(name, 26, name === activeName),
+    }));
+    const stackEntries = [
+      { key: "messages", label: "Messages", badge: dmUnread, onPress: () => router.push("/messages"), node: <AppIcon name="send" size={26} color={tc.muted} strokeWidth={2} /> },
+      { key: "notifications", label: "Notifications", badge: unread, onPress: () => router.push("/activity"), node: <AppIcon name="bell" size={26} color={tc.muted} strokeWidth={2} /> },
+    ];
+    const pIdx = tabEntries.findIndex((e) => e.key === "profile");
+    const entries = pIdx >= 0 ? [...tabEntries.slice(0, pIdx), ...stackEntries, ...tabEntries.slice(pIdx)] : [...tabEntries, ...stackEntries];
     return (
       <>
       <View
@@ -144,50 +168,65 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
         >
           <Text style={{ fontFamily: "YoungSerif_400Regular", fontSize: 18, color: "#0a0a0a" }}>KS</Text>
         </View>
-        {ORDER.map((name) => {
-          const active = name === activeName;
-          return (
-            <Pressable key={name} onPress={() => go(name)} style={{ marginBottom: 6 }}>
-              {({ hovered }: any) => (
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <View
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 16,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: hovered ? tc.foreground + "14" : "transparent",
-                    }}
-                  >
-                    {glyph(name, 26, active)}
-                  </View>
-                  {/* Label slides out on hover (tooltip), then disappears. */}
-                  {hovered ? (
+        {entries.map((e) => (
+          <Pressable key={e.key} onPress={e.onPress} style={{ marginBottom: 6 }}>
+            {({ hovered }: any) => (
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 16,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: hovered ? tc.foreground + "14" : "transparent",
+                  }}
+                >
+                  {e.node}
+                  {e.badge > 0 ? (
                     <View
-                      pointerEvents="none"
                       style={{
                         position: "absolute",
-                        left: 58,
-                        backgroundColor: tc.foreground,
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 8,
-                        zIndex: 50,
-                        ...Platform.select({
-                          web: { whiteSpace: "nowrap", boxShadow: "0 4px 14px rgba(0,0,0,0.25)" } as any,
-                          default: {},
-                        }),
+                        top: 6,
+                        right: 6,
+                        backgroundColor: colors.danger,
+                        borderRadius: 999,
+                        minWidth: 16,
+                        height: 16,
+                        paddingHorizontal: 4,
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      <Text style={{ color: tc.background, fontSize: 13, fontWeight: "600" }}>{META[name].label}</Text>
+                      <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{e.badge > 9 ? "9+" : e.badge}</Text>
                     </View>
                   ) : null}
                 </View>
-              )}
-            </Pressable>
-          );
-        })}
+                {/* Label slides out on hover (tooltip), then disappears. */}
+                {hovered ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: "absolute",
+                      left: 58,
+                      backgroundColor: tc.foreground,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      zIndex: 50,
+                      ...Platform.select({
+                        web: { whiteSpace: "nowrap", boxShadow: "0 4px 14px rgba(0,0,0,0.25)" } as any,
+                        default: {},
+                      }),
+                    }}
+                  >
+                    <Text style={{ color: tc.background, fontSize: 13, fontWeight: "600" }}>{e.label}</Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </Pressable>
+        ))}
       </View>
       {sheet}
       </>
