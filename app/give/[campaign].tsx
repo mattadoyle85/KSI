@@ -8,7 +8,7 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
-import { processingFee } from "@/features/give/types";
+import { platformFee, PLATFORM_FEE_PERCENT, processingFee } from "@/features/give/types";
 import { useCampaign, donate } from "@/features/give/useCampaigns";
 import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { confirmDonation } from "@/features/give/payments";
@@ -235,11 +235,19 @@ export default function GiveSheet() {
           </View>
           <View className="flex-1">
             <Text className="font-semibold text-foreground">
-              Cover processing fees {fee > 0 ? `(+${money(fee, c.currency, { cents: true })})` : ""}
+              Cover card processing fees {fee > 0 ? `(+${money(fee, c.currency, { cents: true })})` : ""}
             </Text>
-            <Text className="text-sm text-muted">{charityShort} receives your full gift</Text>
+            <Text className="text-sm text-muted">Helps KSI pay the card fee on your gift</Text>
           </View>
         </Pressable>
+
+        {/* Where the gift goes */}
+        {gift > 0 ? (
+          <Text className="text-sm text-muted">
+            {charityShort} receives {money(gift - platformFee(gift), c.currency, { cents: true })}. KSI keeps {PLATFORM_FEE_PERCENT}% (
+            {money(platformFee(gift), c.currency, { cents: true })}) to pay card fees and run the platform.
+          </Text>
+        ) : null}
       </ScrollView>
 
       {/* Sticky footer */}

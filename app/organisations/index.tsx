@@ -2,6 +2,7 @@ import { View, Text, Pressable, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
+import { PLATFORM_FEE_PERCENT } from "@/features/give/types";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 
@@ -110,8 +111,8 @@ export default function ForOrganisations() {
 
         <Heading>Fees</Heading>
         <Text className="text-[15px] leading-6 text-muted">
-          KSI keeps no share of gifts. Card processing is Stripe's 2.9% + 30¢ per gift, shown to the donor,
-          who can choose to cover it. When you withdraw, Stripe's payout fee of 0.25% + 25¢ comes off each
+          KSI keeps {PLATFORM_FEE_PERCENT}% of each gift and your organisation receives {100 - PLATFORM_FEE_PERCENT}%. Stripe's card
+          processing fee is paid out of KSI's share, so it is not an extra cost to you. When you withdraw, Stripe's payout fee of 0.25% + 25¢ comes off each
           withdrawal.
         </Text>
 

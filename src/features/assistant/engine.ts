@@ -110,7 +110,7 @@ const INTENTS: Intent[] = [
     blocks: () => [
       {
         type: "text",
-        text: "Kingdom Seed keeps no share of your gift. The only cost is card processing — Stripe's 2.9% + 30¢ — and it's shown to you before you confirm. Everything else reaches the campaign. You can give once or set up a monthly gift, and you'll get a receipt every time.",
+        text: "Kingdom Seed keeps 5% of each gift, and Stripe's card fee is paid out of that. The other 95% reaches the campaign. You can give once or set up a monthly gift, and you'll get a receipt every time.",
       },
       { type: "chips", items: ["Find a campaign to support", "Become a monthly partner", "Adjust my preferences"] },
     ],

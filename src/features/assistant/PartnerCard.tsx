@@ -35,7 +35,7 @@ const LAYOUT = { stiffness: 360, damping: 32, mass: 0.6 } as const;
 const PRESS = { stiffness: 500, damping: 30, mass: 0.6 } as const;
 
 const BENEFITS: { icon: IconName; label: string; color: string }[] = [
-  { icon: "give", label: "Every cent reaches the cause", color: GREEN },
+  { icon: "give", label: "95% reaches the cause", color: GREEN },
   { icon: "mail", label: "A note each month on the work", color: "#5b7cf0" },
   { icon: "heart", label: "Your gift renews on its own", color: colors.danger },
   { icon: "check", label: "Pause or change it anytime", color: GOLD },
