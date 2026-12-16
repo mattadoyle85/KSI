@@ -9,7 +9,7 @@ export const campaignsRouter = Router();
 // treats these as dollars, not cents), a donor count, and days-left — so we
 // convert *_cents to units here and derive donors/daysLeft. `::float8` matters:
 // node-postgres returns `numeric` as a string, which would break the client.
-const CAMPAIGN_SELECT = `
+export const CAMPAIGN_SELECT = `
   select c.id, c.title, c.story,
          (c.goal_cents / 100.0)::float8 as goal,
          (c.raised_cents / 100.0)::float8 as raised,
