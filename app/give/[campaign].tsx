@@ -96,6 +96,8 @@ export default function GiveSheet() {
         <Pressable
           hitSlop={8}
           className="bg-foreground/10 rounded-full w-8 h-8 items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Close"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
         >
           <AppIcon name="close" size={20} color={tc.foreground} />
@@ -120,7 +122,7 @@ export default function GiveSheet() {
         </View>
 
         <Pressable onPress={() => router.replace("/(tabs)/search")}>
-          <Text className="font-semibold" style={{ color: colors.brand.bright }}>
+          <Text className="font-semibold text-accentText">
             Give to a different campaign
           </Text>
         </Pressable>
@@ -174,7 +176,7 @@ export default function GiveSheet() {
 
         {custom ? (
           <View className="flex-row items-center bg-foreground/5 border border-border rounded-2xl px-4 h-14">
-            <Text className="text-2xl font-display text-gold">$</Text>
+            <Text className="text-2xl font-display text-money">$</Text>
             <TextInput
               className="flex-1 ml-1 text-2xl text-foreground font-semibold"
               keyboardType="decimal-pad"

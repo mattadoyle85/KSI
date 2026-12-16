@@ -176,7 +176,7 @@ export default function StoryViewer() {
             <Text className="text-white/60 text-xs">{relativeTime(frame.createdAt)}</Text>
           </Pressable>
         ) : <View className="flex-1" />}
-        <Pressable hitSlop={8} onPress={close}>
+        <Pressable hitSlop={8} onPress={close} accessibilityRole="button" accessibilityLabel="Close">
           <AppIcon name="close" size={24} color="#fff" />
         </Pressable>
       </View>

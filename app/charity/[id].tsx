@@ -71,7 +71,7 @@ export default function Charity() {
                     <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
                   </View>
                   <Text className="text-sm">
-                    <Text className="font-semibold text-gold">{money(c.raised, c.currency)}</Text>
+                    <Text className="font-semibold text-money">{money(c.raised, c.currency)}</Text>
                     <Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text>
                   </Text>
                 </Pressable>
@@ -86,6 +86,8 @@ export default function Charity() {
         className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
         style={{ top: insets.top + 8 }}
         hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/search"))}
       >
         <AppIcon name="back" size={22} color="#fff" />

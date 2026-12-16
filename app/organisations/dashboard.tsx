@@ -73,7 +73,7 @@ export default function OrgDashboard() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
         <Text className="font-display text-2xl text-foreground">Your organisation</Text>
@@ -86,7 +86,7 @@ export default function OrgDashboard() {
           {/* Balance */}
           <View className="bg-foreground/5 border border-border rounded-2xl p-5 gap-1">
             <Text className="text-sm text-muted">Available to withdraw</Text>
-            <Text className="font-display text-4xl text-gold">{money(balance.balance, balance.currency, { cents: true })}</Text>
+            <Text className="font-display text-4xl text-money">{money(balance.balance, balance.currency, { cents: true })}</Text>
           </View>
 
           {/* Payout method */}
@@ -119,7 +119,7 @@ export default function OrgDashboard() {
             <Text className="font-semibold text-foreground">Request a payout</Text>
             <View className="flex-row items-center gap-3">
               <View className="flex-1 flex-row items-center bg-foreground/5 border border-border rounded-2xl px-4 h-14">
-                <Text className="text-2xl font-display text-gold">$</Text>
+                <Text className="text-2xl font-display text-money">$</Text>
                 <TextInput
                   className="flex-1 ml-1 text-xl text-foreground font-semibold"
                   keyboardType="decimal-pad"

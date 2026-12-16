@@ -19,6 +19,12 @@ module.exports = {
         muted: "rgb(var(--muted) / <alpha-value>)",
         border: "rgb(var(--border) / <alpha-value>)",
         card: "rgb(var(--card) / <alpha-value>)",
+        // Scheme-aware ACCESSIBLE text colours (see docs/accessibility/contrast-audit.md).
+        // The brand mint/gold fail WCAG AA as text on the light surface, so text uses a
+        // darker green/gold on light and the bright brand colour on dark. Use text-accentText
+        // / text-money for text; keep brand/gold for fills, rings, icons and progress bars.
+        accentText: "rgb(var(--accent-text) / <alpha-value>)",
+        money: "rgb(var(--money) / <alpha-value>)",
         // Primary brand green (from live/notification theme)
         brand: {
           DEFAULT: "#1f7a4d",

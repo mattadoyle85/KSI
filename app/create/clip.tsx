@@ -57,7 +57,7 @@ export default function NewClip() {
 
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
-        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" onPress={() => router.back()}>
+        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()}>
           <AppIcon name="close" size={20} color="#fff" />
         </Pressable>
         <Text className="text-white font-semibold">New clip</Text>

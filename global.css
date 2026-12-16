@@ -17,6 +17,9 @@
     --muted: 107 107 107;      /* #6b6b6b */
     --border: 236 236 236;     /* #ececec */
     --card: 244 244 244;       /* #f4f4f4 */
+    /* Accessible text colours — darker on light so brand green/gold meet WCAG AA as text. */
+    --accent-text: 31 122 77;  /* #1f7a4d — darker brand green for links/accents */
+    --money: 134 106 0;        /* #866a00 — dark gold for money amounts */
   }
 
   .dark {
@@ -25,5 +28,8 @@
     --muted: 143 143 143;       /* #8f8f8f */
     --border: 38 38 38;         /* #262626 */
     --card: 28 28 28;           /* #1c1c1c */
+    /* On dark the bright brand colours already pass AA, so text uses them directly. */
+    --accent-text: 52 211 153; /* #34d399 — brand mint */
+    --money: 224 182 58;       /* #e0b63a — brand gold */
   }
 }

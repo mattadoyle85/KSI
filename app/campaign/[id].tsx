@@ -70,7 +70,7 @@ export default function CampaignDetail() {
             <View className="flex-row items-center gap-4">
               <View className="flex-1 gap-3">
                 <Text className="text-2xl">
-                  <Text className="font-display text-gold">{money(c.raised, c.currency)}</Text>
+                  <Text className="font-display text-money">{money(c.raised, c.currency)}</Text>
                   <Text className="text-muted text-base"> raised of {money(c.goal, c.currency)} goal</Text>
                 </Text>
                 <View className="h-2 rounded-full bg-border overflow-hidden">
@@ -124,6 +124,8 @@ export default function CampaignDetail() {
         className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
         style={{ top: insets.top + 8 }}
         hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
       >
         <AppIcon name="back" size={22} color="#fff" />

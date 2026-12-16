@@ -115,7 +115,7 @@ export default function GoLive() {
 
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
-        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" onPress={() => router.back()}>
+        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()}>
           <AppIcon name="close" size={20} color="#fff" />
         </Pressable>
         <View className="flex-row items-center bg-black/40 px-3 py-1.5 rounded-full gap-2">
@@ -177,7 +177,7 @@ export default function GoLive() {
         >
           <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
             <Text className="text-white text-base font-bold">Receive gifts for</Text>
-            <Pressable hitSlop={8} onPress={() => setPickerOpen(false)}>
+            <Pressable hitSlop={8} onPress={() => setPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Close">
               <AppIcon name="close" size={22} color="#fff" />
             </Pressable>
           </View>

@@ -62,7 +62,7 @@ function CampaignsList() {
             <View className="h-1.5 rounded-full bg-border overflow-hidden mt-1">
               <View className="h-full bg-gold" style={{ width: `${pct}%` }} />
             </View>
-            <Text className="text-sm"><Text className="font-semibold text-gold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+            <Text className="text-sm"><Text className="font-semibold text-money">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
           </Pressable>
         );
       })}
@@ -194,7 +194,7 @@ function SearchResults({ query }: { query: string }) {
         return (
           <Pressable key={c.id} className="px-4 py-2.5" onPress={() => router.push(`/campaign/${c.id}`)}>
             <Text className="font-semibold text-foreground" numberOfLines={1}>{c.title}</Text>
-            <Text className="text-sm"><Text className="text-gold font-semibold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
+            <Text className="text-sm"><Text className="text-money font-semibold">{money(c.raised, c.currency)}</Text><Text className="text-muted"> of {money(c.goal, c.currency)} · {pct}%</Text></Text>
           </Pressable>
         );
       })}
