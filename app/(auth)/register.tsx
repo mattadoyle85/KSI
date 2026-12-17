@@ -4,7 +4,21 @@ import { Link } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
 import { GlassButton } from "@/components/GlassButton";
+import { AuthBackdrop } from "@/components/AuthBackdrop";
 import { authErrorMessage } from "@/lib/authErrors";
+import { colors } from "@/theme/colors";
+
+const inputStyle = {
+  backgroundColor: "rgba(255,255,255,0.1)",
+  borderWidth: 1,
+  borderColor: "rgba(255,255,255,0.22)",
+  borderRadius: 14,
+  paddingHorizontal: 16,
+  paddingVertical: 14,
+  color: "#ffffff",
+  fontSize: 15,
+} as const;
+const PLACEHOLDER = "rgba(255,255,255,0.55)";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -29,7 +43,6 @@ export default function Register() {
     }
     setBusy(true);
     try {
-      // Firebase owns the session; AuthProvider's listener flips to the tabs.
       await firebaseAuth.register(email, password);
     } catch (e: any) {
       Alert.alert("Could not create account", authErrorMessage(e));
@@ -39,33 +52,38 @@ export default function Register() {
   };
 
   return (
-    <View className="flex-1 justify-center items-center p-6 bg-background">
-      <View className="w-full max-w-[440px] gap-4">
-        <Text className="font-display text-4xl text-brand dark:text-gold-light">
-          Create account
-        </Text>
-        <TextInput
-          className="border border-border rounded-xl px-4 py-3 font-sans"
-          placeholder="Email"
-          autoCapitalize="none"
-          keyboardType="email-address"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <TextInput
-          className="border border-border rounded-xl px-4 py-3 font-sans"
-          placeholder="Password"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
-        <GlassButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
-        <Text className="text-center font-sans text-muted">
-          Already have an account?{" "}
-          <Link href="/(auth)/login" className="text-accent font-medium">
-            Sign in
-          </Link>
-        </Text>
+    <View style={{ flex: 1 }}>
+      <AuthBackdrop />
+      <View className="flex-1 justify-center items-center p-6">
+        <View className="w-full max-w-[440px] gap-4">
+          <Text className="font-display text-4xl" style={{ color: colors.gold.light }}>
+            Create account
+          </Text>
+          <TextInput
+            style={inputStyle}
+            placeholder="Email"
+            placeholderTextColor={PLACEHOLDER}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <TextInput
+            style={inputStyle}
+            placeholder="Password"
+            placeholderTextColor={PLACEHOLDER}
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
+          <GlassButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
+          <Text className="text-center" style={{ color: "rgba(255,255,255,0.72)" }}>
+            Already have an account?{" "}
+            <Link href="/(auth)/login" style={{ color: colors.brand.bright, fontWeight: "600" }}>
+              Sign in
+            </Link>
+          </Text>
+        </View>
       </View>
     </View>
   );

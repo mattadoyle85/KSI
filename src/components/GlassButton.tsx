@@ -1,26 +1,24 @@
 /**
- * Liquid-glass button — the app's frosted glass material (see Glass.tsx, the
- * same treatment as the nav pill) shaped into a pressable pill, with optional
- * coloured tints and a soft press animation (scale + a glossy top sheen that
- * dips on press). Works on native (real backdrop blur) and web (backdrop-filter)
- * because it reuses <GlassFill />.
+ * Liquid-glass button — a translucent, glossy pill that lets the colourful
+ * backdrop show through (pair it with <AuthBackdrop /> or any rich background;
+ * on a flat colour it can't read as glass).
  *
- * Variants:
- *  - "glass"   neutral frosted glass (text follows the theme)
- *  - "primary" brand mint-tinted glass
- *  - "gold"    brand gold-tinted glass
- *  - "accent"  indigo-tinted glass
- * Pass an explicit `tint` (any colour) for a custom coloured glass.
+ * This is a CSS/native *approximation* of the Liquid Glass UI look — that kit is
+ * a WebGL2 shader and can't run in React Native. Here the effect is: a real
+ * backdrop blur (expo-blur on native; backdrop-filter on web via the shared
+ * #ksi-glass-pane rule from Glass.tsx), a thin translucent fill, a bright rim,
+ * an SVG specular gloss across the top, and a hover-swell / press animation.
+ *
+ * Variants: "glass" (clear, sees the backdrop through it) and coloured tints
+ * "primary" (mint) / "gold" / "accent" (indigo). Pass `tint` for a custom colour.
  */
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { BlurView } from "expo-blur";
+import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useColorScheme } from "nativewind";
-import { GlassFill } from "./Glass";
+import { ensureGlassDefs } from "./Glass";
 import { colors } from "@/theme/colors";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -32,11 +30,8 @@ export type GlassButtonProps = {
   children?: ReactNode;
   onPress?: () => void;
   variant?: GlassButtonVariant;
-  /** Custom coloured-glass tint; overrides `variant`'s tint. */
   tint?: string;
-  /** Override the label colour. */
   textColor?: string;
-  /** Optional leading element (e.g. an icon). */
   icon?: ReactNode;
   disabled?: boolean;
   busy?: boolean;
@@ -58,34 +53,34 @@ export function GlassButton({
   accessibilityLabel,
 }: GlassButtonProps) {
   const { colorScheme } = useColorScheme();
-  const dark = colorScheme === "dark";
+  const dark = colorScheme !== "light"; // auth backdrop is dark either way
+  ensureGlassDefs();
+
+  const hover = useSharedValue(0);
   const press = useSharedValue(0);
 
   const variantTint: Record<GlassButtonVariant, string | undefined> = {
     glass: undefined,
-    primary: colors.brand.bright,
+    primary: colors.brand.bright, // mint
     gold: colors.gold.DEFAULT,
-    accent: colors.accent,
+    accent: "#6366f1", // indigo
   };
-  const variantText: Record<GlassButtonVariant, string> = {
-    glass: dark ? colors.white : colors.brand.deep,
-    primary: colors.brand.deep,
-    gold: colors.brand.deep,
-    accent: colors.white,
-  };
-
   const resolvedTint = tint ?? variantTint[variant];
-  const resolvedText = textColor ?? (tint ? colors.white : variantText[variant]);
-  const edge = dark ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.55)";
-  // Glossy highlight strength at rest; dips to 0 on press for a "pushed" feel.
-  const sheenRest = dark ? 0.1 : 0.22;
+
+  // Translucent fill: clear glass is a whisper of white; coloured glass is its
+  // tint at low alpha so the backdrop still glows through.
+  const rim = resolvedTint ? rgba(resolvedTint, 0.95) : "rgba(255,255,255,0.45)";
+  const resolvedText = textColor ?? "#ffffff";
 
   const containerStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withTiming(press.value ? 0.96 : 1, { duration: 120 }) }],
-    opacity: withTiming(disabled ? 0.5 : 1, { duration: 120 }),
+    transform: [
+      { scale: withTiming(press.value ? 0.97 : hover.value ? 1.03 : 1, { duration: 140 }) },
+    ],
+    opacity: withTiming(disabled ? 0.5 : 1, { duration: 140 }),
   }));
-  const sheenStyle = useAnimatedStyle(() => ({
-    opacity: withTiming(press.value ? 0 : sheenRest, { duration: 160 }),
+  // Gloss lifts a touch on hover, dips on press — the "swell / push" feel.
+  const glossStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(press.value ? 0.12 : hover.value ? 0.5 : 0.36, { duration: 180 }),
   }));
 
   return (
@@ -100,24 +95,41 @@ export function GlassButton({
       onPressOut={() => {
         press.value = 0;
       }}
-      style={[
-        styles.base,
-        { borderColor: resolvedTint ? applyAlpha(resolvedTint, dark ? 0.45 : 0.6) : edge },
-        containerStyle,
-        style,
-      ]}
+      onHoverIn={() => {
+        hover.value = 1;
+      }}
+      onHoverOut={() => {
+        hover.value = 0;
+      }}
+      style={[styles.base, { borderColor: rim }, containerStyle, style]}
     >
-      {/* Frosted glass backdrop (blur on native, backdrop-filter on web). */}
-      <GlassFill tintAlpha={resolvedTint ? (dark ? "4d" : "33") : undefined} />
-      {/* Colour wash for the coloured-glass variants. */}
+      {/* Real backdrop blur: native via BlurView; web via #ksi-glass-pane rule. */}
+      <BlurView
+        tint={dark ? "dark" : "light"}
+        intensity={Platform.OS === "web" ? 20 : 26}
+        nativeID="ksi-glass-pane"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: resolvedTint ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.12)" },
+        ]}
+      />
+      {/* Clean colour wash on top of the blur so the tint reads true. */}
       {resolvedTint ? (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: applyAlpha(resolvedTint, dark ? 0.3 : 0.36) }]}
-        />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: rgba(resolvedTint, 0.5) }]} />
       ) : null}
-      {/* Glossy top sheen that animates on press. */}
-      <Animated.View pointerEvents="none" style={[styles.sheen, sheenStyle]} />
+      {/* Specular gloss sweeping across the top third. */}
+      <Animated.View style={[StyleSheet.absoluteFill, glossStyle]} pointerEvents="none">
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="glass-gloss" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
+              <Stop offset="45%" stopColor="#ffffff" stopOpacity={0.12} />
+              <Stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#glass-gloss)" />
+        </Svg>
+      </Animated.View>
       <View style={styles.content}>
         {icon}
         <Text style={[styles.label, { color: resolvedText }]} numberOfLines={1}>
@@ -128,40 +140,41 @@ export function GlassButton({
   );
 }
 
-/** "#rrggbb" + 0..1 alpha → "#rrggbbaa". */
-function applyAlpha(hex: string, alpha: number): string {
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
-    .toString(16)
-    .padStart(2, "0");
-  return `${hex}${a}`;
+/** "#rrggbb" + 0..1 alpha → "rgba(r,g,b,a)". */
+function rgba(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.replace(/(.)/g, "$1$1") : h, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 const styles = StyleSheet.create({
   base: {
+    height: 54,
     borderRadius: 999,
     overflow: "hidden",
     borderWidth: 1,
-  },
-  sheen: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "55%",
-    backgroundColor: "#ffffff",
-    borderTopLeftRadius: 999,
-    borderTopRightRadius: 999,
+    justifyContent: "center",
+    // Soft drop shadow so the pill floats off the backdrop.
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
   },
   content: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    paddingVertical: 16,
     paddingHorizontal: 20,
   },
   label: {
     fontWeight: "700",
     fontSize: 16,
+    textShadowColor: "rgba(0,0,0,0.35)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 });
