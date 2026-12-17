@@ -16,14 +16,30 @@ function normalizeKey(v: string): string {
   return v.includes("\\n") ? v.replace(/\\n/g, "\n") : v;
 }
 
+// Firebase Hosting serves the admin console on BOTH of these domains for the
+// same project, so the browser's origin can be either one depending on which
+// URL the admin opened. Always trust both for CORS, independent of APP_ORIGIN,
+// so a misconfigured env var can't lock the console out again.
+const ALWAYS_ALLOWED_ORIGINS = [
+  "https://ksi-app-6ed14.web.app",
+  "https://ksi-app-6ed14.firebaseapp.com",
+];
+
+function parseOrigins(name: string, fallback: string): string[] {
+  const configured = optional(name, fallback)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return Array.from(new Set([...configured, ...ALWAYS_ALLOWED_ORIGINS]));
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   // Expo web dev (:8081) + admin console Vite dev (:5173). Production origins
   // (the deployed app + admin console) are supplied via APP_ORIGIN (comma-sep).
-  appOrigins: optional("APP_ORIGIN", "http://localhost:8081,http://localhost:5173")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
+  // Both Firebase Hosting domains are always allowed on top of these (see
+  // ALWAYS_ALLOWED_ORIGINS) so the admin console works from either URL.
+  appOrigins: parseOrigins("APP_ORIGIN", "http://localhost:8081,http://localhost:5173"),
 
   databaseUrl: required("DATABASE_URL"),
 
