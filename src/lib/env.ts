@@ -12,6 +12,30 @@ const DEFAULT_API = "https://api.your-domain.org";
  */
 const STATIC_DATA = process.env.EXPO_PUBLIC_STATIC_DATA ?? "";
 
+/**
+ * Public Firebase web config for project ksi-app-6ed14 — safe to ship in the
+ * client by design (these are the same values the admin console commits in
+ * admin/src/lib/firebase.ts; the web API key is NOT a secret). Baked in as a
+ * default so any backend-connected build has working Email/Password auth even
+ * when the EXPO_PUBLIC_FIREBASE_* vars weren't passed at build time. Per-build
+ * env vars still override each field.
+ */
+const DEFAULT_FIREBASE = {
+  apiKey: "AIzaSyA5sIjdgEXdIVANFC9IjMzn15Cm7x9_LUw",
+  authDomain: "ksi-app-6ed14.firebaseapp.com",
+  projectId: "ksi-app-6ed14",
+  storageBucket: "ksi-app-6ed14.firebasestorage.app",
+  messagingSenderId: "153928695413",
+  appId: "1:153928695413:web:2d355eb14a07ec710a023c",
+} as const;
+
+// Firebase email/password auth turns on whenever a real backend is configured
+// (so the public sample demo, which has no backend, stays guest-only and
+// unchanged) or when a Firebase key is explicitly provided.
+const FIREBASE_ON =
+  (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API) !== DEFAULT_API ||
+  !!process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+
 export const env = {
   apiUrl: process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API,
   /**
@@ -45,12 +69,19 @@ export const env = {
    * ID token as the Bearer; otherwise the demo/guest flow is used.
    */
   firebase: {
-    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? "",
-    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "",
-    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID ?? "",
-    storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET ?? "",
-    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "",
-    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? "",
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? DEFAULT_FIREBASE.apiKey,
+    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? DEFAULT_FIREBASE.authDomain,
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID ?? DEFAULT_FIREBASE.projectId,
+    storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET ?? DEFAULT_FIREBASE.storageBucket,
+    messagingSenderId:
+      process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? DEFAULT_FIREBASE.messagingSenderId,
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? DEFAULT_FIREBASE.appId,
   },
-  firebaseEnabled: !!process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  firebaseEnabled: FIREBASE_ON,
+  /**
+   * Google / Apple social sign-in. Still pending provider setup in Firebase, so
+   * off by default: the welcome screen shows a friendly "coming soon" instead of
+   * erroring. Flip on with EXPO_PUBLIC_SOCIAL_AUTH=1 once the providers are live.
+   */
+  socialAuthEnabled: process.env.EXPO_PUBLIC_SOCIAL_AUTH === "1",
 } as const;
