@@ -10,6 +10,7 @@ import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
+import { IntroVideoCard } from "@/components/IntroVideoCard";
 
 // Full terms & privacy live on the marketing site. TODO: swap for the real
 // Terms/Privacy page URL once confirmed.
@@ -73,8 +74,13 @@ export default function Welcome() {
             </Text>
           </View>
 
-          {/* space between tagline and the action buttons */}
-          <View style={{ flex: 1, minHeight: 36 }} />
+          {/* Intro video */}
+          <View style={{ marginTop: 24 }}>
+            <IntroVideoCard />
+          </View>
+
+          {/* space between the video and the action buttons */}
+          <View style={{ flex: 1, minHeight: 28 }} />
 
           {/* Buttons */}
           <View style={{ gap: 12 }}>
