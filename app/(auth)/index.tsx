@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, Text, Pressable, ScrollView, Linking } from "react-native";
 import { KsIcon } from "@/components/KsLogo";
 import { router } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
@@ -10,6 +10,10 @@ import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
+
+// Full terms & privacy live on the marketing site. TODO: swap for the real
+// Terms/Privacy page URL once confirmed.
+const LEGAL_URL = "https://mattadoyle85.github.io/KSI/";
 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
@@ -97,15 +101,16 @@ export default function Welcome() {
           {/* push legal to the bottom */}
           <View style={{ flex: 1, minHeight: 24 }} />
 
-          {/* Legal */}
-          <Text className="text-center text-xs leading-5" style={{ color: colors.warm.muted }}>
-            By continuing you confirm you are 13 or older and agree to our{" "}
-            <Text className="underline">Terms</Text> and <Text className="underline">Privacy Policy</Text>.
-            Posts, chat and messages are checked to keep KSI safe, and every charity here is verified.{" "}
-            <Text className="underline">How we verify</Text>
-          </Text>
+          {/* Legal — compact; full terms live on the website. */}
+          <View className="flex-row items-center justify-center gap-2">
+            <Text className="text-xs" style={{ color: colors.warm.muted }}>13+</Text>
+            <Text style={{ color: colors.warm.muted }}>·</Text>
+            <Pressable onPress={() => Linking.openURL(LEGAL_URL)}>
+              <Text className="text-xs underline" style={{ color: colors.warm.muted }}>Terms &amp; Privacy</Text>
+            </Pressable>
+          </View>
 
-          <View className="flex-row items-center justify-center gap-2 mt-4">
+          <View className="flex-row items-center justify-center gap-2 mt-3">
             <Text className="font-semibold text-sm" style={{ color: colors.warm.blue }}>What is KSI?</Text>
             <Text style={{ color: colors.warm.muted }}>·</Text>
             <Pressable onPress={() => router.push("/organisations")}>
