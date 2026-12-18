@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors } from "@/theme/colors";
 
-export type AuthButtonVariant = "primary" | "gold" | "outline";
+export type AuthButtonVariant = "primary" | "blue" | "gold" | "outline";
 
 export type AuthButtonProps = {
   label?: string;
@@ -34,9 +34,15 @@ export function AuthButton({
   accessibilityLabel,
 }: AuthButtonProps) {
   const fill =
-    variant === "primary" ? colors.warm.cream : variant === "gold" ? colors.gold.DEFAULT : "transparent";
-  // Dark warm ink on the solid fills; cream label on the outline.
-  const textColor = variant === "outline" ? colors.warm.cream : colors.warm.bg;
+    variant === "primary"
+      ? colors.warm.orange
+      : variant === "blue"
+        ? colors.warm.blue
+        : variant === "gold"
+          ? colors.gold.DEFAULT
+          : "transparent";
+  // Dark ink on the bright fills; limestone label on the outline.
+  const textColor = variant === "outline" ? colors.warm.cream : colors.warm.ink;
   const borderColor = variant === "outline" ? colors.warm.line : "transparent";
 
   return (

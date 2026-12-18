@@ -55,7 +55,7 @@ export default function Register() {
       <AuthBackdrop />
       <View className="flex-1 justify-center items-center p-6">
         <View className="w-full max-w-[440px] gap-4">
-          <Text className="font-display text-4xl" style={{ color: colors.gold.light }}>
+          <Text className="font-display text-4xl" style={{ color: colors.warm.cream }}>
             Create account
           </Text>
           <TextInput
@@ -83,7 +83,7 @@ export default function Register() {
           ) : null}
           <Text className="text-center" style={{ color: colors.warm.muted }}>
             Already have an account?{" "}
-            <Link href="/(auth)/login" style={{ color: colors.gold.light, fontWeight: "600" }}>
+            <Link href="/(auth)/login" style={{ color: colors.warm.blue, fontWeight: "600" }}>
               Sign in
             </Link>
           </Text>

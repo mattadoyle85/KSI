@@ -13,15 +13,19 @@ export const colors = {
     100: "#1f352a", // subtle card border on dark
   },
   gold: { DEFAULT: "#e0b63a", light: "#e5c77a", soft: "#f2cf6f" },
-  // Warm "Retro"-style neutrals — a warm near-black ground, cream ink, and a
-  // paper-cream used for primary pills on the dark ground.
+  // "elio"-inspired palette: a black ground, a vivid orange pop, and a baby-blue
+  // accent laid over the orange, with limestone (warm white) ink. (Keyed under
+  // `warm` for historical reasons; the auth screens read these tokens.)
   warm: {
-    bg: "#141210", // warm near-black page ground (Retro ≈ #141312/#160C0B)
-    surface: "#201C15", // slightly lifted warm surface (inputs, cards)
-    cream: "#F3EFE8", // primary ink / paper pill fill (Retro ≈ #FAFBFA/#E8E5E1)
-    muted: "#A69E92", // secondary text — warm taupe-gray (Retro ≈ #ADA7A0)
-    line: "#463A2B", // hairline borders — warm sepia on the dark ground
-    sepia: "#2C1F13", // deep warm brown surface accent (Retro ≈ #2C1F13)
+    bg: "#0A0A0B", // near-black page ground
+    surface: "#161318", // slightly lifted surface (inputs, cards)
+    cream: "#FAF5F2", // limestone — primary ink / light pill fill
+    muted: "#9A96A0", // secondary text on black
+    line: "#2A2730", // hairline borders on the black ground
+    orange: "#EC4A23", // vivid red-orange — primary CTA / glow
+    blue: "#C8DAFF", // baby blue — accent laid over the orange
+    aubergine: "#340716", // deep maroon — optional secondary dark surface
+    ink: "#1A0A08", // near-black ink for labels on the bright fills
   },
   accent: "#3f4fa8",
   canvas: { light: "#fafbf7", dark: "#0f1a14" },

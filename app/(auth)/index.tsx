@@ -1,5 +1,5 @@
 import { View, Text, Pressable, ScrollView } from "react-native";
-import { Image } from "expo-image";
+import { KsIcon, KsWordmark } from "@/components/KsLogo";
 import { router } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -58,11 +58,10 @@ export default function Welcome() {
 
           {/* Logo + tagline, centred */}
           <View className="items-center" style={{ gap: 18 }}>
-            <Image
-              source={require("../../assets/icon.png")}
-              style={{ width: 72, height: 72, borderRadius: 18 }}
-              contentFit="cover"
-            />
+            <View className="items-center" style={{ gap: 14 }}>
+              <KsIcon height={52} color={colors.warm.cream} />
+              <KsWordmark width={132} color={colors.warm.cream} />
+            </View>
             <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.cream }}>
               Where hope streams live.
             </Text>
@@ -77,7 +76,7 @@ export default function Welcome() {
           {/* Buttons */}
           <View style={{ gap: 12 }}>
             <AuthButton variant="primary" label="Log in" onPress={() => router.push("/(auth)/login")} />
-            <AuthButton variant="gold" label="Create account" onPress={() => router.push("/(auth)/register")} />
+            <AuthButton variant="blue" label="Create account" onPress={() => router.push("/(auth)/register")} />
             <AuthButton
               variant="outline"
               label="Continue with Google"
@@ -92,7 +91,7 @@ export default function Welcome() {
             />
 
             <Pressable className="items-center py-3" onPress={continueAsGuest}>
-              <Text style={{ color: colors.gold.light, fontWeight: "600" }}>Explore as guest</Text>
+              <Text style={{ color: colors.warm.blue, fontWeight: "600" }}>Explore as guest</Text>
             </Pressable>
           </View>
 
@@ -108,10 +107,10 @@ export default function Welcome() {
           </Text>
 
           <View className="flex-row items-center justify-center gap-2 mt-4">
-            <Text className="font-semibold text-sm" style={{ color: colors.gold.light }}>What is KSI?</Text>
+            <Text className="font-semibold text-sm" style={{ color: colors.warm.blue }}>What is KSI?</Text>
             <Text style={{ color: colors.warm.muted }}>·</Text>
             <Pressable onPress={() => router.push("/organisations")}>
-              <Text className="font-semibold text-sm" style={{ color: colors.gold.light }}>Representing a charity?</Text>
+              <Text className="font-semibold text-sm" style={{ color: colors.warm.blue }}>Representing a charity?</Text>
             </Pressable>
           </View>
         </View>
