@@ -52,22 +52,24 @@ export function AuthButton({
 
   const fill =
     variant === "primary"
-      ? rgba(colors.warm.orange, 0.9) // orange glass
+      ? rgba(colors.warm.orange, 0.62) // translucent orange glass — backdrop shows through
       : variant === "blue"
-        ? rgba(colors.warm.blue, 0.9) // baby-blue glass
+        ? rgba(colors.warm.blue, 0.68) // translucent baby-blue glass
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
-            ? "rgba(255,255,255,0.16)" // light frost
+            ? "rgba(255,255,255,0.14)" // light frost
             : "transparent";
 
-  // Light label on glass/outline; dark ink on the bright tinted fills.
-  const textColor = variant === "outline" || variant === "glass" ? colors.warm.cream : colors.warm.ink;
+  // Light label on the translucent orange / frosted / outline; dark ink on the
+  // light baby-blue and gold fills.
+  const textColor =
+    variant === "blue" || variant === "gold" ? colors.warm.ink : colors.warm.cream;
 
   const borderColor = isTinted
-    ? "rgba(255,255,255,0.30)" // bright glass rim on the colour
+    ? "rgba(255,255,255,0.12)" // soft glass rim on the colour
     : variant === "glass"
-      ? "rgba(255,255,255,0.22)"
+      ? "rgba(255,255,255,0.14)"
       : variant === "outline"
         ? colors.warm.line
         : "transparent";
@@ -78,7 +80,7 @@ export function AuthButton({
       ? ({
           backdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
           WebkitBackdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 18px rgba(0,0,0,0.22)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.20)",
         } as unknown as ViewStyle)
       : null;
 
