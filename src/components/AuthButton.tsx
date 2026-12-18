@@ -52,9 +52,9 @@ export function AuthButton({
 
   const fill =
     variant === "primary"
-      ? rgba(colors.warm.orange, 0.62) // translucent orange glass — backdrop shows through
+      ? rgba(colors.warm.orange, 0.5) // translucent orange glass — backdrop shows through
       : variant === "blue"
-        ? rgba(colors.warm.blue, 0.68) // translucent baby-blue glass
+        ? rgba(colors.warm.blue, 0.55) // translucent baby-blue glass
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
