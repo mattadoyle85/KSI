@@ -11,25 +11,27 @@
  */
 @layer base {
   /* Neutral greyscale surfaces (beui pro palette). Brand green/gold stay in tailwind.config.js. */
+  /* elio palette — warm limestone light theme. */
   :root {
-    --background: 252 252 252; /* #fcfcfc */
-    --foreground: 10 10 10;    /* #0a0a0a */
-    --muted: 107 107 107;      /* #6b6b6b */
-    --border: 236 236 236;     /* #ececec */
-    --card: 244 244 244;       /* #f4f4f4 */
-    /* Accessible text colours — darker on light so brand green/gold meet WCAG AA as text. */
-    --accent-text: 31 122 77;  /* #1f7a4d — darker brand green for links/accents */
+    --background: 250 245 242; /* #FAF5F2 — limestone */
+    --foreground: 26 10 8;     /* #1A0A08 — warm near-black ink */
+    --muted: 122 116 112;      /* #7A7470 — warm grey */
+    --border: 232 224 220;     /* #E8E0DC — warm hairline */
+    --card: 255 255 255;       /* #FFFFFF — lifted card */
+    /* Darkened for WCAG AA as text on the light limestone surface. */
+    --accent-text: 181 55 26;  /* #B5371A — deep orange for links/accents */
     --money: 134 106 0;        /* #866a00 — dark gold for money amounts */
   }
 
+  /* elio palette — near-black dark theme (the brand-forward default). */
   .dark {
-    --background: 21 21 21;     /* #151515 */
-    --foreground: 242 242 242;  /* #f2f2f2 */
-    --muted: 143 143 143;       /* #8f8f8f */
-    --border: 38 38 38;         /* #262626 */
-    --card: 28 28 28;           /* #1c1c1c */
-    /* On dark the bright brand colours already pass AA, so text uses them directly. */
-    --accent-text: 52 211 153; /* #34d399 — brand mint */
+    --background: 10 10 11;     /* #0A0A0B — near-black ground */
+    --foreground: 250 245 242;  /* #FAF5F2 — limestone ink */
+    --muted: 154 150 160;       /* #9A96A0 — secondary text */
+    --border: 42 39 48;         /* #2A2730 — hairline */
+    --card: 22 19 24;           /* #161318 — lifted surface */
+    /* Orange passes AA on the near-black ground, so text uses it directly. */
+    --accent-text: 236 74 35;  /* #EC4A23 — brand orange */
     --money: 224 182 58;       /* #e0b63a — brand gold */
   }
 }

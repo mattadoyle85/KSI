@@ -25,17 +25,17 @@ module.exports = {
         // / text-money for text; keep brand/gold for fills, rings, icons and progress bars.
         accentText: "rgb(var(--accent-text) / <alpha-value>)",
         money: "rgb(var(--money) / <alpha-value>)",
-        // Primary brand green (from live/notification theme)
+        // Primary brand — elio orange (was green). Active tabs, links, fills, rings.
         brand: {
-          DEFAULT: "#1f7a4d",
-          bright: "#34d399", // vivid mint — active tabs, links
-          dark: "#1d5c3c",
-          deep: "#0a1410",
-          50: "#e8f0e7",
-          100: "#1f352a", // subtle card border on dark
-          500: "#1f7a4d",
-          600: "#1d5c3c",
-          900: "#0a1410",
+          DEFAULT: "#EC4A23",
+          bright: "#F2623C", // vivid orange — active tabs, links
+          dark: "#C23A17",
+          deep: "#1A0A08",
+          50: "#FBE7E0",
+          100: "#3A1A12", // subtle card border on dark
+          500: "#EC4A23",
+          600: "#C23A17",
+          900: "#1A0A08",
         },
         // Gold accent (from the KS crown logo) — giving CTAs
         gold: {
@@ -43,12 +43,12 @@ module.exports = {
           light: "#e5c77a",
           soft: "#f2cf6f",
         },
-        // Indigo secondary accent
-        accent: { DEFAULT: "#3f4fa8" },
-        // Neutrals / surfaces
-        canvas: { light: "#fafbf7", dark: "#0f1a14" },
+        // Baby-blue secondary accent — laid over the orange (elio).
+        accent: { DEFAULT: "#4F6FD0" },
+        // Neutrals / surfaces (elio near-black / limestone)
+        canvas: { light: "#FAF5F2", dark: "#0A0A0B" },
         // Text colors (mirror src/theme/colors.ts). Enables text-text-muted etc.
-        text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
+        text: { light: "#1A0A08", dark: "#FAF5F2", muted: "#9A96A0" },
         danger: "#d32f2f",
         // Instagram-style verified badge blue (mirrors src/theme/colors.ts).
         verified: "#3897f0",
