@@ -78,13 +78,13 @@ export default function Welcome() {
             <AuthButton variant="primary" label="Log in" onPress={() => router.push("/(auth)/login")} />
             <AuthButton variant="blue" label="Create account" onPress={() => router.push("/(auth)/register")} />
             <AuthButton
-              variant="outline"
+              variant="glass"
               label="Continue with Google"
               icon={<FontAwesome name="google" size={18} color={colors.warm.cream} />}
               onPress={onGoogle}
             />
             <AuthButton
-              variant="outline"
+              variant="glass"
               label="Continue with Apple"
               icon={<FontAwesome name="apple" size={20} color={colors.warm.cream} />}
               onPress={onApple}

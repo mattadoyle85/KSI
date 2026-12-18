@@ -1,16 +1,18 @@
 /**
- * Flat auth button — a clean, solid (or outlined) pill with no blur, gloss or
- * glow. Replaces the old liquid-glass look on the auth screens. Three variants:
- *   - "primary": solid mint fill, dark label (the main call to action)
+ * Flat auth button — a clean, solid pill. Variants:
+ *   - "primary": solid orange fill, dark label (the main call to action)
+ *   - "blue":    solid baby-blue fill, dark label
  *   - "gold":    solid gold fill, dark label
- *   - "outline": transparent fill, thin light border, white label (social /
- *                secondary actions)
+ *   - "glass":   light frosted-glass fill (translucent white + blur on web),
+ *                light border, white label — social / tertiary actions that
+ *                need to read on a dark or busy background
+ *   - "outline": transparent fill, thin light border, white label
  */
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors } from "@/theme/colors";
 
-export type AuthButtonVariant = "primary" | "blue" | "gold" | "outline";
+export type AuthButtonVariant = "primary" | "blue" | "gold" | "glass" | "outline";
 
 export type AuthButtonProps = {
   label?: string;
@@ -40,10 +42,18 @@ export function AuthButton({
         ? colors.warm.blue
         : variant === "gold"
           ? colors.gold.DEFAULT
-          : "transparent";
-  // Dark ink on the bright fills; limestone label on the outline.
-  const textColor = variant === "outline" ? colors.warm.cream : colors.warm.ink;
-  const borderColor = variant === "outline" ? colors.warm.line : "transparent";
+          : variant === "glass"
+            ? "rgba(255,255,255,0.12)"
+            : "transparent";
+  // Light label on glass/outline; dark ink on the bright fills.
+  const textColor = variant === "outline" || variant === "glass" ? colors.warm.cream : colors.warm.ink;
+  const borderColor =
+    variant === "glass" ? "rgba(255,255,255,0.24)" : variant === "outline" ? colors.warm.line : "transparent";
+  // Real frosted blur only where the platform supports it (web).
+  const glassWeb =
+    variant === "glass" && Platform.OS === "web"
+      ? ({ backdropFilter: "blur(14px) saturate(160%)", WebkitBackdropFilter: "blur(14px) saturate(160%)" } as ViewStyle)
+      : null;
 
   return (
     <Pressable
@@ -54,6 +64,7 @@ export function AuthButton({
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: fill, borderColor, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
+        glassWeb,
         style,
       ]}
     >
