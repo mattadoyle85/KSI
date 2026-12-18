@@ -3,22 +3,22 @@ import { View, Text, TextInput } from "react-native";
 import { Link } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
-import { GlassButton } from "@/components/GlassButton";
+import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
 import { authErrorMessage } from "@/lib/authErrors";
 import { colors } from "@/theme/colors";
 
 const inputStyle = {
-  backgroundColor: "rgba(255,255,255,0.1)",
+  backgroundColor: "rgba(255,255,255,0.06)",
   borderWidth: 1,
-  borderColor: "rgba(255,255,255,0.22)",
-  borderRadius: 14,
+  borderColor: "rgba(255,255,255,0.16)",
+  borderRadius: 12,
   paddingHorizontal: 16,
   paddingVertical: 14,
   color: "#ffffff",
   fontSize: 15,
 } as const;
-const PLACEHOLDER = "rgba(255,255,255,0.55)";
+const PLACEHOLDER = "rgba(255,255,255,0.5)";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -71,7 +71,7 @@ export default function Login() {
             value={password}
             onChangeText={setPassword}
           />
-          <GlassButton variant="primary" label="Sign in" busy={busy} onPress={onSubmit} />
+          <AuthButton variant="primary" label="Sign in" busy={busy} onPress={onSubmit} />
           {msg ? (
             <Text className="text-center text-sm" style={{ color: "#fca5a5" }}>
               {msg}
