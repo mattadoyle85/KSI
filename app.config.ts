@@ -30,6 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
   slug: APP_SLUG,
+  owner: "heyzoe",
   version: "2.0.0",
   scheme: APP_SCHEME,
   orientation: "portrait",
@@ -143,6 +144,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   extra: {
     router: {},
-    // eas: { projectId: "<your-own-eas-project-id>" },
+    eas: { projectId: "4be81a7f-1594-4443-b26d-3438f305358b" },
   },
 });
