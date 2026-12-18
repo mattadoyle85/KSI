@@ -1,6 +1,8 @@
 /**
  * Font loading. Mirrors the typography recovered from the KSI bundle:
- *   Figtree (UI), Young Serif (display/headings), JetBrains Mono (mono),
+ *   Figtree (UI), Playfair Display (display/headings — high-contrast serif, the
+ *   free stand-in for Retro's Roslindale; includes italic for accent words),
+ *   JetBrains Mono (mono),
  *   Material Symbols (icon font).
  *
  * Call useAppFonts() in the root layout and hold the splash screen until ready.
@@ -13,7 +15,12 @@ import {
   Figtree_700Bold,
   Figtree_800ExtraBold,
 } from "@expo-google-fonts/figtree";
-import { YoungSerif_400Regular } from "@expo-google-fonts/young-serif";
+import {
+  PlayfairDisplay_400Regular,
+  PlayfairDisplay_400Regular_Italic,
+  PlayfairDisplay_700Bold,
+  PlayfairDisplay_700Bold_Italic,
+} from "@expo-google-fonts/playfair-display";
 import {
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold,
@@ -27,7 +34,10 @@ export function useAppFonts() {
     Figtree_600SemiBold,
     Figtree_700Bold,
     Figtree_800ExtraBold,
-    YoungSerif_400Regular,
+    PlayfairDisplay_400Regular,
+    PlayfairDisplay_400Regular_Italic,
+    PlayfairDisplay_700Bold,
+    PlayfairDisplay_700Bold_Italic,
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
     MaterialSymbols_400Regular,

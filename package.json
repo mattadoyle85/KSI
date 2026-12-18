@@ -12,8 +12,10 @@
   },
   "dependencies": {
     "@expo-google-fonts/figtree": "^0.4.1",
+    "@expo-google-fonts/fraunces": "^0.4.3",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo-google-fonts/material-symbols": "^0.4.55",
+    "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo-google-fonts/young-serif": "^0.4.0",
     "@expo/metro-runtime": "~57.0.19",
     "@expo/vector-icons": "^15.0.2",

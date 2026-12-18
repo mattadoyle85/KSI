@@ -34,10 +34,10 @@ export function AuthButton({
   accessibilityLabel,
 }: AuthButtonProps) {
   const fill =
-    variant === "primary" ? colors.brand.bright : variant === "gold" ? colors.gold.DEFAULT : "transparent";
-  // Dark label on the bright fills; white label on the outline.
-  const textColor = variant === "outline" ? "#ffffff" : "#0a1410";
-  const borderColor = variant === "outline" ? "rgba(255,255,255,0.26)" : "transparent";
+    variant === "primary" ? colors.warm.cream : variant === "gold" ? colors.gold.DEFAULT : "transparent";
+  // Dark warm ink on the solid fills; cream label on the outline.
+  const textColor = variant === "outline" ? colors.warm.cream : colors.warm.bg;
+  const borderColor = variant === "outline" ? colors.warm.line : "transparent";
 
   return (
     <Pressable

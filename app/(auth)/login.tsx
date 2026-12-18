@@ -9,16 +9,16 @@ import { authErrorMessage } from "@/lib/authErrors";
 import { colors } from "@/theme/colors";
 
 const inputStyle = {
-  backgroundColor: "rgba(255,255,255,0.06)",
+  backgroundColor: colors.warm.surface,
   borderWidth: 1,
-  borderColor: "rgba(255,255,255,0.16)",
+  borderColor: colors.warm.line,
   borderRadius: 12,
   paddingHorizontal: 16,
   paddingVertical: 14,
-  color: "#ffffff",
+  color: colors.warm.cream,
   fontSize: 15,
 } as const;
-const PLACEHOLDER = "rgba(255,255,255,0.5)";
+const PLACEHOLDER = colors.warm.muted;
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -77,9 +77,9 @@ export default function Login() {
               {msg}
             </Text>
           ) : null}
-          <Text className="text-center" style={{ color: "rgba(255,255,255,0.72)" }}>
+          <Text className="text-center" style={{ color: colors.warm.muted }}>
             New here?{" "}
-            <Link href="/(auth)/register" style={{ color: colors.brand.bright, fontWeight: "600" }}>
+            <Link href="/(auth)/register" style={{ color: colors.gold.light, fontWeight: "600" }}>
               Create an account
             </Link>
           </Text>

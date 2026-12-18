@@ -63,10 +63,14 @@ export default function Welcome() {
               style={{ width: 72, height: 72, borderRadius: 18 }}
               contentFit="cover"
             />
-            <Text className="font-display text-4xl leading-[42px] text-center" style={{ color: "#ffffff" }}>
-              Where hope streams live.
+            <Text className="font-display text-4xl leading-[44px] text-center" style={{ color: colors.warm.cream }}>
+              Where{" "}
+              <Text className="font-displayItalic" style={{ color: colors.warm.cream }}>
+                hope streams
+              </Text>{" "}
+              live.
             </Text>
-            <Text className="text-center text-base px-2" style={{ color: "rgba(255,255,255,0.64)" }}>
+            <Text className="text-center text-base px-2" style={{ color: colors.warm.muted }}>
               Watch verified ministries at work around the world, and give while it happens.
             </Text>
           </View>
@@ -81,18 +85,18 @@ export default function Welcome() {
             <AuthButton
               variant="outline"
               label="Continue with Google"
-              icon={<FontAwesome name="google" size={18} color="#fff" />}
+              icon={<FontAwesome name="google" size={18} color={colors.warm.cream} />}
               onPress={onGoogle}
             />
             <AuthButton
               variant="outline"
               label="Continue with Apple"
-              icon={<FontAwesome name="apple" size={20} color="#fff" />}
+              icon={<FontAwesome name="apple" size={20} color={colors.warm.cream} />}
               onPress={onApple}
             />
 
             <Pressable className="items-center py-3" onPress={continueAsGuest}>
-              <Text style={{ color: colors.brand.bright, fontWeight: "600" }}>Explore as guest</Text>
+              <Text style={{ color: colors.gold.light, fontWeight: "600" }}>Explore as guest</Text>
             </Pressable>
           </View>
 
@@ -100,7 +104,7 @@ export default function Welcome() {
           <View style={{ flex: 1, minHeight: 24 }} />
 
           {/* Legal */}
-          <Text className="text-center text-xs leading-5" style={{ color: "rgba(255,255,255,0.5)" }}>
+          <Text className="text-center text-xs leading-5" style={{ color: colors.warm.muted }}>
             By continuing you confirm you are 13 or older and agree to our{" "}
             <Text className="underline">Terms</Text> and <Text className="underline">Privacy Policy</Text>.
             Posts, chat and messages are checked to keep KSI safe, and every charity here is verified.{" "}
@@ -108,10 +112,10 @@ export default function Welcome() {
           </Text>
 
           <View className="flex-row items-center justify-center gap-2 mt-4">
-            <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>What is KSI?</Text>
-            <Text style={{ color: "rgba(255,255,255,0.4)" }}>·</Text>
+            <Text className="font-semibold text-sm" style={{ color: colors.gold.light }}>What is KSI?</Text>
+            <Text style={{ color: colors.warm.muted }}>·</Text>
             <Pressable onPress={() => router.push("/organisations")}>
-              <Text className="font-semibold text-sm" style={{ color: colors.brand.bright }}>Representing a charity?</Text>
+              <Text className="font-semibold text-sm" style={{ color: colors.gold.light }}>Representing a charity?</Text>
             </Pressable>
           </View>
         </View>

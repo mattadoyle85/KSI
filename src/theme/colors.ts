@@ -13,6 +13,15 @@ export const colors = {
     100: "#1f352a", // subtle card border on dark
   },
   gold: { DEFAULT: "#e0b63a", light: "#e5c77a", soft: "#f2cf6f" },
+  // Warm "Retro"-style neutrals — a warm near-black ground, cream ink, and a
+  // paper-cream used for primary pills on the dark ground.
+  warm: {
+    bg: "#17120D", // warm near-black page ground
+    surface: "#211A13", // slightly lifted warm surface (inputs, cards)
+    cream: "#F4ECDD", // primary ink / paper pill fill
+    muted: "#B6AC9A", // secondary text on the warm ground
+    line: "#4A3F31", // hairline borders on the warm ground
+  },
   accent: "#3f4fa8",
   canvas: { light: "#fafbf7", dark: "#0f1a14" },
   text: { light: "#0f1a14", dark: "#fafbf7", muted: "#6b7280" },
