@@ -24,7 +24,8 @@ export const colors = {
     line: "#2A2730", // hairline borders on the black ground
     orange: "#EC4A23", // vivid red-orange — primary CTA / glow
     blue: "#C8DAFF", // baby blue — accent laid over the orange
-    aubergine: "#340716", // deep maroon — optional secondary dark surface
+    aubergine: "#340716", // deep maroon/oxblood — login & register ground
+    periwinkle: "#C2D3F5", // soft periwinkle — logo + tagline on the gradient
     ink: "#1A0A08", // near-black ink for labels on the bright fills
   },
   accent: "#3f4fa8",

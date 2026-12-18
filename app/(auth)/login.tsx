@@ -48,10 +48,10 @@ export default function Login() {
 
   return (
     <View style={{ flex: 1 }}>
-      <AuthBackdrop />
+      <AuthBackdrop solid={colors.warm.aubergine} />
       <View className="flex-1 justify-center items-center p-6">
         <View className="w-full max-w-[440px] gap-4">
-          <Text className="font-display text-4xl" style={{ color: colors.warm.cream }}>
+          <Text className="font-display text-4xl" style={{ color: colors.warm.periwinkle }}>
             Welcome back
           </Text>
           <TextInput

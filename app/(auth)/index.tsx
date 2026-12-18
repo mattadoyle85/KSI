@@ -59,10 +59,10 @@ export default function Welcome() {
           {/* Logo + tagline, centred */}
           <View className="items-center" style={{ gap: 18 }}>
             <View className="items-center" style={{ gap: 14 }}>
-              <KsIcon height={52} color={colors.warm.cream} />
-              <KsWordmark width={132} color={colors.warm.cream} />
+              <KsIcon height={52} color={colors.warm.periwinkle} />
+              <KsWordmark width={132} color={colors.warm.periwinkle} />
             </View>
-            <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.cream }}>
+            <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.periwinkle }}>
               Where hope streams live.
             </Text>
             <Text className="text-center text-base px-2" style={{ color: colors.warm.muted }}>

@@ -33,3 +33,71 @@
     --money: 224 182 58;       /* #e0b63a — brand gold */
   }
 }
+
+/*
+ * Animated "aurora" background for the welcome screen (web only). Soft, heavily
+ * blurred colour blobs — orange, periwinkle and maroon — drift slowly over a
+ * deep maroon ground for a nebulous, moving glow. Native uses a static fallback
+ * (see AuthBackdrop.tsx). Respects prefers-reduced-motion.
+ */
+.ksi-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #340716;
+}
+.ksi-aurora .ksi-blob {
+  position: absolute;
+  width: 85vmax;
+  height: 85vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+}
+.ksi-aurora .ksi-b1 {
+  background: radial-gradient(circle, #ec4a23 0%, rgba(236, 74, 35, 0) 62%);
+  top: -28%;
+  left: -20%;
+  opacity: 0.75;
+  animation: ksi-float1 19s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b2 {
+  background: radial-gradient(circle, #c2d3f5 0%, rgba(194, 211, 245, 0) 62%);
+  top: 0%;
+  right: -26%;
+  opacity: 0.55;
+  animation: ksi-float2 23s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b3 {
+  background: radial-gradient(circle, #8a1020 0%, rgba(138, 16, 32, 0) 66%);
+  bottom: -30%;
+  left: 8%;
+  opacity: 0.8;
+  animation: ksi-float3 27s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b4 {
+  background: radial-gradient(circle, #ec4a23 0%, rgba(236, 74, 35, 0) 60%);
+  bottom: -22%;
+  right: -8%;
+  opacity: 0.5;
+  animation: ksi-float4 21s ease-in-out infinite alternate;
+}
+@keyframes ksi-float1 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(22vw, 16vh) scale(1.25); }
+}
+@keyframes ksi-float2 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-20vw, 22vh) scale(1.35); }
+}
+@keyframes ksi-float3 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(18vw, -14vh) scale(1.15); }
+}
+@keyframes ksi-float4 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-16vw, -18vh) scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ksi-aurora .ksi-blob { animation: none; }
+}
