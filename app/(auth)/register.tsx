@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, TextInput, Alert } from "react-native";
+import { View, Text, TextInput } from "react-native";
 import { Link } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
@@ -24,28 +24,27 @@ export default function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
   const onSubmit = async () => {
+    setMsg(null);
     if (!env.firebaseEnabled) {
-      Alert.alert(
-        "Accounts aren't available here",
-        "This is the sample demo. Tap “Explore as guest” to look around, or use the full app to create an account."
-      );
+      setMsg("Account creation isn’t available in this demo build. Tap “Explore as guest” instead.");
       return;
     }
     if (!email.trim()) {
-      Alert.alert("Email required", "Enter your email address.");
+      setMsg("Enter your email address.");
       return;
     }
     if (password.length < 6) {
-      Alert.alert("Weak password", "Use at least 6 characters.");
+      setMsg("Use a password of at least 6 characters.");
       return;
     }
     setBusy(true);
     try {
       await firebaseAuth.register(email, password);
     } catch (e: any) {
-      Alert.alert("Could not create account", authErrorMessage(e));
+      setMsg(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -77,6 +76,11 @@ export default function Register() {
             onChangeText={setPassword}
           />
           <GlassButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
+          {msg ? (
+            <Text className="text-center text-sm" style={{ color: "#fca5a5" }}>
+              {msg}
+            </Text>
+          ) : null}
           <Text className="text-center" style={{ color: "rgba(255,255,255,0.72)" }}>
             Already have an account?{" "}
             <Link href="/(auth)/login" style={{ color: colors.brand.bright, fontWeight: "600" }}>

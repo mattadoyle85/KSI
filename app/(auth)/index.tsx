@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ScrollView, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
+import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 import { GlassButton } from "@/components/GlassButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
@@ -18,24 +19,24 @@ export default function Welcome() {
   // Until then, offer a clear "coming soon" rather than a failed popup.
   const onGoogle = async () => {
     if (!env.socialAuthEnabled) {
-      Alert.alert("Coming soon", "Google sign-in isn't switched on yet. Use email, or explore as a guest.");
+      notify("Coming soon", "Google sign-in isn't switched on yet. Use email, or explore as a guest.");
       return;
     }
     try {
       await firebaseAuth.google();
     } catch (e: any) {
-      if (e?.code !== "auth/popup-closed-by-user") Alert.alert("Google sign-in failed", String(e?.message ?? e));
+      if (e?.code !== "auth/popup-closed-by-user") notify("Google sign-in failed", String(e?.message ?? e));
     }
   };
   const onApple = async () => {
     if (!env.socialAuthEnabled) {
-      Alert.alert("Coming soon", "Apple sign-in isn't switched on yet. Use email, or explore as a guest.");
+      notify("Coming soon", "Apple sign-in isn't switched on yet. Use email, or explore as a guest.");
       return;
     }
     try {
       await firebaseAuth.apple();
     } catch (e: any) {
-      if (e?.code !== "ERR_REQUEST_CANCELED") Alert.alert("Apple sign-in failed", String(e?.message ?? e));
+      if (e?.code !== "ERR_REQUEST_CANCELED") notify("Apple sign-in failed", String(e?.message ?? e));
     }
   };
 
