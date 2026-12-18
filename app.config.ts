@@ -101,10 +101,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#fafbf7",
+        backgroundColor: "#FAF5F2",
         image: "./assets/splash-icon.png",
         imageWidth: 120,
-        dark: { backgroundColor: "#0f1a14", image: "./assets/splash-icon.png" },
+        dark: { backgroundColor: "#0A0A0B", image: "./assets/splash-icon.png" },
       },
     ],
     [
@@ -128,14 +128,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     [
       "expo-notifications",
-      { color: "#1f7a4d", defaultChannel: "default", icon: "./assets/notification-icon.png" },
+      { color: "#EC4A23", defaultChannel: "default", icon: "./assets/notification-icon.png" },
     ],
     ["@stripe/stripe-react-native", { enableGooglePay: true }],
     // Adopt the iOS UIScene life cycle (required by iOS 26/27, harmless earlier).
     "./plugins/withIosSceneLifecycle",
   ],
 
-  web: { bundler: "metro", output: "single", favicon: "./assets/icon.png" },
+  web: { bundler: "metro", output: "single", favicon: "./assets/icon-ks.png" },
 
   // baseUrl lets the static web build live under a subpath (e.g. GitHub Pages
   // project site at /KSI). Set EXPO_PUBLIC_BASE_URL when exporting for Pages.

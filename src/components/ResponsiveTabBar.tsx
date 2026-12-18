@@ -120,12 +120,23 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 12,
         }}
       >
-        <Text
-          style={{ fontFamily: "YoungSerif_400Regular", fontSize: 24, color: tc.foreground, paddingHorizontal: 12, marginBottom: 28 }}
-          numberOfLines={1}
-        >
-          Kingdom Seed
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, marginBottom: 28 }}>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 9,
+              backgroundColor: "#C2D3F5",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ fontFamily: "Roslindale_DisplayBold", fontSize: 18, lineHeight: 22, color: "#340716" }}>KS</Text>
+          </View>
+          <Text style={{ fontFamily: "Roslindale_DisplaySemiBold", fontSize: 24, color: tc.foreground }} numberOfLines={1}>
+            Kingdom Seed
+          </Text>
+        </View>
         {ORDER.map((name) => {
           const active = name === activeName;
           return (

@@ -1,12 +1,15 @@
 /**
- * Flat auth button — a clean, solid pill. Variants:
- *   - "primary": solid orange fill, dark label (the main call to action)
- *   - "blue":    solid baby-blue fill, dark label
+ * Auth button — glass pills. Variants:
+ *   - "primary": tinted-glass orange (translucent + blur sheen on web), dark
+ *                label — the main call to action
+ *   - "blue":    tinted-glass baby-blue, dark label
  *   - "gold":    solid gold fill, dark label
- *   - "glass":   light frosted-glass fill (translucent white + blur on web),
- *                light border, white label — social / tertiary actions that
- *                need to read on a dark or busy background
- *   - "outline": transparent fill, thin light border, white label
+ *   - "glass":   heavy frosted glass with a faint warm tint, light label —
+ *                social / tertiary actions on a dark or busy background
+ *   - "outline": transparent, thin light border, light label
+ *
+ * The blur + inset sheen are real on web (backdrop-filter / box-shadow); native
+ * falls back to the translucent fill + light rim, which still reads as glass.
  */
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
@@ -25,6 +28,15 @@ export type AuthButtonProps = {
   accessibilityLabel?: string;
 };
 
+/** #RRGGBB → rgba() string at the given alpha. */
+function rgba(hex: string, a: number): string {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
 export function AuthButton({
   label,
   onPress,
@@ -35,24 +47,39 @@ export function AuthButton({
   style,
   accessibilityLabel,
 }: AuthButtonProps) {
+  const isTinted = variant === "primary" || variant === "blue";
+  const isGlassy = isTinted || variant === "glass";
+
   const fill =
     variant === "primary"
-      ? colors.warm.orange
+      ? rgba(colors.warm.orange, 0.9) // orange glass
       : variant === "blue"
-        ? colors.warm.blue
+        ? rgba(colors.warm.blue, 0.9) // baby-blue glass
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
-            ? "rgba(255,255,255,0.12)"
+            ? rgba(colors.warm.orange, 0.13) // very frosted, faint warm tint
             : "transparent";
-  // Light label on glass/outline; dark ink on the bright fills.
+
+  // Light label on glass/outline; dark ink on the bright tinted fills.
   const textColor = variant === "outline" || variant === "glass" ? colors.warm.cream : colors.warm.ink;
-  const borderColor =
-    variant === "glass" ? "rgba(255,255,255,0.24)" : variant === "outline" ? colors.warm.line : "transparent";
-  // Real frosted blur only where the platform supports it (web).
-  const glassWeb =
-    variant === "glass" && Platform.OS === "web"
-      ? ({ backdropFilter: "blur(14px) saturate(160%)", WebkitBackdropFilter: "blur(14px) saturate(160%)" } as ViewStyle)
+
+  const borderColor = isTinted
+    ? "rgba(255,255,255,0.30)" // bright glass rim on the colour
+    : variant === "glass"
+      ? "rgba(255,255,255,0.22)"
+      : variant === "outline"
+        ? colors.warm.line
+        : "transparent";
+
+  // Real frosted blur + sheen, web only.
+  const webGlass =
+    isGlassy && Platform.OS === "web"
+      ? ({
+          backdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
+          WebkitBackdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 18px rgba(0,0,0,0.22)",
+        } as unknown as ViewStyle)
       : null;
 
   return (
@@ -64,7 +91,7 @@ export function AuthButton({
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: fill, borderColor, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
-        glassWeb,
+        webGlass,
         style,
       ]}
     >
