@@ -29,6 +29,7 @@ export function AuthBackdrop({ solid }: { solid?: string }) {
       createElement("div", { className: "ksi-blob ksi-b2", key: "b2" }),
       createElement("div", { className: "ksi-blob ksi-b3", key: "b3" }),
       createElement("div", { className: "ksi-blob ksi-b4", key: "b4" }),
+      createElement("div", { className: "ksi-grain", key: "grain" }),
     );
   }
 

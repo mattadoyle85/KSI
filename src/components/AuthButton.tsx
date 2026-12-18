@@ -58,7 +58,7 @@ export function AuthButton({
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
-            ? rgba(colors.warm.orange, 0.13) // very frosted, faint warm tint
+            ? "rgba(255,255,255,0.16)" // light frost
             : "transparent";
 
   // Light label on glass/outline; dark ink on the bright tinted fills.
