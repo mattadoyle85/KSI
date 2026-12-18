@@ -1,5 +1,5 @@
 import { View, Text, Pressable, ScrollView } from "react-native";
-import { KsIcon, KsWordmark } from "@/components/KsLogo";
+import { KsIcon } from "@/components/KsLogo";
 import { router } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -59,8 +59,7 @@ export default function Welcome() {
           {/* Logo + tagline, centred */}
           <View className="items-center" style={{ gap: 18 }}>
             <View className="items-center" style={{ gap: 14 }}>
-              <KsIcon height={52} color={colors.warm.periwinkle} />
-              <KsWordmark width={132} color={colors.warm.periwinkle} />
+              <KsIcon height={64} color={colors.warm.periwinkle} />
             </View>
             <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.periwinkle }}>
               Where hope streams live.
