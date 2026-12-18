@@ -50,38 +50,56 @@ export function AuthButton({
   const isTinted = variant === "primary" || variant === "blue";
   const isGlassy = isTinted || variant === "glass";
 
+  // Vivid tinted glass (like the "Flow" reference): the colour reads richly, a
+  // little of the backdrop still shows, and a top sheen + colour glow give depth.
   const fill =
     variant === "primary"
-      ? rgba(colors.warm.orange, 0.5) // translucent orange glass — backdrop shows through
+      ? rgba(colors.warm.orange, 0.82)
       : variant === "blue"
-        ? rgba(colors.warm.blue, 0.55) // translucent baby-blue glass
+        ? rgba(colors.warm.blue, 0.78)
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
-            ? "rgba(255,255,255,0.14)" // light frost
+            ? "rgba(255,255,255,0.1)" // light frost
             : "transparent";
 
-  // Light label on the translucent orange / frosted / outline; dark ink on the
-  // light baby-blue and gold fills.
+  // Dark ink reads on the light baby-blue + gold; light label on orange/frost/outline.
   const textColor =
     variant === "blue" || variant === "gold" ? colors.warm.ink : colors.warm.cream;
 
   const borderColor = isTinted
-    ? "rgba(255,255,255,0.12)" // soft glass rim on the colour
+    ? "rgba(255,255,255,0.22)" // bright top-rim glass edge
     : variant === "glass"
       ? "rgba(255,255,255,0.14)"
       : variant === "outline"
         ? colors.warm.line
         : "transparent";
 
+  // Coloured outer glow for the tinted buttons (the Flow-style halo).
+  const glow =
+    variant === "primary"
+      ? rgba(colors.warm.orange, 0.4)
+      : variant === "blue"
+        ? rgba(colors.warm.blue, 0.33)
+        : null;
+
   // Real frosted blur + sheen, web only.
   const webGlass =
     isGlassy && Platform.OS === "web"
-      ? ({
-          backdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
-          WebkitBackdropFilter: variant === "glass" ? "blur(22px) saturate(140%)" : "blur(10px) saturate(150%)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.20)",
-        } as unknown as ViewStyle)
+      ? variant === "glass"
+        ? ({
+            backdropFilter: "blur(22px) saturate(140%)",
+            WebkitBackdropFilter: "blur(22px) saturate(140%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.20)",
+          } as unknown as ViewStyle)
+        : ({
+            // top-to-bottom glass sheen layered over the tint
+            backgroundImage:
+              "linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 42%, rgba(255,255,255,0) 100%)",
+            backdropFilter: "blur(12px) saturate(170%)",
+            WebkitBackdropFilter: "blur(12px) saturate(170%)",
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -8px 16px rgba(0,0,0,0.12), 0 8px 22px ${glow}`,
+          } as unknown as ViewStyle)
       : null;
 
   return (
