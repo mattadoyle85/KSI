@@ -7,7 +7,7 @@
  * Both honour the active route and the light/dark theme.
  */
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
@@ -121,18 +121,11 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, marginBottom: 28 }}>
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 9,
-              backgroundColor: "#C2D3F5",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text style={{ fontFamily: "Roslindale_DisplayBold", fontSize: 18, lineHeight: 22, color: "#340716" }}>KS</Text>
-          </View>
+          <Image
+            source={require("../../assets/icon-ks.png")}
+            style={{ width: 34, height: 34, borderRadius: 9 }}
+            resizeMode="contain"
+          />
           <Text style={{ fontFamily: "Roslindale_DisplaySemiBold", fontSize: 24, color: tc.foreground }} numberOfLines={1}>
             Kingdom Seed
           </Text>
