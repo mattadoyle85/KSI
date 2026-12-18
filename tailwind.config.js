@@ -59,10 +59,15 @@ module.exports = {
         medium: ["Figtree_500Medium"],
         semibold: ["Figtree_600SemiBold"],
         bold: ["Figtree_700Bold"],
-        display: ["PlayfairDisplay_700Bold"],
-        displayItalic: ["PlayfairDisplay_700Bold_Italic"],
-        serif: ["PlayfairDisplay_400Regular"],
-        serifItalic: ["PlayfairDisplay_400Regular_Italic"],
+        // Roslindale optical sizes (loaded in src/theme/fonts.ts)
+        display: ["Roslindale_DisplaySemiBold"], // headlines
+        displayBold: ["Roslindale_DisplayBold"],
+        displayBlack: ["Roslindale_DisplayBlack"],
+        deck: ["Roslindale_DeckMedium"], // subheads / intro
+        deckItalic: ["Roslindale_DeckMediumItalic"],
+        serif: ["Roslindale_TextRegular"], // body serif
+        serifItalic: ["Roslindale_TextItalic"],
+        displayItalic: ["Roslindale_DeckMediumItalic"],
         mono: ["JetBrainsMono_500Medium"],
       },
     },

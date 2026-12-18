@@ -63,12 +63,8 @@ export default function Welcome() {
               style={{ width: 72, height: 72, borderRadius: 18 }}
               contentFit="cover"
             />
-            <Text className="font-display text-4xl leading-[44px] text-center" style={{ color: colors.warm.cream }}>
-              Where{" "}
-              <Text className="font-displayItalic" style={{ color: colors.warm.cream }}>
-                hope streams
-              </Text>{" "}
-              live.
+            <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.cream }}>
+              Where hope streams live.
             </Text>
             <Text className="text-center text-base px-2" style={{ color: colors.warm.muted }}>
               Watch verified ministries at work around the world, and give while it happens.

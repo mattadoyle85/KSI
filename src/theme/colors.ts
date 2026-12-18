@@ -16,11 +16,12 @@ export const colors = {
   // Warm "Retro"-style neutrals — a warm near-black ground, cream ink, and a
   // paper-cream used for primary pills on the dark ground.
   warm: {
-    bg: "#17120D", // warm near-black page ground
-    surface: "#211A13", // slightly lifted warm surface (inputs, cards)
-    cream: "#F4ECDD", // primary ink / paper pill fill
-    muted: "#B6AC9A", // secondary text on the warm ground
-    line: "#4A3F31", // hairline borders on the warm ground
+    bg: "#141210", // warm near-black page ground (Retro ≈ #141312/#160C0B)
+    surface: "#201C15", // slightly lifted warm surface (inputs, cards)
+    cream: "#F3EFE8", // primary ink / paper pill fill (Retro ≈ #FAFBFA/#E8E5E1)
+    muted: "#A69E92", // secondary text — warm taupe-gray (Retro ≈ #ADA7A0)
+    line: "#463A2B", // hairline borders — warm sepia on the dark ground
+    sepia: "#2C1F13", // deep warm brown surface accent (Retro ≈ #2C1F13)
   },
   accent: "#3f4fa8",
   canvas: { light: "#fafbf7", dark: "#0f1a14" },
