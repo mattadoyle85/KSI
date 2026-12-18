@@ -125,20 +125,54 @@ Set these `EXPO_PUBLIC_*` env vars for the app build (and the web/Pages build):
 ## Optional, later — live video (Cloudflare Stream)
 
 Not needed for launch. Live rooms, chat, and giving all work without it; only the
-"Go live" camera broadcast depends on it. Two remaining pieces:
+"Go live" camera broadcast depends on it.
 
-1. **Config** — add four **optional** env vars in Render (documented in
-   `backend/server/.env.example`):
-   - [ ] `CLOUDFLARE_ACCOUNT_ID`
-   - [ ] `CLOUDFLARE_STREAM_API_TOKEN` (needs the `Stream:Edit` permission)
-   - [ ] `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` (Dashboard → Stream, e.g.
-         `customer-xxxxxxxx`)
-   - [ ] `CLOUDFLARE_STREAM_WEBHOOK_SECRET` (returned when you create the Stream
-         webhook; point it at `POST /webhooks/cloudflare-stream`)
-2. **Native publisher** — the one remaining code task: push the phone camera to
-   the ingest endpoint via `react-native-webrtc` (WHIP). Seam is stubbed at
-   `src/features/live/broadcast.ts` (`TODO(live-video)`); needs a device to build
-   and test.
+**The code is already complete** — backend live-input creation
+(`backend/server/src/routes/streams.ts` + `lib/cloudflareStream.ts`), the webhook
+verifier (`POST /webhooks/cloudflare-stream`), viewer playback, and the native
+WHIP camera publisher (`src/features/live/broadcast.native.ts`, over
+`react-native-webrtc`). It all stays dormant until the four env vars below are
+set (that flips `cloudflareStreamConfigured` / `canBroadcast` true). So turning
+it on is **pure configuration** — no code to write.
+
+Key facts:
+
+| Thing | Value |
+|---|---|
+| Cloudflare login | `matt@heyzoe.com` |
+| KSI account | **KSI** — account ID `e775833c5ddae4c3ef5d1dced90f28be` |
+| Stream webhook path | `POST /webhooks/cloudflare-stream` → `https://ksi-server.onrender.com/webhooks/cloudflare-stream` |
+| Reference (already done) | **Hey Zoe** account, subdomain `customer-9urt8kfw9b0x2a44` |
+
+> As of 2026-12-18 the KSI account's Stream API returns **403** — Stream isn't
+> enabled on that account yet. Step 1 fixes that. (Account IDs are *not* secrets;
+> the API token and webhook secret *are* — paste them straight into Render.)
+
+Do all of this in the Cloudflare dashboard (switch to the **KSI** account) and
+Render:
+
+1. [ ] **Enable Stream** — Cloudflare dashboard → **KSI** account → **Stream** →
+       turn it on (pay-as-you-go; usage-based).
+2. [ ] `CLOUDFLARE_ACCOUNT_ID` = `e775833c5ddae4c3ef5d1dced90f28be` *(not secret)*.
+3. [ ] `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` — once Stream's on, the Stream
+       dashboard shows `customer-XXXXXX.cloudflarestream.com`; use the
+       `customer-XXXXXX` part.
+4. [ ] `CLOUDFLARE_STREAM_API_TOKEN` *(secret)* — My Profile → API Tokens →
+       Create → Custom → permission **Account › Stream › Edit**, scoped to the
+       **KSI** account. Paste into Render.
+5. [ ] `CLOUDFLARE_STREAM_WEBHOOK_SECRET` *(secret)* — Stream → Settings →
+       Webhooks → add `https://ksi-server.onrender.com/webhooks/cloudflare-stream`;
+       copy the signing secret into Render.
+6. [ ] Render `ksi-server` → **Environment** → set the four values above → save
+       (redeploys). Live viewing **and** the camera broadcaster go live.
+7. [ ] **Test on a physical device** (the camera publisher is native-only): Go
+       live → it creates a Cloudflare live input and WHIP-publishes; a second
+       device/viewer sees the HLS feed.
+
+> **Device-test caveat:** `broadcast.native.ts` currently configures only
+> Cloudflare's STUN server (`stun:stun.cloudflare.com:3478`). If publishing fails
+> on a strict/cellular network, add TURN credentials there — a small follow-up,
+> not a blocker.
 
 ---
 
