@@ -19,7 +19,7 @@ export function StreamVideo({ stream }: { stream: StreamInfo }) {
   }
   return (
     <View className="flex-1 items-center justify-center bg-brand-deep">
-      <AppIcon name="live" size={64} color="#1f352a" />
+      <AppIcon name="live" size={64} color="#2A2730" />
     </View>
   );
 }

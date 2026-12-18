@@ -34,7 +34,7 @@ export function money(amount: number, currency = "USD", opts?: { cents?: boolean
 
 /** Deterministic brand-tinted color from a string id (for avatar placeholders). */
 export function colorFromId(id: string): string {
-  const palette = ["#1f7a4d", "#3f4fa8", "#c9a227", "#1d5c3c", "#b45309", "#e09a4b"];
+  const palette = ["#EC4A23", "#4F6FD0", "#A07D12", "#C23A17", "#340716", "#8A1020"];
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return palette[h % palette.length];

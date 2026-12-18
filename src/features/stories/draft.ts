@@ -20,7 +20,7 @@ export type StoryFrame = {
 
 /** On-brand background gradients for text stories. */
 export const STORY_GRADIENTS: [string, string][] = [
-  ["#1f6f54", "#0a1410"],
+  ["#EC4A23", "#1A0A08"],
   ["#d9b44a", "#7d5f12"],
   ["#4b6cb7", "#182848"],
   ["#cf4d6f", "#3a0ca3"],
