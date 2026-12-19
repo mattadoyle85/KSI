@@ -107,54 +107,80 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
-        <View className="px-4 pt-2 gap-4">
-          {/* Avatar + stats */}
-          <View className="flex-row items-center">
-            <Avatar author={authorOf(p)} size={88} />
-            <View className="flex-1 flex-row ml-2">
-              <Stat n={p.posts} label="posts" />
-              <Stat n={p.followers} label="followers" />
-              <Stat n={p.following} label="following" />
-            </View>
-          </View>
+        {/* Centered profile header (Instagram-style): avatar, name, stats and
+            the action buttons all centered, with an IG-like capped width. */}
+        <View className="px-4 pt-3 items-center gap-4">
+          {/* Avatar */}
+          <Avatar author={authorOf(p)} size={92} />
 
           {/* Name + bio */}
-          <View className="gap-1">
+          <View className="items-center gap-1">
             <View className="flex-row items-center gap-1">
-              <Text className="font-bold text-foreground text-base">{p.name}</Text>
+              <Text className="font-bold text-foreground text-lg" numberOfLines={1}>{p.name}</Text>
               {p.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
             </View>
-            {p.bio ? <Text className="text-[15px] leading-5 text-foreground">{p.bio}</Text> : null}
+            {p.bio ? <Text className="text-[15px] leading-5 text-foreground text-center">{p.bio}</Text> : null}
           </View>
 
-          {/* Action button */}
+          {/* Stats */}
+          <View className="flex-row" style={{ width: "100%", maxWidth: 400 }}>
+            <Stat n={p.posts} label="posts" />
+            <Stat n={p.followers} label="followers" />
+            <Stat n={p.following} label="following" />
+          </View>
+
+          {/* Action buttons */}
           {isOwn ? (
-            <Pressable
-              className="border border-border rounded-full py-2.5 items-center"
-              onPress={() => router.push("/profile/edit")}
-            >
-              <Text className="font-semibold text-foreground">Edit profile</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              className="rounded-full py-3 items-center"
-              style={{
-                backgroundColor: following ? "transparent" : colors.brand.bright,
-                borderWidth: following ? 1 : 0,
-                borderColor: colors.brand[100],
-              }}
-              onPress={toggleFollow}
-            >
-              <Text
-                className="font-bold text-base"
-                style={{ color: following ? tc.foreground : colors.brand.deep }}
+            <View className="flex-row gap-2" style={{ width: "100%", maxWidth: 400 }}>
+              <Pressable
+                className="flex-1 border border-border rounded-full py-2.5 items-center"
+                onPress={() => router.push("/profile/edit")}
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
               >
-                {following ? "Following" : "Follow"}
-              </Text>
-            </Pressable>
+                <Text className="font-semibold text-foreground">Edit profile</Text>
+              </Pressable>
+              <Pressable
+                className="flex-1 border border-border rounded-full py-2.5 items-center"
+                onPress={onShare}
+                accessibilityRole="button"
+                accessibilityLabel="Share profile"
+              >
+                <Text className="font-semibold text-foreground">Share profile</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View className="flex-row gap-2" style={{ width: "100%", maxWidth: 400 }}>
+              <Pressable
+                className="flex-1 rounded-full py-2.5 items-center"
+                style={{
+                  backgroundColor: following ? "transparent" : colors.brand.bright,
+                  borderWidth: following ? 1 : 0,
+                  borderColor: colors.brand[100],
+                }}
+                onPress={toggleFollow}
+                accessibilityRole="button"
+                accessibilityLabel={following ? "Following" : "Follow"}
+              >
+                <Text
+                  className="font-bold text-base"
+                  style={{ color: following ? tc.foreground : colors.brand.deep }}
+                >
+                  {following ? "Following" : "Follow"}
+                </Text>
+              </Pressable>
+              <Pressable
+                className="flex-1 border border-border rounded-full py-2.5 items-center"
+                onPress={onShare}
+                accessibilityRole="button"
+                accessibilityLabel="Share profile"
+              >
+                <Text className="font-semibold text-foreground">Share profile</Text>
+              </Pressable>
+            </View>
           )}
 
-          {isOwn ? <ThemeToggle /> : null}
+          {isOwn ? <View style={{ width: "100%", maxWidth: 400 }}><ThemeToggle /></View> : null}
         </View>
 
         {/* Tabs */}
