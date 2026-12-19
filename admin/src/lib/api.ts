@@ -72,3 +72,12 @@ export function setAdminPassword(email: string, password: string) {
     password,
   });
 }
+
+/**
+ * Provision a login for someone else (e.g. a charity owner): creates a brand-new
+ * Firebase account with a password + a Postgres user row. Rejects an email that
+ * already exists so it can never overwrite an existing account.
+ */
+export function createUser(input: { email: string; password: string; name: string; role?: string }) {
+  return api.post<{ user: unknown }>("/admin/users", input);
+}

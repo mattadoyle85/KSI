@@ -105,6 +105,7 @@ function mapPost(p: ApiPost): Post {
 }
 
 export type CreateOrgInput = { name: string; country?: string; type?: string; status?: OrgStatus };
+export type CreateUserInput = { email: string; password: string; name: string; role?: User["role"] };
 export type CreateCampaignInput = {
   charityId: string; title: string; goalCents: number; currency?: string; story?: string;
 };
@@ -150,6 +151,7 @@ type AdminData = {
   // Post moderation (removed -> hard delete; keep/restore aren't persisted server-side).
   updatePost: (id: string, patch: Partial<Post>) => Promise<void>;
   createOrg: (input: CreateOrgInput) => Promise<void>;
+  createUser: (input: CreateUserInput) => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
 };
 
@@ -228,6 +230,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const createUser = async (input: CreateUserInput) => {
+      await api.post("/admin/users", input);
+      await load();
+    };
+
     const createCampaign = async (input: CreateCampaignInput) => {
       await api.post("/admin/campaigns", input);
       await load();
@@ -257,6 +264,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       completeRequirement,
       updatePost,
       createOrg,
+      createUser,
       createCampaign,
     };
   }, [users, organizations, campaigns, posts, loading, error, refreshing, loaded, load]);

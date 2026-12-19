@@ -34,7 +34,7 @@ function bearer(req: Request): string | null {
 }
 
 // Derive a unique-ish handle from email/name; collisions get a short suffix.
-function baseHandle(email: string | null, name: string | null, uid: string): string {
+export function baseHandle(email: string | null, name: string | null, uid: string): string {
   const seed = (email?.split("@")[0] || name || uid).toLowerCase().replace(/[^a-z0-9_]/g, "");
   return seed.slice(0, 20) || `u${uid.slice(0, 8)}`;
 }

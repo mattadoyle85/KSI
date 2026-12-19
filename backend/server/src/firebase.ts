@@ -44,3 +44,24 @@ export async function setPasswordForEmail(
     throw e;
   }
 }
+
+/**
+ * Provision a BRAND-NEW Firebase Auth account with a password (email marked
+ * verified so they can sign in at once). Returns the new uid. Throws
+ * `auth/email-already-exists` if the email is taken — callers surface that as a
+ * conflict rather than ever touching an existing account's password. This is how
+ * an admin creates a login for someone else (e.g. a charity owner).
+ */
+export async function createUserWithPassword(
+  email: string,
+  password: string,
+  displayName?: string
+): Promise<string> {
+  const user = await adminAuth.createUser({
+    email,
+    password,
+    emailVerified: true,
+    ...(displayName ? { displayName } : {}),
+  });
+  return user.uid;
+}

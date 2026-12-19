@@ -3,10 +3,10 @@
 // could point at once this backend is live.
 import { Router } from "express";
 import { query, tx } from "../db.js";
-import { requireAuth, requireAdmin } from "../auth.js";
+import { requireAuth, requireAdmin, baseHandle } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
-import { setPasswordForEmail } from "../firebase.js";
+import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
 
 export const adminRouter = Router();
@@ -49,6 +49,65 @@ adminRouter.get(
          from users u order by u.created_at desc limit 500`
     );
     res.json({ users: r.rows });
+  })
+);
+
+// POST /admin/users — provision a login for someone else (e.g. a charity owner)
+// from the console: create a brand-new Firebase account with a password, plus a
+// matching Postgres users row so they can sign in at once and show in the list.
+// Refuses an email that already exists (409) so it can never seize/overwrite an
+// existing account's password — that's why it's a separate route from
+// /admin/set-password (which is admin-only and does update existing logins).
+adminRouter.post(
+  "/admin/users",
+  asyncHandler(async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const password = String(req.body?.password ?? "");
+    const name = String(req.body?.name ?? "").trim();
+    const role = String(req.body?.role ?? "user");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "a valid email is required");
+    if (password.length < 8) throw new HttpError(400, "password must be at least 8 characters");
+    if (!name) throw new HttpError(400, "name required");
+    if (!["user", "charity_admin", "moderator"].includes(role)) {
+      throw new HttpError(400, "role must be user, charity_admin or moderator");
+    }
+
+    // Create the Firebase login first; a taken email throws before we write any
+    // Postgres row, so there's nothing to roll back.
+    let uid: string;
+    try {
+      uid = await createUserWithPassword(email, password, name);
+    } catch (e: any) {
+      if (e?.code === "auth/email-already-exists") {
+        throw new HttpError(409, "an account with that email already exists");
+      }
+      if (e?.code === "auth/invalid-password") throw new HttpError(400, "that password is too weak");
+      if (e?.code === "auth/invalid-email") throw new HttpError(400, "that email is invalid");
+      throw e;
+    }
+
+    // Mirror the first-sign-in upsert (auth.ts) so the new user appears in the
+    // console immediately; retry once on a handle collision.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const handle = baseHandle(email, name, uid) + (attempt === 0 ? "" : Math.floor(Math.random() * 10000).toString());
+      try {
+        const r = await query(
+          `insert into users (firebase_uid, handle, name, email, role, verified)
+             values ($1, $2, $3, $4, $5, true)
+           returning id, name, handle, email, role, status, verified,
+                     created_at as joined, 0 as posts`,
+          [uid, handle, name, email, role]
+        );
+        return res.status(201).json({ user: r.rows[0] });
+      } catch (e: any) {
+        // 23505 on the handle → retry with a suffix; on email → the login exists
+        // in Firebase but a Postgres row for this email is already present.
+        if (e?.code === "23505" && String(e?.constraint ?? "").includes("handle") && attempt === 0) continue;
+        if (e?.code === "23505") throw new HttpError(409, "a user with that email already exists");
+        throw e;
+      }
+    }
+    throw new HttpError(500, "could not create the user");
   })
 );
 
