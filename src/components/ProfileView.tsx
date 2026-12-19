@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, View, Text, Pressable, ScrollView, Share } from "react-native";
+import { ActivityIndicator, View, Text, Pressable, ScrollView, Share, Platform, Alert } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ProfileMenuSheet } from "@/components/ProfileMenuSheet";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -30,11 +31,25 @@ function Stat({ n, label }: { n: number; label: string }) {
 export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { profile: p, loading, following, toggleFollow } = useProfile(profileId, isOwn);
   const [tab, setTab] = useState<"grid" | "clips" | "saved">("grid");
+  const [menuOpen, setMenuOpen] = useState(false);
   const savedPosts = useSaved(isOwn);
   const tabs: ("grid" | "clips" | "saved")[] = isOwn ? ["grid", "clips", "saved"] : ["grid", "clips"];
+
+  // react-native-web's Alert.alert buttons are a no-op, so confirm via the DOM
+  // on web; native keeps the action sheet.
+  const confirmSignOut = () => {
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined" || window.confirm("Sign out? You'll need to sign in again to use your account.")) signOut();
+      return;
+    }
+    Alert.alert("Sign out", "You'll need to sign in again to use your account.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: () => signOut() },
+    ]);
+  };
 
   if (!p) {
     return (
@@ -69,6 +84,12 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
     Share.share({ message: `${p.name} (@${p.handle}) on ${env.appName}\n${url}`, url }).catch(() => {});
   };
 
+  // Photos and videos live in separate tabs: the grid tab shows photo posts,
+  // the clips tab shows video posts, filtered by each post's media type.
+  const videoPosts = p.grid.filter((g) => g.kind === "video");
+  const photoPosts = p.grid.filter((g) => g.kind !== "video");
+  const gridPosts = tab === "clips" ? videoPosts : photoPosts;
+
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -89,21 +110,25 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         <Text className="flex-1 font-display text-2xl text-foreground" numberOfLines={1}>
           {p.handle}
         </Text>
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={onShare} accessibilityRole="button" accessibilityLabel="Share profile">
-          <AppIcon name="share" size={22} color={tc.foreground} />
-        </Pressable>
-        <Pressable
-          hitSlop={8}
-          className="w-9 h-9 items-center justify-center"
-          onPress={() => {
-            if (isOwn) router.push("/settings" as never);
-            else onShare();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={isOwn ? "Settings" : "More options"}
-        >
-          <AppIcon name={isOwn ? "settings" : "more"} size={22} color={tc.foreground} />
-        </Pressable>
+        {isOwn ? (
+          <>
+            <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Menu">
+              <AppIcon name="menu" size={24} color={tc.foreground} />
+            </Pressable>
+            <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={() => router.push("/settings" as never)} accessibilityRole="button" accessibilityLabel="Settings">
+              <AppIcon name="settings" size={22} color={tc.foreground} />
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={onShare} accessibilityRole="button" accessibilityLabel="Share profile">
+              <AppIcon name="share" size={22} color={tc.foreground} />
+            </Pressable>
+            <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" onPress={onShare} accessibilityRole="button" accessibilityLabel="More options">
+              <AppIcon name="more" size={22} color={tc.foreground} />
+            </Pressable>
+          </>
+        )}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
@@ -193,7 +218,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 className="flex-1 items-center pb-3"
                 onPress={() => setTab(t)}
                 accessibilityRole="button"
-                accessibilityLabel={t === "grid" ? "Posts" : t === "clips" ? "Clips" : "Saved"}
+                accessibilityLabel={t === "grid" ? "Photos" : t === "clips" ? "Videos" : "Saved"}
                 accessibilityState={{ selected: active }}
               >
                 <AppIcon
@@ -234,9 +259,9 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             ) : null}
           </View>
         ) : (
-        /* Posts grid */
+        /* Photos / videos grid (filtered by the active tab) */
         <View className="flex-row flex-wrap">
-          {p.grid.map((g) => (
+          {gridPosts.map((g) => (
             <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
               <View
                 className="aspect-square items-end justify-start p-1.5 overflow-hidden"
@@ -253,12 +278,23 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
               </View>
             </Pressable>
           ))}
-          {p.grid.length === 0 ? (
-            <Text className="text-center w-full text-muted py-16">No posts yet</Text>
+          {gridPosts.length === 0 ? (
+            <Text className="text-center w-full text-muted py-16">
+              {tab === "clips" ? "No videos yet" : "No photos yet"}
+            </Text>
           ) : null}
         </View>
         )}
       </ScrollView>
+
+      {isOwn ? (
+        <ProfileMenuSheet
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onSignOut={confirmSignOut}
+          onSaved={() => setTab("saved")}
+        />
+      ) : null}
     </View>
   );
 }

@@ -32,6 +32,10 @@ givingRouter.post(
     const feeCovered = req.body?.feeCovered === true;
     const anonymous = req.body?.anonymous === true;
     const message: string | null = req.body?.message ? String(req.body.message).slice(0, 500) : null;
+    const receiptEmail: string | null =
+      typeof req.body?.receiptEmail === "string" && req.body.receiptEmail.includes("@")
+        ? req.body.receiptEmail.trim().slice(0, 200)
+        : null;
 
     if (!Number.isFinite(amountCents) || amountCents < 100) {
       throw new HttpError(400, "amountCents must be at least 100");
@@ -70,6 +74,7 @@ givingRouter.post(
       application_fee_amount: applicationFee,
       transfer_data: { destination: campaign.stripe_account_id },
       customer: customerId,
+      ...(receiptEmail ? { receipt_email: receiptEmail } : {}),
       metadata: {
         campaignId: campaign.id,
         charityId: campaign.charity_id,

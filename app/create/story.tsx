@@ -17,7 +17,8 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { useAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { pickMedia, type PickedMedia } from "@/features/create/upload";
+import { pickMedia, pickFromCamera, type PickedMedia } from "@/features/create/upload";
+import { WebCamera } from "@/components/WebCamera";
 import { StoryBg } from "@/features/stories/StoryBg";
 import { addMyStory, STORY_GRADIENTS, STORY_TEXT_COLORS } from "@/features/stories/draft";
 import { publishStory } from "@/features/stories/publishStory";
@@ -33,6 +34,7 @@ export default function CreateStory() {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [camOpen, setCamOpen] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   const textColor = STORY_TEXT_COLORS[color];
@@ -48,6 +50,24 @@ export default function CreateStory() {
     } catch {
       Alert.alert("Couldn't open your library", "Please allow photo access and try again.");
     }
+  };
+
+  // Camera: a live getUserMedia camera on web; expo-image-picker's camera on native.
+  const captureFromCameraNative = async () => {
+    try {
+      const picked = await pickFromCamera("images");
+      if (picked) {
+        setMedia(picked);
+        setEditing(false);
+      }
+    } catch {
+      // camera unavailable / denied — ignore
+    }
+  };
+
+  const openCamera = () => {
+    if (Platform.OS === "web") setCamOpen(true);
+    else void captureFromCameraNative();
   };
 
   const share = async () => {
@@ -100,6 +120,9 @@ export default function CreateStory() {
           <View className="flex-row gap-2">
             <Pressable hitSlop={10} onPress={focusText} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
               <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
+            </Pressable>
+            <Pressable hitSlop={10} onPress={openCamera} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Open camera">
+              <AppIcon name="camera" size={22} color="#fff" />
             </Pressable>
             <Pressable hitSlop={10} onPress={addMedia} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Add media">
               <AppIcon name="image" size={22} color="#fff" />
@@ -179,6 +202,16 @@ export default function CreateStory() {
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      <WebCamera
+        visible={camOpen}
+        onClose={() => setCamOpen(false)}
+        onCapture={(m) => {
+          setMedia(m);
+          setEditing(false);
+        }}
+        onFallback={captureFromCameraNative}
+      />
     </View>
   );
 }

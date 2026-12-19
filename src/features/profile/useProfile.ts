@@ -23,7 +23,7 @@ type ApiProfile = {
   verified: boolean;
 };
 
-type ApiPost = { id: string; imageUrl: string | null };
+type ApiPost = { id: string; imageUrl: string | null; mediaType?: "image" | "video" };
 
 export function useProfile(profileId: string, isOwn: boolean) {
   const [profile, setProfile] = useState<Profile | null>(() => (env.sampleContent ? sampleProfile(profileId, isOwn) : null));
@@ -45,7 +45,7 @@ export function useProfile(profileId: string, isOwn: boolean) {
           if (!active) return;
           const grid: GridPost[] = posts.map((post) => ({
             id: post.id,
-            kind: "image",
+            kind: post.mediaType === "video" ? "video" : "image",
             imageUrl: post.imageUrl ?? undefined,
           }));
           setProfile({
