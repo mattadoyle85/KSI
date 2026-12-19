@@ -4,11 +4,11 @@
 import { Router } from "express";
 import { query } from "../db.js";
 import { stripe } from "../stripe.js";
-import { env } from "../env.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { charityForUser } from "../lib/charityForUser.js";
 import { syncCharityAccount } from "../lib/syncCharityAccount.js";
+import { startCharityOnboarding } from "../lib/connectOnboarding.js";
 
 export const connectRouter = Router();
 
@@ -16,6 +16,7 @@ type CharityRow = {
   id: string;
   name: string;
   country: string | null;
+  status: string;
   stripe_account_id: string | null;
   charges_enabled: boolean;
   payouts_enabled: boolean;
@@ -23,7 +24,7 @@ type CharityRow = {
 
 async function loadCharity(id: string): Promise<CharityRow> {
   const r = await query<CharityRow>(
-    `select id, name, country, stripe_account_id, charges_enabled, payouts_enabled
+    `select id, name, country, status, stripe_account_id, charges_enabled, payouts_enabled
        from charities where id = $1`,
     [id]
   );
@@ -50,31 +51,15 @@ connectRouter.post(
 
     const charity = await loadCharity(charityId);
 
-    let accountId = charity.stripe_account_id;
-    if (!accountId) {
-      const account = await stripe.accounts.create({
-        type: "express",
-        country: (charity.country || "US").toUpperCase(),
-        email: req.user!.email ?? undefined,
-        business_type: "non_profit",
-        capabilities: {
-          card_payments: { requested: true },
-          transfers: { requested: true },
-        },
-        metadata: { charityId: charity.id, charityName: charity.name },
-      });
-      accountId = account.id;
-      await query(`update charities set stripe_account_id = $1 where id = $2`, [accountId, charity.id]);
+    // Approval is the unlock: a charity can only start taking money once an admin
+    // has approved its application. (The admin approve handler also kicks off
+    // onboarding, so this is the belt-and-suspenders gate for the self-serve path.)
+    if (charity.status !== "approved") {
+      throw new HttpError(403, "charity must be approved before Stripe onboarding");
     }
 
-    const link = await stripe.accountLinks.create({
-      account: accountId,
-      refresh_url: env.connectRefreshUrl,
-      return_url: env.connectReturnUrl,
-      type: "account_onboarding",
-    });
-
-    res.json({ url: link.url, accountId });
+    const { url, accountId } = await startCharityOnboarding(charity, req.user!.email);
+    res.json({ url, accountId });
   })
 );
 
