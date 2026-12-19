@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Search, Check, X, AlertTriangle, Plus, Loader2 } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge } from "@/components/ui/bits";
+import { cn } from "@/lib/utils";
 import { useAdminData } from "@/data/store";
 import { type User, type Role, type AccountStatus } from "@/data/sample";
 
@@ -55,13 +56,54 @@ const columns: TableColumn<User>[] = [
 ];
 
 export function UsersPage() {
-  const { users } = useAdminData();
+  const { users, setUserStatus } = useAdminData();
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const data = useMemo(() => {
     const t = q.trim().toLowerCase();
     return t ? users.filter((u) => u.name.toLowerCase().includes(t) || u.handle.includes(t) || u.email.includes(t)) : users;
   }, [q, users]);
+
+  const toggleStatus = async (u: User) => {
+    const next = u.status === "suspended" ? "active" : "suspended";
+    setBusyId(u.id);
+    setActionError(null);
+    try {
+      await setUserStatus(u.id, next);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not update the user.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const actionColumn: TableColumn<User> = {
+    key: "actions",
+    header: "",
+    align: "right",
+    cell: (u) =>
+      u.role === "admin" ? (
+        <span className="text-xs text-muted-foreground">—</span>
+      ) : (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            void toggleStatus(u);
+          }}
+          disabled={busyId === u.id}
+          className={cn(
+            "rounded-lg border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50",
+            u.status === "suspended"
+              ? "border-border hover:bg-muted"
+              : "border-destructive/30 text-destructive hover:bg-destructive/10",
+          )}
+        >
+          {busyId === u.id ? "…" : u.status === "suspended" ? "Reactivate" : "Suspend"}
+        </button>
+      ),
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -83,7 +125,12 @@ export function UsersPage() {
           <Plus className="size-4" /> New user
         </button>
       </div>
-      <DataTable data={data} columns={columns} getRowId={(u) => u.id} selectable height={560} emptyState={`No users match “${q}”.`} />
+      {actionError ? (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="size-4 shrink-0" /> {actionError}
+        </div>
+      ) : null}
+      <DataTable data={data} columns={[...columns, actionColumn]} getRowId={(u) => u.id} selectable height={560} emptyState={`No users match “${q}”.`} />
       {creating ? <NewUserModal onClose={() => setCreating(false)} /> : null}
     </div>
   );

@@ -47,7 +47,15 @@ export function PostsPage() {
         {shown.map((p) => (
           <div key={p.id} className={cn("overflow-hidden rounded-2xl border border-border bg-card/40", p.status === "removed" && "opacity-60")}>
             <div className="relative aspect-square bg-muted">
-              <img src={p.image} alt="" className="size-full object-cover" />
+              {p.image ? (
+                p.mediaType === "video" ? (
+                  <video src={p.image} muted playsInline preload="metadata" className="size-full object-cover" />
+                ) : (
+                  <img src={p.image} alt="" loading="lazy" className="size-full object-cover" />
+                )
+              ) : (
+                <div className="flex size-full items-center justify-center text-xs text-muted-foreground">No media</div>
+              )}
               {p.reports > 0 && p.status === "live" ? (
                 <div className="absolute left-3 top-3">
                   <Badge tone="red">

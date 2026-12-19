@@ -65,6 +65,7 @@ export type Post = {
   handle: string;
   caption: string;
   image: string;
+  mediaType?: "image" | "video" | null;
   likes: number;
   comments: number;
   reports: number;

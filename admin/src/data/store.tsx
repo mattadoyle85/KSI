@@ -32,6 +32,7 @@ type ApiCampaign = {
 type ApiPost = {
   id: string; caption: string | null; createdAt: string; likes: number; comments: number;
   author: string | null; handle: string | null; reports: number;
+  imageUrl: string | null; mediaType: "image" | "video" | null;
 };
 
 // ---- mappers (backend row -> console type) ----
@@ -95,7 +96,8 @@ function mapPost(p: ApiPost): Post {
     author: p.author ?? "—",
     handle: p.handle ?? "",
     caption: p.caption ?? "",
-    image: "", // backend post rows carry no media URL here → neutral tile
+    image: p.imageUrl ?? "",
+    mediaType: p.mediaType ?? null,
     likes: Number(p.likes ?? 0),
     comments: Number(p.comments ?? 0),
     reports: Number(p.reports ?? 0),
@@ -152,6 +154,7 @@ type AdminData = {
   updatePost: (id: string, patch: Partial<Post>) => Promise<void>;
   createOrg: (input: CreateOrgInput) => Promise<void>;
   createUser: (input: CreateUserInput) => Promise<void>;
+  setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
 };
 
@@ -235,6 +238,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const setUserStatus = async (id: string, status: "active" | "suspended") => {
+      await api.post(`/admin/users/${id}/status`, { status });
+      await load();
+    };
+
     const createCampaign = async (input: CreateCampaignInput) => {
       await api.post("/admin/campaigns", input);
       await load();
@@ -265,6 +273,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updatePost,
       createOrg,
       createUser,
+      setUserStatus,
       createCampaign,
     };
   }, [users, organizations, campaigns, posts, loading, error, refreshing, loaded, load]);

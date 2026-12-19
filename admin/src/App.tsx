@@ -1,11 +1,6 @@
 import { useState } from "react";
-import { LogOut, Database, Loader2, ExternalLink, RefreshCw } from "lucide-react";
-
-/** The live KSI app (GitHub Pages demo) — opened from the "Open app" header button. */
-const APP_URL = "https://mattadoyle85.github.io/KSI/";
+import { Database, Loader2, RefreshCw, Menu } from "lucide-react";
 import { Sidebar, type PageKey } from "@/components/Sidebar";
-import { Avatar } from "@/components/ui/bits";
-import { useAuth } from "@/lib/auth";
 import { useAdminData } from "@/data/store";
 import { Overview } from "@/pages/Overview";
 import { UsersPage } from "@/pages/Users";
@@ -75,54 +70,28 @@ const TITLES: Record<PageKey, { title: string; subtitle: string }> = {
 
 export default function App() {
   const [page, setPage] = useState<PageKey>("overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const { title, subtitle } = TITLES[page];
-  const { user, signOut } = useAuth();
-  const { refresh, refreshing } = useAdminData();
-  const displayName = user?.displayName || user?.email || "Admin";
 
   return (
     <div className="flex h-full">
-      <Sidebar page={page} onNavigate={setPage} />
+      <Sidebar page={page} onNavigate={setPage} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass-panel flex items-center justify-between border-b border-border px-8 py-4">
-          <div>
-            <h1 className="font-display text-2xl tracking-tight">{title}</h1>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              disabled={refreshing}
-              title="Refresh data"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
-            >
-              <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> Refresh
-            </button>
-            <a
-              href={APP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mr-1 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            >
-              <ExternalLink className="h-4 w-4" /> Open app
-            </a>
-            <div className="text-right leading-tight">
-              <div className="text-sm font-medium">{displayName}</div>
-              <div className="text-xs text-muted-foreground">Admin</div>
-            </div>
-            <Avatar name={displayName} size={36} />
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              title="Sign out"
-              className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+        <header className="glass-panel flex items-center gap-3 border-b border-border px-4 py-4 md:px-8">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground md:hidden"
+            aria-label="Open menu"
+          >
+            <Menu className="size-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-xl tracking-tight md:text-2xl">{title}</h1>
+            <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-auto p-8">
+        <main className="min-h-0 flex-1 overflow-auto p-4 md:p-8">
           <DataBanner />
           {page === "overview" && <Overview />}
           {page === "users" && <UsersPage />}

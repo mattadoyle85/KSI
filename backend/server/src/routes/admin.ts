@@ -8,6 +8,7 @@ import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
 import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
+import { mediaUrl } from "../storage.js";
 
 export const adminRouter = Router();
 // Gate by path: this router is mounted at the root, so a bare use() would also
@@ -111,6 +112,30 @@ adminRouter.post(
   })
 );
 
+// POST /admin/users/:id/status — suspend or reactivate a user. Suspension is
+// enforced in requireAuth (a suspended user gets 403 on every authenticated
+// call) and they're filtered out of discover/feeds, so this is the full switch.
+// Admins can't be suspended, to avoid locking the console out.
+adminRouter.post(
+  "/admin/users/:id/status",
+  asyncHandler(async (req, res) => {
+    const status = String(req.body?.status ?? "");
+    if (!["active", "suspended"].includes(status)) {
+      throw new HttpError(400, "status must be active or suspended");
+    }
+    const target = await query<{ role: string }>(`select role from users where id = $1`, [req.params.id]);
+    if (!target.rowCount) throw new HttpError(404, "user not found");
+    if (status === "suspended" && target.rows[0]!.role === "admin") {
+      throw new HttpError(403, "an admin account can't be suspended");
+    }
+    const r = await query(
+      `update users set status = $1 where id = $2 returning id, status`,
+      [status, req.params.id]
+    );
+    res.json(r.rows[0]);
+  })
+);
+
 // GET /admin/organizations
 adminRouter.get(
   "/admin/organizations",
@@ -137,16 +162,42 @@ adminRouter.get(
 adminRouter.get(
   "/admin/posts",
   asyncHandler(async (_req, res) => {
-    const r = await query(
+    const r = await query<{
+      id: string; caption: string | null; createdAt: string;
+      likes: number; comments: number; author: string | null; handle: string | null;
+      reports: number; mediaType: "image" | "video" | null; mediaKey: string | null;
+    }>(
       `select p.id, p.caption, p.created_at as "createdAt",
               p.like_count as likes, p.comment_count as comments,
               u.name as author, u.handle,
+              fm.type as "mediaType", fm.storage_key as "mediaKey",
               (select count(*) from reports r
                  where r.target_type = 'post' and r.target_id = p.id and r.status = 'open')::int as reports
-         from posts p join users u on u.id = p.author_id
+         from posts p
+         join users u on u.id = p.author_id
+         left join lateral (
+           select m.type, m.storage_key
+             from post_media pm join media m on m.id = pm.media_id
+            where pm.post_id = p.id
+            order by pm.ordinal
+            limit 1
+         ) fm on true
         order by p.created_at desc limit 500`
     );
-    res.json({ posts: r.rows });
+    res.json({
+      posts: r.rows.map((p) => ({
+        id: p.id,
+        caption: p.caption,
+        createdAt: p.createdAt,
+        likes: p.likes,
+        comments: p.comments,
+        author: p.author,
+        handle: p.handle,
+        reports: p.reports,
+        imageUrl: p.mediaKey ? mediaUrl(p.mediaKey) : null,
+        mediaType: p.mediaType,
+      })),
+    });
   })
 );
 
