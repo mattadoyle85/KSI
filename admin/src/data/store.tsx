@@ -109,6 +109,25 @@ export type CreateCampaignInput = {
   charityId: string; title: string; goalCents: number; currency?: string; story?: string;
 };
 
+// What POST /admin/organizations/:id/approve returns: the new status plus the
+// Stripe Connect onboarding link the backend minted (null if Stripe was
+// unreachable — approval still succeeds, see onboardingError).
+export type ApproveResult = {
+  id: string;
+  status: OrgStatus;
+  stripeAccountId: string | null;
+  onboardingUrl: string | null;
+  onboardingError: string | null;
+};
+
+// The submitted application for a pending org (GET /admin/organizations/:id/application).
+export type OrgApplication = {
+  id: string;
+  payload: Record<string, any>;
+  documentKey: string | null;
+  submittedAt: string;
+};
+
 type AdminData = {
   users: User[];
   organizations: Organization[];
@@ -121,8 +140,11 @@ type AdminData = {
   empty: boolean;
   refreshing: boolean;
   refresh: () => Promise<void>;
-  // Org moderation (maps to approve/reject).
-  updateOrg: (id: string, patch: Partial<Organization>) => Promise<void>;
+  // Org moderation (maps to approve/reject). Approving returns the Stripe
+  // onboarding link the backend minted; rejecting resolves to void.
+  updateOrg: (id: string, patch: Partial<Organization>) => Promise<ApproveResult | void>;
+  // Fetch the submitted application (payload + document key) for review.
+  getApplication: (id: string) => Promise<OrgApplication | null>;
   // Kept for the Organizations drawer's interface; requirements aren't in Postgres yet.
   completeRequirement: (id: string, label: string) => Promise<void>;
   // Post moderation (removed -> hard delete; keep/restore aren't persisted server-side).
@@ -171,11 +193,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo<AdminData>(() => {
-    const updateOrg = async (id: string, patch: Partial<Organization>) => {
-      if (patch.status === "approved") await api.post(`/admin/organizations/${id}/approve`);
-      else if (patch.status === "rejected") await api.post(`/admin/organizations/${id}/reject`);
-      else return; // other fields (e.g. derived stripe) aren't independently writable
-      await load();
+    const updateOrg = async (id: string, patch: Partial<Organization>): Promise<ApproveResult | void> => {
+      if (patch.status === "approved") {
+        const r = await api.post<ApproveResult>(`/admin/organizations/${id}/approve`);
+        await load();
+        return r;
+      }
+      if (patch.status === "rejected") {
+        await api.post(`/admin/organizations/${id}/reject`);
+        await load();
+        return;
+      }
+      // other fields (e.g. derived stripe) aren't independently writable
+    };
+
+    const getApplication = async (id: string): Promise<OrgApplication | null> => {
+      const r = await api.get<{ application: OrgApplication | null }>(`/admin/organizations/${id}/application`);
+      return r.application;
     };
 
     // Connect requirements aren't modeled in Postgres yet; no-op keeps the drawer's API.
@@ -219,6 +253,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       refreshing,
       refresh: load,
       updateOrg,
+      getApplication,
       completeRequirement,
       updatePost,
       createOrg,

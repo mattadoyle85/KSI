@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-const c = (v) => `hsl(var(${v}) / <alpha-value>)`;
+const c = (v) => `rgb(var(${v}) / <alpha-value>)`;
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
@@ -23,6 +23,12 @@ export default {
         gold: c("--gold"),
       },
       fontFamily: {
+        // Roslindale display kit (matches the app). `display` for headings,
+        // `deck` for subheads, `serif` for body serif. Faces are @font-face'd
+        // in index.css and served from /public/fonts.
+        display: ['"Roslindale Display"', "ui-serif", "Georgia", "serif"],
+        deck: ['"Roslindale Deck"', "ui-serif", "Georgia", "serif"],
+        serif: ['"Roslindale Text"', "ui-serif", "Georgia", "serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       borderRadius: { xl: "0.9rem", "2xl": "1.1rem" },

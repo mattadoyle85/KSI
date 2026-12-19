@@ -84,9 +84,9 @@ export default function App() {
     <div className="flex h-full">
       <Sidebar page={page} onNavigate={setPage} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-border px-8 py-4">
+        <header className="glass-panel flex items-center justify-between border-b border-border px-8 py-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="font-display text-2xl tracking-tight">{title}</h1>
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
           <div className="flex items-center gap-2.5">
