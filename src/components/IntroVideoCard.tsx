@@ -6,14 +6,23 @@
  * platforms use expo-video (useVideoPlayer / VideoView).
  */
 import { createElement, useEffect, useRef, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { FontAwesome } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { colors } from "@/theme/colors";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const source = require("../../assets/why-ksi.mp4");
-const uri: string | undefined = Image.resolveAssetSource(source)?.uri;
+
+/** Metro web turns a required asset into a URL string or an object with `uri`. */
+function resolveUri(src: unknown): string | undefined {
+  if (typeof src === "string") return src;
+  if (src && typeof src === "object") {
+    const o = src as { uri?: string; default?: string };
+    return o.uri ?? o.default;
+  }
+  return undefined;
+}
 
 function Caption() {
   return (
@@ -32,6 +41,7 @@ function Caption() {
 function WebIntro() {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const uri = resolveUri(source);
 
   useEffect(() => {
     const el = ref.current;
