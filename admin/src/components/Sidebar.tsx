@@ -16,7 +16,7 @@ export function Sidebar({ page, onNavigate }: { page: PageKey; onNavigate: (p: P
   return (
     <aside className="glass-panel flex w-60 shrink-0 flex-col border-r border-border px-3 py-4">
       <div className="flex items-center gap-2.5 px-2 pb-6">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground">KS</span>
+        <img src="/icon-ks.png" alt="Kingdom Seed" className="size-8 rounded-lg" />
         <div className="leading-tight">
           <div className="font-display text-base">Kingdom Seed</div>
           <div className="text-xs text-muted-foreground">Admin console</div>

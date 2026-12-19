@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ShieldCheck, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 /** Renders the app only for a signed-in, allowlisted admin; otherwise the login/denied screens. */
@@ -23,9 +23,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="flex h-full items-center justify-center bg-background p-6">
       <div className="glass-panel w-full max-w-sm rounded-2xl border border-border p-8 shadow-xl">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+          <img src="/icon-ks.png" alt="Kingdom Seed" className="h-12 w-12 rounded-xl" />
           <h1 className="font-display text-2xl tracking-tight text-foreground">KSI Admin</h1>
           <p className="text-sm text-muted-foreground">Global administration console</p>
         </div>
