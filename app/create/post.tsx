@@ -37,7 +37,8 @@ import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
-import { uploadMedia, createPost, type PickedMedia } from "@/features/create/upload";
+import { type PickedMedia } from "@/features/create/upload";
+import { startUpload } from "@/features/create/uploadQueue";
 import { MediaGrid } from "@/features/create/MediaGrid";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
@@ -125,12 +126,11 @@ export default function CreatePost() {
   const [showTags, setShowTags] = useState(false);
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
-  const [busy, setBusy] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
 
   const isVideo = media[0]?.type === "video";
   const hasMedia = media.length > 0;
-  const canPost = (hasMedia || caption.trim().length > 0) && !busy;
+  const canPost = hasMedia || caption.trim().length > 0;
   const previewH = Math.min(width, 440);
   const overlay = FILTERS.find((f) => f.key === filter)?.overlay ?? null;
 
@@ -140,38 +140,33 @@ export default function CreatePost() {
     setTagDraft("");
   };
 
-  const post = async () => {
+  const post = () => {
+    if (!canPost) return;
     if (!env.apiConfigured) {
       Alert.alert("Demo", "Connect a backend to publish posts.", [{ text: "OK", onPress: () => router.back() }]);
       return;
     }
-    setBusy(true);
     const visibility = audience === "Everyone" ? "public" : "followers";
     // Fold tagged people into the caption as @mentions so the tags aren't lost
     // (no backend tag field yet — kept intentionally simple for now).
     const finalCaption =
       [caption.trim(), tags.map((t) => `@${t}`).join(" ")].filter(Boolean).join("\n").trim() || undefined;
-    try {
-      if (isVideo) {
-        const { mediaId } = await uploadMedia(media[0]);
-        await createPost({ caption: finalCaption, mediaIds: [mediaId], mediaType: "video", visibility });
-      } else if (media.length) {
-        const uploaded = await Promise.all(media.map((m) => uploadMedia(m)));
-        await createPost({ caption: finalCaption, mediaIds: uploaded.map((u) => u.mediaId), mediaType: "image", visibility });
-      } else {
-        await createPost({ caption: finalCaption, visibility });
-      }
-      router.replace("/(tabs)");
-    } catch {
-      setBusy(false);
-      Alert.alert("Couldn't post", "Something went wrong publishing your post. Please try again.");
-    }
+    // Hand off to the background upload queue and go straight back to the feed;
+    // the "Posting…" pill tracks the upload and the feed refreshes when it lands.
+    startUpload({
+      kind: "post",
+      media: isVideo ? [media[0]] : media,
+      mediaType: isVideo ? "video" : media.length ? "image" : undefined,
+      caption: finalCaption,
+      visibility,
+    });
+    router.replace("/(tabs)");
   };
 
   // Shared media preview (used by the pick + edit steps). `tinted` overlays the
   // selected filter on top of the media.
   const renderPreview = (tinted: boolean) => (
-    <View style={{ width, height: previewH, backgroundColor: "#000" }}>
+    <View style={{ width, height: previewH, backgroundColor: hasMedia ? "#000" : tc.card }}>
       {hasMedia ? (
         isVideo ? (
           <VideoPlayer url={media[0].uri} muted style={{ width: "100%", height: "100%" }} />
@@ -189,10 +184,17 @@ export default function CreatePost() {
           </ScrollView>
         )
       ) : (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
-          <AppIcon name={mediaKind === "videos" ? "clips" : "image"} size={40} color="rgba(255,255,255,0.65)" />
-          <Text style={{ color: "rgba(255,255,255,0.85)" }}>
-            {mediaKind === "videos" ? "Select a video to get started" : "Select photos to get started"}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 32 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: colors.brand.bright + "1f" }}>
+            <AppIcon name={mediaKind === "videos" ? "clips" : "image"} size={30} color={colors.brand.bright} />
+          </View>
+          <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>
+            {mediaKind === "videos" ? "Add a video" : "Add photos"}
+          </Text>
+          <Text style={{ color: tc.muted, fontSize: 13, textAlign: "center" }}>
+            {mediaKind === "videos"
+              ? "Pick a video below to get started."
+              : "Pick from your library below to get started."}
           </Text>
         </View>
       )}
@@ -447,7 +449,7 @@ export default function CreatePost() {
 
       {/* Share — glossy, pinned footer */}
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 10 }}>
-        <GlossyButton full label={busy ? "Sharing…" : "Share"} disabled={!canPost} onPress={post} />
+        <GlossyButton full label="Share" disabled={!canPost} onPress={post} />
       </View>
     </KeyboardAvoidingView>
   );

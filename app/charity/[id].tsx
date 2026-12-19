@@ -1,10 +1,12 @@
 import { View, Text, Pressable, ScrollView } from "react-native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { money, colorFromId } from "@/lib/format";
+import { useThemeColors } from "@/theme/useTheme";
 import { useCharity } from "@/features/give/useCharities";
 
 const VERIFIED_BLUE = "#5b7cf0";
@@ -13,21 +15,32 @@ export default function Charity() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const charityId = id ?? "";
   const insets = useSafeAreaInsets();
+  const tc = useThemeColors();
   const { charity, campaigns } = useCharity(charityId);
 
   return (
     <View className="flex-1 bg-background">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Banner */}
-        <View className="h-40 items-center justify-center" style={{ backgroundColor: colorFromId(charityId) }}>
-          <Text className="font-display text-6xl text-white/90">{(charity?.name ?? "K").slice(0, 1)}</Text>
-        </View>
+        {/* Hero — the org's hero image, falling back to a brand-tinted first-letter banner. */}
+        {charity?.heroUrl ? (
+          <Image source={{ uri: charity.heroUrl }} style={{ width: "100%", height: 168 }} contentFit="cover" />
+        ) : (
+          <View className="items-center justify-center" style={{ height: 168, backgroundColor: colorFromId(charityId) }}>
+            <Text className="font-display text-6xl text-white/90">{(charity?.name ?? "K").slice(0, 1)}</Text>
+          </View>
+        )}
 
-        <View className="p-4 gap-4">
-          {/* Name + verified */}
-          <View className="flex-row items-center gap-3">
-            <Avatar author={{ id: charityId, name: charity?.name ?? "Charity", handle: charityId }} size={48} />
-            <View className="flex-1">
+        <View className="px-4 pb-4 gap-4">
+          {/* Logo (rounded-square org mark) overlapping the hero, + name + verified. */}
+          <View className="flex-row items-end gap-3" style={{ marginTop: -30 }}>
+            <View style={{ backgroundColor: tc.background, borderRadius: 20, padding: 3 }}>
+              <Avatar
+                author={{ id: charityId, name: charity?.name ?? "Charity", handle: charityId, avatarUrl: charity?.logoUrl ?? undefined }}
+                size={72}
+                shape="square"
+              />
+            </View>
+            <View className="flex-1 pb-1">
               <View className="flex-row items-center gap-1">
                 <Text className="font-bold text-lg text-foreground" numberOfLines={1}>
                   {charity?.name ?? "Charity"}

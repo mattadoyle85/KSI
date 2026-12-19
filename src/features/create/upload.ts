@@ -43,6 +43,21 @@ export async function pickMedia(kind: "all" | "images" | "videos" = "all"): Prom
   return toPicked(res.assets[0]);
 }
 
+/**
+ * Capture from the camera. On web this opens a file input with `capture` (the
+ * device camera on mobile browsers; falls back to the file dialog on desktop);
+ * on native it launches the camera UI.
+ */
+export async function pickFromCamera(kind: "images" | "videos" = "images"): Promise<PickedMedia | null> {
+  const res = await ImagePicker.launchCameraAsync({
+    mediaTypes: kind === "videos" ? ["videos"] : ["images"],
+    quality: 1,
+    videoMaxDuration: 90,
+  });
+  if (res.canceled || !res.assets?.length) return null;
+  return toPicked(res.assets[0]);
+}
+
 /** Pick up to `limit` images for a carousel post (images only; videos stay single). */
 export async function pickImages(limit = 10): Promise<PickedMedia[]> {
   const res = await ImagePicker.launchImageLibraryAsync({
@@ -71,10 +86,46 @@ function contentTypeFor(media: PickedMedia): string {
 }
 
 /**
- * Upload one picked asset to Firebase Storage via a signed URL and return its
- * media id + servable CDN url. Images and video share this path.
+ * PUT the bytes to a signed Storage URL. When `onProgress` is given we use
+ * XMLHttpRequest (which reports upload progress on web and native) so the
+ * background-upload pill can show a real progress bar; otherwise a plain fetch.
  */
-export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string; url: string }> {
+function putBytes(
+  url: string,
+  body: Blob,
+  headers: Record<string, string>,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  if (!onProgress || typeof XMLHttpRequest === "undefined") {
+    return fetch(url, { method: "PUT", body, headers }).then((put) => {
+      if (!put.ok) throw new Error(`storage upload failed (${put.status})`);
+    });
+  }
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.total ? e.loaded / e.total : 0);
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new Error(`storage upload failed (${xhr.status})`));
+    xhr.onerror = () => reject(new Error("storage upload failed"));
+    xhr.send(body);
+  });
+}
+
+/**
+ * Upload one picked asset to Firebase Storage via a signed URL and return its
+ * media id + servable CDN url. Images and video share this path. Pass
+ * `onProgress` (0..1) to drive a progress indicator.
+ */
+export async function uploadMedia(
+  media: PickedMedia,
+  onProgress?: (fraction: number) => void,
+): Promise<{ mediaId: string; url: string }> {
   const contentType = contentTypeFor(media);
   const dims = { width: media.width, height: media.height, durationMs: media.durationMs };
 
@@ -85,12 +136,7 @@ export async function uploadMedia(media: PickedMedia): Promise<{ mediaId: string
   // 2. PUT the bytes straight to the bucket (not through our API — the signed
   //    URL carries its own auth, and the Content-Type must match what we signed).
   const blob = await (await fetch(media.uri)).blob();
-  const put = await fetch(target.uploadUrl, {
-    method: "PUT",
-    body: blob,
-    headers: target.headers ?? { "Content-Type": contentType },
-  });
-  if (!put.ok) throw new Error(`storage upload failed (${put.status})`);
+  await putBytes(target.uploadUrl, blob, target.headers ?? { "Content-Type": contentType }, onProgress);
 
   // 3. Mark it ready; the backend returns the servable URL. Re-send the
   //    dimensions so finalize can backfill anything missed at reserve time.

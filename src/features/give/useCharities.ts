@@ -14,6 +14,9 @@ export type Charity = {
   status?: string;
   country?: string | null;
   mission?: string | null;
+  /** Org logo (rounded-square avatar) and page hero image; null until uploaded. */
+  logoUrl?: string | null;
+  heroUrl?: string | null;
 };
 
 type ApiCampaign = {

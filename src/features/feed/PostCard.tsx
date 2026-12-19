@@ -20,6 +20,9 @@ import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
 import { HeartButton } from "./HeartButton";
 import { SaveButton } from "./SaveButton";
+import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
+import { useCollectionsState, postCollectionCount } from "@/features/collections/store";
+import { showSaveToast } from "@/features/collections/saveToast";
 import { InlineComments } from "./InlineComments";
 import { ReshareBubbles } from "./ReshareBubbles";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
@@ -222,6 +225,7 @@ export function PostCard({ item }: { item: FeedItem }) {
   const [saved, setSaved] = useState(!!item.saved);
   const [deleted, setDeleted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [saveSheet, setSaveSheet] = useState(false);
   const [capExpanded, setCapExpanded] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
@@ -306,6 +310,17 @@ export function PostCard({ item }: { item: FeedItem }) {
     } catch {
       setSaved(!next);
     }
+  };
+
+  // The bookmark fills when the post is saved or in any collection. Tapping it
+  // one-tap-saves (Instagram-style) and raises a "Saved · Add to collection"
+  // toast; the toast's action opens the collection sheet.
+  const collections = useCollectionsState();
+  const showSaved = saved || postCollectionCount(collections, item.id) > 0;
+  const onSaveTap = () => {
+    const willSave = !saved;
+    toggleSave();
+    showSaveToast({ saved: willSave, onAddToCollection: () => setSaveSheet(true) });
   };
 
   const shareLink = Linking.createURL(`p/${item.id}`);
@@ -397,7 +412,7 @@ export function PostCard({ item }: { item: FeedItem }) {
                 { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} vertical color="#fff" /> },
                 { key: "comment", icon: "comment", count: item.commentCount, onPress: openComments },
                 { key: "share", node: <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={28} color="#fff" /> },
-                { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} color="#fff" /> },
+                { key: "save", node: <SaveButton saved={showSaved} onPress={onSaveTap} color="#fff" /> },
               ]}
             />
           </Animated.View>
@@ -410,7 +425,6 @@ export function PostCard({ item }: { item: FeedItem }) {
           <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
           <Action icon="comment" onPress={openComments} />
           <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
-          <SaveButton saved={saved} onPress={toggleSave} />
           <View className="flex-1" />
           {showGive ? (
             <Pressable
@@ -421,6 +435,8 @@ export function PostCard({ item }: { item: FeedItem }) {
               <Text className="text-brand-deep font-bold">Give</Text>
             </Pressable>
           ) : null}
+          {/* Save sits on the far right, separate from like/comment/share. */}
+          <SaveButton saved={showSaved} onPress={onSaveTap} />
         </View>
       ) : (
         <View className="pt-3" />
@@ -471,6 +487,14 @@ export function PostCard({ item }: { item: FeedItem }) {
         onReport={onReport}
         onBlock={onBlock}
         onDelete={onDelete}
+      />
+
+      <AddToCollectionSheet
+        visible={saveSheet}
+        onClose={() => setSaveSheet(false)}
+        postId={item.id}
+        saved={saved}
+        onToggleSaved={toggleSave}
       />
     </View>
   );

@@ -198,6 +198,11 @@ export function MediaGrid({ kind = "images", multiple, onChange }: Props) {
       numColumns={COLS}
       initialNumToRender={24}
       contentContainerStyle={{ paddingBottom: 96 }}
+      ListHeaderComponent={
+        <Text style={{ color: tc.muted, fontWeight: "700", fontSize: 13, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 8 }}>
+          Recents
+        </Text>
+      }
       columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
       renderItem={({ item }) => {
         if (isCamera(item)) {

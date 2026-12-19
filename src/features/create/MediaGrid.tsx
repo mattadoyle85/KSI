@@ -2,17 +2,20 @@
  * Media picker — default/web implementation (this file is also what TypeScript
  * resolves for `./MediaGrid`; MediaGrid.native.tsx overrides it on device).
  *
- * Browsers can't enumerate the photo library, so there's no in-app grid on web
- * — a single tap opens the OS file picker (expo-image-picker), and we show a
- * strip of what's been chosen. Same props as the native grid so the create
- * screens don't branch on platform.
+ * Browsers can't enumerate the photo library, so there's no live gallery grid
+ * on web. This degrades gracefully into an Instagram "Add to story"-style
+ * chooser: a "Recents" header, a Camera tile and a Library tile (a camera /
+ * file picker opened via expo-image-picker), plus a grid of what you've chosen
+ * so far — never a black empty state. Same props as the native grid so the
+ * create screens don't branch on platform.
  */
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { AppIcon } from "@/components/AppIcon";
+import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
-import { pickImages, pickMedia, type PickedMedia } from "./upload";
+import { pickImages, pickMedia, pickFromCamera, type PickedMedia } from "./upload";
 
 export type MediaGridKind = "images" | "videos" | "all";
 
@@ -23,60 +26,145 @@ type Props = {
   onChange: (next: PickedMedia[]) => void;
 };
 
+/** A square chooser tile (camera / library). */
+function ActionTile({
+  icon,
+  label,
+  sub,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  sub?: string;
+  onPress: () => void;
+}) {
+  const tc = useThemeColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        width: "31.5%",
+        aspectRatio: 1,
+        borderRadius: 14,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        paddingHorizontal: 6,
+        borderWidth: 1,
+        borderColor: tc.foreground + "1f",
+        backgroundColor: tc.foreground + "0a",
+      }}
+    >
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.brand.bright + "22" }}>
+        <AppIcon name={icon} size={22} color={colors.brand.bright} />
+      </View>
+      <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 13 }}>{label}</Text>
+      {sub ? <Text style={{ color: tc.muted, fontSize: 10, textAlign: "center" }}>{sub}</Text> : null}
+    </Pressable>
+  );
+}
+
 export function MediaGrid({ kind = "images", multiple, selected = [], onChange }: Props) {
   const tc = useThemeColors();
+  const wantsVideo = kind === "videos";
 
-  const choose = async () => {
+  const add = (items: PickedMedia[]) => {
+    if (!items.length) return;
+    if (!multiple || wantsVideo) {
+      onChange([items[0]]);
+      return;
+    }
+    // Append, de-duped by uri, capped at 10 (carousel limit).
+    const seen = new Set(selected.map((m) => m.uri));
+    const merged = [...selected, ...items.filter((m) => !seen.has(m.uri))].slice(0, 10);
+    onChange(merged);
+  };
+
+  const chooseFromLibrary = async () => {
     try {
-      if (kind === "videos") {
+      if (wantsVideo) {
         const v = await pickMedia("videos");
-        if (v) onChange([v]);
+        if (v) add([v]);
         return;
       }
       if (multiple && kind !== "all") {
-        const imgs = await pickImages(10);
-        if (imgs.length) onChange(imgs);
+        add(await pickImages(10));
         return;
       }
       const m = await pickMedia(kind === "all" ? "all" : "images");
-      if (m) onChange([m]);
+      if (m) add([m]);
     } catch {
       // picker dismissed / unavailable — leave the current selection as-is
     }
   };
 
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 28 }}>
-      <Pressable
-        onPress={choose}
-        style={{
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 10,
-          paddingHorizontal: 28,
-          paddingVertical: 22,
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: tc.foreground + "22",
-          backgroundColor: tc.foreground + "08",
-        }}
-      >
-        <AppIcon name="image" size={34} color={colors.brand.bright} />
-        <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Choose from library</Text>
-        <Text style={{ color: tc.muted, fontSize: 13 }}>
-          {kind === "videos" ? "Pick a video from your device" : "Pick photos from your device"}
-        </Text>
-      </Pressable>
+  const openCamera = async () => {
+    try {
+      const m = await pickFromCamera(wantsVideo ? "videos" : "images");
+      if (m) add([m]);
+    } catch {
+      // camera unavailable / denied — ignore
+    }
+  };
 
-      {selected.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {selected.map((m, i) => (
-            <View key={`${m.uri}:${i}`} style={{ width: 64, height: 80, borderRadius: 10, overflow: "hidden", backgroundColor: tc.foreground + "12" }}>
+  const remove = (uri: string) => onChange(selected.filter((m) => m.uri !== uri));
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 28 }}>
+      <Text style={{ color: tc.muted, fontWeight: "700", fontSize: 13, paddingTop: 10, paddingBottom: 10 }}>
+        Recents
+      </Text>
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
+        <ActionTile
+          icon="camera"
+          label="Camera"
+          sub={wantsVideo ? "Record" : "Take photo"}
+          onPress={openCamera}
+        />
+        <ActionTile
+          icon={wantsVideo ? "clips" : "image"}
+          label="Library"
+          sub={wantsVideo ? "Pick a video" : multiple ? "Pick photos" : "Pick a photo"}
+          onPress={chooseFromLibrary}
+        />
+
+        {selected.map((m, i) => (
+          <View
+            key={`${m.uri}:${i}`}
+            style={{ width: "31.5%", aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: tc.foreground + "12" }}
+          >
+            {m.type === "video" ? (
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                <AppIcon name="clips" size={24} color={tc.muted} filled />
+              </View>
+            ) : (
               <Image source={{ uri: m.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
-            </View>
-          ))}
-        </ScrollView>
-      ) : null}
-    </View>
+            )}
+            {multiple && !wantsVideo ? (
+              <View style={{ position: "absolute", top: 5, left: 5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: colors.brand.deep, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
+              </View>
+            ) : null}
+            <Pressable
+              onPress={() => remove(m.uri)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Remove"
+              style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}
+            >
+              <AppIcon name="close" size={13} color="#fff" />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+
+      <Text style={{ color: tc.muted, fontSize: 11, textAlign: "center", paddingTop: 18, lineHeight: 16 }}>
+        On the web we can't browse your gallery — choose from your library or
+        camera above.
+      </Text>
+    </ScrollView>
   );
 }

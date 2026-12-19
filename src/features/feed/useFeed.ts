@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, endpoints, loadErrorOf, type LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
+import { onPostPublished } from "@/features/create/uploadQueue";
 import type { FeedItem, Story } from "./types";
 import { sampleFeed, sampleStories } from "./sampleFeed";
 
@@ -102,6 +103,9 @@ export function useFeed() {
   useEffect(() => {
     load("initial");
   }, [load]);
+
+  // A background upload (post/reel) just published — pull it into the feed.
+  useEffect(() => onPostPublished(() => load("refresh")), [load]);
 
   return {
     ...state,
