@@ -12,7 +12,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Crown,
+  Gift,
   Eye,
   FileText,
   Film,
@@ -72,6 +74,8 @@ export type IconName =
   | "camera"
   | "globe"
   | "chevron"
+  | "chevronUp"
+  | "gift"
   | "document"
   | "smile"
   | "link"
@@ -110,6 +114,8 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   camera: Camera,
   globe: Globe,
   chevron: ChevronRight,
+  chevronUp: ChevronUp,
+  gift: Gift,
   document: FileText,
   smile: Smile,
   link: Link,

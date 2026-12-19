@@ -23,10 +23,9 @@ import { SaveButton } from "./SaveButton";
 import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
 import { useCollectionsState, postCollectionCount } from "@/features/collections/store";
 import { showSaveToast } from "@/features/collections/saveToast";
-import { InlineComments } from "./InlineComments";
 import { ReshareBubbles } from "./ReshareBubbles";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
-import type { Author, FeedItem } from "./types";
+import type { FeedItem } from "./types";
 
 /**
  * Pick the card layout from the media's aspect ratio (width / height):
@@ -227,11 +226,9 @@ export function PostCard({ item }: { item: FeedItem }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [saveSheet, setSaveSheet] = useState(false);
   const [capExpanded, setCapExpanded] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
   const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
 
-  const me: Author = { id: user?.id ?? "me", name: user?.name ?? "You", handle: user?.handle ?? "you", avatarUrl: user?.avatarUrl };
   const likers = item.likedBy ?? [];
   const showGive = !!campaignId || env.sampleContent;
 
@@ -250,35 +247,9 @@ export function PostCard({ item }: { item: FeedItem }) {
   const isTall = isPost && effectiveRatio <= TALL_MAX_RATIO;
   const displayRatio = isPost ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, effectiveRatio)) : MIN_RATIO;
 
-  // --- Comment push-up: shrink the media so the inline panel has room ---------
-  const [cardW, setCardW] = useState(0);
-  const fullH = cardW > 0 ? Math.round(cardW / displayRatio) : 0;
-  const collapsedH = fullH ? Math.min(fullH, Math.max(170, Math.round(fullH * 0.46))) : 0;
-  const mediaH = useSharedValue(0);
-  const mediaInited = useRef(false);
-  useEffect(() => {
-    if (!fullH) return;
-    const target = commentsOpen ? collapsedH : fullH;
-    if (!mediaInited.current) {
-      mediaH.value = target;
-      mediaInited.current = true;
-    } else {
-      mediaH.value = withTiming(target, { duration: 260 });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullH, collapsedH, commentsOpen]);
-  const mediaStyle = useAnimatedStyle(() => ({ height: mediaH.value || fullH || 1 }));
-
-  // On tall posts the vertical rail would overflow the shrunken media, so fade it
-  // out while comments are open (the inline composer stands in for those controls).
-  const railOpacity = useSharedValue(1);
-  useEffect(() => {
-    railOpacity.value = withTiming(commentsOpen ? 0 : 1, { duration: 180 });
-  }, [commentsOpen, railOpacity]);
-  const railStyle = useAnimatedStyle(() => ({ opacity: railOpacity.value }));
-
-  const openComments = () => setCommentsOpen((v) => !v);
-  const viewAllComments = () => router.push(`/comments/${item.id}`);
+  // Opening comments pushes a full-screen view where the media shrinks to a top
+  // thumbnail as you drag up (see CommentsExperience) — the old inline push-up.
+  const openComments = () => router.push(`/comments/${item.id}`);
 
   const toggleLike = async () => {
     const next = !liked;
@@ -388,13 +359,9 @@ export function PostCard({ item }: { item: FeedItem }) {
         </Pressable>
       </View>
 
-      {/* Media — animates its height down when inline comments open, so the
-          post slides up to make room instead of the comments overlaying it. */}
-      <Animated.View
-        onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
-        className="w-full overflow-hidden bg-brand-deep"
-        style={cardW === 0 ? { aspectRatio: displayRatio } : mediaStyle}
-      >
+      {/* Media block (contained portrait, rounded). Tapping the comment control
+          opens the full-screen comments view. */}
+      <View className="w-full overflow-hidden bg-brand-deep" style={{ aspectRatio: displayRatio }}>
         <Media
           item={item}
           onDoubleLike={item.kind === "post" ? likeOnDoubleTap : undefined}
@@ -403,7 +370,7 @@ export function PostCard({ item }: { item: FeedItem }) {
 
         {/* Tall / portrait → Reels-style vertical action rail over the media. */}
         {isTall ? (
-          <Animated.View pointerEvents={commentsOpen ? "none" : "box-none"} style={[{ position: "absolute", right: 10, bottom: 14 }, railStyle]}>
+          <View pointerEvents="box-none" style={{ position: "absolute", right: 10, bottom: 14 }}>
             <ActionRail
               actions={[
                 ...(showGive
@@ -415,9 +382,9 @@ export function PostCard({ item }: { item: FeedItem }) {
                 { key: "save", node: <SaveButton saved={showSaved} onPress={onSaveTap} color="#fff" /> },
               ]}
             />
-          </Animated.View>
+          </View>
         ) : null}
-      </Animated.View>
+      </View>
 
       {/* Square / landscape → action row along the bottom … Give */}
       {!isTall ? (
@@ -465,18 +432,11 @@ export function PostCard({ item }: { item: FeedItem }) {
           </View>
         ) : null}
         {item.commentCount > 0 ? (
-          <Pressable onPress={openComments} accessibilityRole="button" accessibilityState={{ expanded: commentsOpen }}>
-            <Text className="text-sm text-muted mt-0.5">
-              {commentsOpen ? "Hide comments" : `View all ${compact(item.commentCount)} comments`}
-            </Text>
+          <Pressable onPress={openComments} accessibilityRole="button" accessibilityLabel={`View all ${item.commentCount} comments`}>
+            <Text className="text-sm text-muted mt-0.5">View all {compact(item.commentCount)} comments</Text>
           </Pressable>
         ) : null}
       </View>
-
-      {/* Inline comments — pushes the media up (only mounted while open). */}
-      {commentsOpen ? (
-        <InlineComments postId={item.id} me={me} commentCount={item.commentCount} onViewAll={viewAllComments} />
-      ) : null}
 
       <PostMenuSheet
         visible={menuOpen}
