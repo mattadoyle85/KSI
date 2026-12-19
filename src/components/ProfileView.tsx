@@ -84,6 +84,12 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
     Share.share({ message: `${p.name} (@${p.handle}) on ${env.appName}\n${url}`, url }).catch(() => {});
   };
 
+  // Photos and videos live in separate tabs: the grid tab shows photo posts,
+  // the clips tab shows video posts, filtered by each post's media type.
+  const videoPosts = p.grid.filter((g) => g.kind === "video");
+  const photoPosts = p.grid.filter((g) => g.kind !== "video");
+  const gridPosts = tab === "clips" ? videoPosts : photoPosts;
+
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -212,7 +218,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 className="flex-1 items-center pb-3"
                 onPress={() => setTab(t)}
                 accessibilityRole="button"
-                accessibilityLabel={t === "grid" ? "Posts" : t === "clips" ? "Clips" : "Saved"}
+                accessibilityLabel={t === "grid" ? "Photos" : t === "clips" ? "Videos" : "Saved"}
                 accessibilityState={{ selected: active }}
               >
                 <AppIcon
@@ -253,9 +259,9 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
             ) : null}
           </View>
         ) : (
-        /* Posts grid */
+        /* Photos / videos grid (filtered by the active tab) */
         <View className="flex-row flex-wrap">
-          {p.grid.map((g) => (
+          {gridPosts.map((g) => (
             <Pressable key={g.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${g.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
               <View
                 className="aspect-square items-end justify-start p-1.5 overflow-hidden"
@@ -272,8 +278,10 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
               </View>
             </Pressable>
           ))}
-          {p.grid.length === 0 ? (
-            <Text className="text-center w-full text-muted py-16">No posts yet</Text>
+          {gridPosts.length === 0 ? (
+            <Text className="text-center w-full text-muted py-16">
+              {tab === "clips" ? "No videos yet" : "No photos yet"}
+            </Text>
           ) : null}
         </View>
         )}
