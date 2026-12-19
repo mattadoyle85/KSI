@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { View, useWindowDimensions } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
 import { ResponsiveTabBar, WIDE_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
+import { UploadIndicator } from "@/features/create/UploadIndicator";
 
 /**
  * Navigation shell: a floating frosted-glass pill on phones, and a vertical left
@@ -12,6 +13,7 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       tabBar={(props) => <ResponsiveTabBar {...(props as any)} />}
       screenOptions={{
@@ -75,5 +77,8 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+      {/* Background-upload pill — overlays every tab after you hit Share. */}
+      <UploadIndicator />
+    </View>
   );
 }
