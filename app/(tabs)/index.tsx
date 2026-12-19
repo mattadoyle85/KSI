@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { View, Text, FlatList, RefreshControl, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -13,6 +13,7 @@ import { FeedSkeleton } from "@/features/feed/FeedSkeleton";
 import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { AssistantButton } from "@/features/assistant/AssistantButton";
 import { useFeed } from "@/features/feed/useFeed";
+import { useTopicsFeed } from "@/features/feed/useTopicsFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
 import { useUnreadDMs } from "@/features/messages/useMessages";
 import { useAuth } from "@/lib/auth";
@@ -24,12 +25,48 @@ import type { FeedItem } from "@/features/feed/types";
 // rather than stretched to fill a tablet / desktop screen.
 const FEED_MAX = 470;
 
+type FeedMode = "foryou" | "topics";
+
+/** "For you" / "Topics" segmented control (mirrors the profile tabs' underline). */
+function FeedModeTabs({ mode, onChange }: { mode: FeedMode; onChange: (m: FeedMode) => void }) {
+  const tc = useThemeColors();
+  const tabs: { key: FeedMode; label: string }[] = [
+    { key: "foryou", label: "For you" },
+    { key: "topics", label: "Topics" },
+  ];
+  return (
+    <View className="flex-row border-b border-border">
+      {tabs.map((t) => {
+        const active = t.key === mode;
+        return (
+          <Pressable
+            key={t.key}
+            className="flex-1 items-center py-3"
+            onPress={() => onChange(t.key)}
+            accessibilityRole="button"
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected: active }}
+          >
+            <Text className="text-[15px]" style={{ color: active ? tc.foreground : tc.muted, fontWeight: active ? "700" : "500" }}>
+              {t.label}
+            </Text>
+            {active ? <View className="absolute bottom-0 h-0.5 w-14 rounded-full" style={{ backgroundColor: colors.brand.bright }} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function Home() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
-  const { items, loading, refreshing, refresh, loadMore, stories, error } = useFeed();
+  const [mode, setMode] = useState<FeedMode>("foryou");
+
+  const forYou = useFeed();
+  const topics = useTopicsFeed(mode === "topics");
   const unread = useUnreadCount();
   const dmUnread = useUnreadDMs();
   const { user } = useAuth();
@@ -37,31 +74,42 @@ export default function Home() {
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 
-  const empty =
-    error === "signin" ? (
+  // Which data source is showing.
+  const src = mode === "foryou" ? forYou : topics;
+
+  const forYouEmpty =
+    forYou.error === "signin" ? (
       <SignInPrompt icon="home" title="Sign in to see your feed" body="You can still look around Discover without an account." />
-    ) : error === "failed" ? (
-      <EmptyState icon="home" title="Couldn't load your feed" body="Check your connection and try again." action={{ label: "Try again", onPress: refresh }} />
+    ) : forYou.error === "failed" ? (
+      <EmptyState icon="home" title="Couldn't load your feed" body="Check your connection and try again." action={{ label: "Try again", onPress: forYou.refresh }} />
     ) : (
       <EmptyState icon="home" title="No posts yet" body="Posts from the people and ministries you follow will show here." action={{ label: "Discover", onPress: () => router.push("/(tabs)/search") }} />
     );
 
-  const feed = loading ? (
+  const topicsEmpty = topics.needsTopics ? (
+    <EmptyState icon="sparkles" title="Choose your topics" body="Pick three or more topics and your Topics feed will follow them." action={{ label: "Choose topics", onPress: () => router.push("/settings/topics" as never) }} />
+  ) : topics.error === "signin" ? (
+    <SignInPrompt icon="home" title="Sign in to see your topics" body="Sign in to follow topics and see posts about them." />
+  ) : topics.error === "failed" ? (
+    <EmptyState icon="home" title="Couldn't load your topics" body="Check your connection and try again." action={{ label: "Try again", onPress: topics.refresh }} />
+  ) : (
+    <EmptyState icon="sparkles" title="Nothing here yet" body="No recent posts in your topics. Try adding a few more in Settings → Your topics." action={{ label: "Edit topics", onPress: () => router.push("/settings/topics" as never) }} />
+  );
+
+  const feed = src.loading ? (
     <FeedSkeleton />
   ) : (
     <FlatList
-      data={items}
+      data={src.items}
       keyExtractor={(it) => it.id}
       renderItem={renderItem}
-      ListHeaderComponent={error === "signin" ? null : <StoryRail stories={stories} me={me} />}
-      ListEmptyComponent={empty}
+      ListHeaderComponent={mode === "foryou" && forYou.error !== "signin" ? <StoryRail stories={forYou.stories} me={me} /> : null}
+      ListEmptyComponent={mode === "foryou" ? forYouEmpty : topicsEmpty}
       showsVerticalScrollIndicator={false}
       ItemSeparatorComponent={() => <View className="h-px bg-border" />}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={tc.foreground} colors={[colors.brand.bright]} />
-      }
+      refreshControl={<RefreshControl refreshing={src.refreshing} onRefresh={src.refresh} tintColor={tc.foreground} colors={[colors.brand.bright]} />}
       onEndReachedThreshold={0.5}
-      onEndReached={loadMore}
+      onEndReached={src.loadMore}
       contentContainerStyle={{ paddingBottom: 110 }}
       style={{ flex: 1, width: "100%", maxWidth: FEED_MAX, alignSelf: "center" }}
     />
@@ -72,7 +120,10 @@ export default function Home() {
     return (
       <View className="flex-1 bg-background items-center" style={{ paddingTop: insets.top }}>
         <View style={{ flex: 1, flexDirection: "row", width: "100%", maxWidth: 935, gap: 32, paddingHorizontal: 20 }}>
-          <View style={{ flex: 1, maxWidth: FEED_MAX, minWidth: 0 }}>{feed}</View>
+          <View style={{ flex: 1, maxWidth: FEED_MAX, minWidth: 0 }}>
+            <FeedModeTabs mode={mode} onChange={setMode} />
+            {feed}
+          </View>
           <View style={{ width: 320 }}>
             <SuggestionsColumn />
           </View>
@@ -113,6 +164,7 @@ export default function Home() {
           </Pressable>
         </View>
       </View>
+      <FeedModeTabs mode={mode} onChange={setMode} />
       {feed}
     </View>
   );

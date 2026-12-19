@@ -43,6 +43,11 @@ async function main() {
   // Organizations gained an icon/logo and a hero/banner image.
   await pool.query(`alter table charities add column if not exists logo_key text`);
   await pool.query(`alter table charities add column if not exists hero_key text`);
+
+  // Per-user notification preferences (Settings → Notifications). A small JSON
+  // bag of boolean toggles (went_live, gifts, new_followers, ksi_news); absent
+  // keys fall back to on in the client. Idempotent across redeploys.
+  await pool.query(`alter table users add column if not exists notif_prefs jsonb not null default '{}'::jsonb`);
 }
 
 main()

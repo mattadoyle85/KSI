@@ -9,12 +9,14 @@
  * so far — never a black empty state. Same props as the native grid so the
  * create screens don't branch on platform.
  */
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
+import { WebCamera } from "@/components/WebCamera";
 import { pickImages, pickMedia, pickFromCamera, type PickedMedia } from "./upload";
 
 export type MediaGridKind = "images" | "videos" | "all";
@@ -69,6 +71,7 @@ function ActionTile({
 export function MediaGrid({ kind = "images", multiple, selected = [], onChange }: Props) {
   const tc = useThemeColors();
   const wantsVideo = kind === "videos";
+  const [camOpen, setCamOpen] = useState(false);
 
   const add = (items: PickedMedia[]) => {
     if (!items.length) return;
@@ -100,7 +103,9 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
     }
   };
 
-  const openCamera = async () => {
+  // Camera roll / capture fallback (used for video, and when the live camera
+  // isn't available): expo-image-picker opens an <input capture> on web.
+  const pickCameraViaPicker = async () => {
     try {
       const m = await pickFromCamera(wantsVideo ? "videos" : "images");
       if (m) add([m]);
@@ -109,9 +114,19 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
     }
   };
 
+  // Photos use a live getUserMedia camera; video capture goes through the picker.
+  const openCamera = () => {
+    if (wantsVideo) {
+      void pickCameraViaPicker();
+      return;
+    }
+    setCamOpen(true);
+  };
+
   const remove = (uri: string) => onChange(selected.filter((m) => m.uri !== uri));
 
   return (
+    <>
     <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 28 }}>
       <Text style={{ color: tc.muted, fontWeight: "700", fontSize: 13, paddingTop: 10, paddingBottom: 10 }}>
         Recents
@@ -166,5 +181,12 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
         camera above.
       </Text>
     </ScrollView>
+    <WebCamera
+      visible={camOpen}
+      onClose={() => setCamOpen(false)}
+      onCapture={(m) => add([m])}
+      onFallback={pickCameraViaPicker}
+    />
+    </>
   );
 }

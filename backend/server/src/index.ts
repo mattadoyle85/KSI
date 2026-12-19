@@ -22,6 +22,7 @@ import { conversationsRouter } from "./routes/conversations.js";
 import { streamsRouter } from "./routes/streams.js";
 import { withdrawalsRouter } from "./routes/withdrawals.js";
 import { payoutsRouter } from "./routes/payouts.js";
+import { statsRouter } from "./routes/stats.js";
 import { initRealtime } from "./realtime.js";
 
 const app = express();
@@ -62,6 +63,7 @@ app.use(conversationsRouter);
 app.use(streamsRouter);
 app.use(withdrawalsRouter);
 app.use(payoutsRouter);
+app.use(statsRouter);
 
 // 404 + error handler.
 app.use((_req, res) => res.status(404).json({ error: "not found" }));

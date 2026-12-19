@@ -67,6 +67,36 @@ discoverRouter.get(
   })
 );
 
+// GET /feed/topics?cursor= — the Home "Topics" feed. Public posts by authors
+// who share at least one interest/topic with the viewer (array overlap on
+// users.interests). Follows the viewer's chosen Topics: change them in Settings
+// → Your topics and this feed changes with them. Empty when the viewer has
+// picked no topics yet (the client then prompts them to choose). Same cursor
+// shape and page size as /explore.
+discoverRouter.get(
+  "/feed/topics",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const cursor = parseCursor(req.query.cursor);
+    const params: unknown[] = [req.user!.id, EXPLORE_PAGE + 1];
+    let where = `where ${PUBLIC_POST}
+      and u.interests && (select interests from users where id = $1)
+      and exists (select 1 from post_media pm join media m on m.id = pm.media_id
+                   where pm.post_id = p.id and m.status = 'ready')`;
+    if (cursor) {
+      params.push(cursor.createdAt, cursor.id);
+      where += ` and (${CREATED_MS}, p.id) < ($3::timestamptz, $4::uuid)`;
+    }
+    const r = await query<PostRow>(`${POST_SELECT} ${where} order by ${CREATED_MS} desc, p.id desc limit $2`, params);
+    const page = r.rows.slice(0, EXPLORE_PAGE);
+    const last = page[page.length - 1];
+    res.json({
+      items: await assemble(page),
+      nextCursor: last && r.rows.length > EXPLORE_PAGE ? `${last.created_at.toISOString()}_${last.id}` : null,
+    });
+  })
+);
+
 // GET /clips — newest public video posts, as a plain array.
 discoverRouter.get(
   "/clips",

@@ -129,7 +129,7 @@ export type DonateResult = {
 
 export function donate(
   campaignId: string,
-  body: { amountCents: number; coverFees: boolean; anonymous: boolean; message?: string; streamId?: string }
+  body: { amountCents: number; coverFees: boolean; anonymous: boolean; message?: string; streamId?: string; receiptEmail?: string }
 ): Promise<DonateResult> {
   // The backend field is `feeCovered`; keep `coverFees` at the call sites.
   const { coverFees, ...rest } = body;

@@ -7,6 +7,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
 import { processingFee } from "@/features/give/types";
 import { useCampaign, donate } from "@/features/give/useCampaigns";
@@ -22,17 +23,22 @@ export default function GiveSheet() {
   const insets = useSafeAreaInsets();
   const { campaign: c, live, loading } = useCampaign(campaignId);
 
+  const { user } = useAuth();
   const [amount, setAmount] = useState<number>(25);
   const [custom, setCustom] = useState(false);
   const [customText, setCustomText] = useState("");
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [coverFees, setCoverFees] = useState(true);
+  const [email, setEmail] = useState(user?.email ?? "");
   const [submitting, setSubmitting] = useState(false);
 
   const gift = custom ? Math.max(0, parseFloat(customText) || 0) : amount;
   const fee = coverFees ? processingFee(gift) : 0;
   const total = gift + fee;
+  // What the charity nets: the full gift when the donor covers the fee, else the
+  // gift less the processing fee.
+  const charityReceives = coverFees ? gift : Math.max(0, gift - processingFee(gift));
 
   if (!c) return <CampaignMissing loading={loading} />;
 
@@ -59,6 +65,7 @@ export default function GiveSheet() {
         anonymous,
         message: message.trim() || undefined,
         streamId: stream || undefined,
+        receiptEmail: email.trim() || undefined,
       });
       // A real backend returns a Stripe PaymentIntent client secret → present
       // the native PaymentSheet to collect the card and confirm the charge. The
@@ -243,6 +250,47 @@ export default function GiveSheet() {
             <Text className="text-sm text-muted">{charityShort} receives your full gift</Text>
           </View>
         </Pressable>
+
+        {/* Live fee breakdown */}
+        <View className="bg-foreground/5 border border-border rounded-2xl px-4 py-1">
+          <View className="flex-row items-center justify-between py-2.5 border-b border-border">
+            <Text className="text-sm text-muted">Your gift</Text>
+            <Text className="text-foreground font-semibold">{money(gift, c.currency, { cents: true })}</Text>
+          </View>
+          <View className="flex-row items-center justify-between py-2.5 border-b border-border">
+            <Text className="text-sm text-muted">{coverFees ? "Processing (you cover it)" : "Processing fee"}</Text>
+            <Text className="text-foreground font-semibold">
+              {coverFees ? `+${money(fee, c.currency, { cents: true })}` : `−${money(processingFee(gift), c.currency, { cents: true })}`}
+            </Text>
+          </View>
+          <View className="flex-row items-center justify-between py-2.5">
+            <Text className="text-sm font-semibold text-foreground">{charityShort} receives ≈</Text>
+            <Text className="font-bold text-money">{money(charityReceives, c.currency, { cents: true })}</Text>
+          </View>
+        </View>
+
+        {/* Receipt email */}
+        <View>
+          <Text className="text-sm text-muted mb-1.5">Email for your receipt</Text>
+          <View className="bg-foreground/5 border border-border rounded-2xl px-4 h-12 justify-center">
+            <TextInput
+              className="text-foreground text-base"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="you@example.com"
+              placeholderTextColor={tc.muted}
+              value={email}
+              onChangeText={setEmail}
+            />
+          </View>
+        </View>
+
+        {/* Stripe assurance */}
+        <View className="flex-row items-center justify-center gap-1.5 pt-1">
+          <AppIcon name="lock" size={13} color={tc.muted} />
+          <Text className="text-xs text-muted">Payments processed securely by Stripe</Text>
+        </View>
       </ScrollView>
 
       {/* Sticky footer */}
