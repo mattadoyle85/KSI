@@ -63,9 +63,14 @@ export function useTopicsFeed(active: boolean) {
   }, [state.nextCursor, state.loadingMore]);
 
   // Lazy first load the first time the tab becomes active (and the viewer has
-  // topics). Refetch when the viewer's topics change while active.
+  // topics). When the viewer has no topics yet, don't fetch — just drop the
+  // loading state so Home can show the "choose your topics" prompt.
   useEffect(() => {
-    if (!active || needsTopics) return;
+    if (!active) return;
+    if (needsTopics) {
+      setState((s) => (s.loading ? { ...s, loading: false } : s));
+      return;
+    }
     if (!started.current) {
       started.current = true;
       load("initial");
