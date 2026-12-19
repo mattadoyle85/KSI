@@ -39,6 +39,10 @@ async function main() {
 
   // Admins can boost a post to resurface it near the top of everyone's feed.
   await pool.query(`alter table posts add column if not exists boosted_at timestamptz`);
+
+  // Organizations gained an icon/logo and a hero/banner image.
+  await pool.query(`alter table charities add column if not exists logo_key text`);
+  await pool.query(`alter table charities add column if not exists hero_key text`);
 }
 
 main()

@@ -8,7 +8,7 @@ import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
 import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
-import { mediaUrl } from "../storage.js";
+import { mediaUrl, newStorageKey, signedUploadUrl, IMAGE_CONTENT_TYPES } from "../storage.js";
 
 export const adminRouter = Router();
 // Gate by path: this router is mounted at the root, so a bare use() would also
@@ -145,6 +145,7 @@ adminRouter.get(
               ch.stripe_account_id as "stripeAccountId",
               ch.charges_enabled as "chargesEnabled",
               ch.payouts_enabled as "payoutsEnabled",
+              ch.logo_key as "logoKey", ch.hero_key as "heroKey",
               ch.created_at as "appliedAt",
               (select count(*) from campaigns c where c.charity_id = ch.id)::int as campaigns,
               coalesce((
@@ -154,7 +155,60 @@ adminRouter.get(
               ), 0)::bigint as "raisedCents"
          from charities ch order by ch.created_at desc limit 500`
     );
-    res.json({ organizations: r.rows });
+    res.json({
+      organizations: r.rows.map((o: any) => ({
+        ...o,
+        logoUrl: o.logoKey ? mediaUrl(o.logoKey) : null,
+        heroUrl: o.heroKey ? mediaUrl(o.heroKey) : null,
+      })),
+    });
+  })
+);
+
+// POST /admin/organizations/:id/image-upload-url — mint a short-lived signed URL
+// the console PUTs an org logo/hero image straight to the bucket. Body:
+// { contentType }. The caller then PUTs the bytes and calls .../image to attach.
+adminRouter.post(
+  "/admin/organizations/:id/image-upload-url",
+  asyncHandler(async (req, res) => {
+    const contentType = String(req.body?.contentType ?? "");
+    if (!IMAGE_CONTENT_TYPES.has(contentType)) throw new HttpError(400, "unsupported or missing image contentType");
+    const key = newStorageKey(req.params.id, contentType);
+    const uploadUrl = await signedUploadUrl(key, contentType);
+    res.json({
+      storageKey: key,
+      uploadUrl,
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      url: mediaUrl(key),
+      expiresInSec: 900,
+    });
+  })
+);
+
+// POST /admin/organizations/:id/image — attach an uploaded logo or hero image to
+// the org. Body: { kind: 'logo' | 'hero', storageKey }. Pass storageKey null to
+// clear the image.
+adminRouter.post(
+  "/admin/organizations/:id/image",
+  asyncHandler(async (req, res) => {
+    const kind = String(req.body?.kind ?? "");
+    if (kind !== "logo" && kind !== "hero") throw new HttpError(400, "kind must be 'logo' or 'hero'");
+    const raw = req.body?.storageKey;
+    const storageKey = raw == null || raw === "" ? null : String(raw);
+    const column = kind === "logo" ? "logo_key" : "hero_key";
+    const r = await query<{ id: string; logoKey: string | null; heroKey: string | null }>(
+      `update charities set ${column} = $2 where id = $1
+       returning id, logo_key as "logoKey", hero_key as "heroKey"`,
+      [req.params.id, storageKey]
+    );
+    if (!r.rowCount) throw new HttpError(404, "organization not found");
+    const o = r.rows[0];
+    res.json({
+      id: o.id,
+      logoUrl: o.logoKey ? mediaUrl(o.logoKey) : null,
+      heroUrl: o.heroKey ? mediaUrl(o.heroKey) : null,
+    });
   })
 );
 

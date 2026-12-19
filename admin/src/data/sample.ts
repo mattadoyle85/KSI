@@ -40,6 +40,9 @@ export type Organization = {
   stripeAccountId: string | null;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
+  /** Icon/logo and hero/banner image URLs (null until uploaded). */
+  logoUrl: string | null;
+  heroUrl: string | null;
   /** Set when Stripe has paused the account; shown as a warning. */
   disabledReason?: string;
   requirements: Requirement[];

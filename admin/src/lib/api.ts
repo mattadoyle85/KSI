@@ -81,3 +81,25 @@ export function setAdminPassword(email: string, password: string) {
 export function createUser(input: { email: string; password: string; name: string; role?: string }) {
   return api.post<{ user: unknown }>("/admin/users", input);
 }
+
+/**
+ * Upload (or clear) an organization's logo or hero image. Mints a signed URL,
+ * PUTs the bytes straight to the bucket, then attaches the stored key to the
+ * charity. Pass file=null to remove the current image.
+ */
+export async function uploadOrgImage(
+  orgId: string,
+  kind: "logo" | "hero",
+  file: File | null,
+): Promise<{ logoUrl: string | null; heroUrl: string | null }> {
+  if (!file) {
+    return api.post(`/admin/organizations/${orgId}/image`, { kind, storageKey: null });
+  }
+  const up = await api.post<{ uploadUrl: string; storageKey: string; headers: Record<string, string> }>(
+    `/admin/organizations/${orgId}/image-upload-url`,
+    { contentType: file.type },
+  );
+  const put = await fetch(up.uploadUrl, { method: "PUT", headers: up.headers, body: file });
+  if (!put.ok) throw new ApiError(put.status, "Image upload to storage failed.");
+  return api.post(`/admin/organizations/${orgId}/image`, { kind, storageKey: up.storageKey });
+}

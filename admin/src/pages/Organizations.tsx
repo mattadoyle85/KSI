@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, AlertTriangle, CheckCircle2, Circle, Plus, Loader2, FileText } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, X, ChevronRight, CreditCard, Link2, AlertTriangle, CheckCircle2, Circle, Plus, Loader2, FileText, Image as ImageIcon, Upload, Trash2 } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ function outstanding(o: Organization) {
 }
 
 export function OrganizationsPage() {
-  const { organizations: orgs, updateOrg, completeRequirement, getApplication } = useAdminData();
+  const { organizations: orgs, updateOrg, completeRequirement, getApplication, setOrgImage } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -140,6 +140,7 @@ export function OrganizationsPage() {
           onReject={() => void setStatus(selected.id, "rejected")}
           onMarkProvided={(label) => markProvided(selected.id, label)}
           getApplication={getApplication}
+          setOrgImage={setOrgImage}
           onboardingUrl={onboarding && onboarding.id === selected.id ? onboarding.url : null}
           onboardingError={onboarding && onboarding.id === selected.id ? onboarding.error : null}
           onGenerateLink={() => generateLink(selected.id)}
@@ -259,6 +260,135 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+function OrgImagery({
+  org,
+  setOrgImage,
+}: {
+  org: Organization;
+  setOrgImage: (id: string, kind: "logo" | "hero", file: File | null) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"logo" | "hero" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (kind: "logo" | "hero", file: File | null) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      await setOrgImage(org.id, kind, file);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update the image.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <ImageIcon className="size-4 text-primary" /> Imagery
+      </div>
+      <div className="flex gap-4">
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="relative size-20 overflow-hidden rounded-2xl border border-border bg-muted">
+            {org.logoUrl ? (
+              <img src={org.logoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center font-display text-xl text-muted-foreground">
+                {org.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+            {busy === "logo" ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/70">
+                <Loader2 className="size-5 animate-spin" />
+              </div>
+            ) : null}
+          </div>
+          <span className="text-[11px] text-muted-foreground">Logo</span>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="relative h-20 w-full overflow-hidden rounded-xl border border-border bg-muted">
+            {org.heroUrl ? (
+              <img src={org.heroUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
+                No hero image
+              </div>
+            )}
+            {busy === "hero" ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/70">
+                <Loader2 className="size-5 animate-spin" />
+              </div>
+            ) : null}
+          </div>
+          <span className="text-[11px] text-muted-foreground">Hero banner — shown across the top of the org in the app</span>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <ImageControls label="logo" busy={busy === "logo"} has={!!org.logoUrl} onPick={(f) => void run("logo", f)} onClear={() => void run("logo", null)} />
+        <ImageControls label="hero" busy={busy === "hero"} has={!!org.heroUrl} onPick={(f) => void run("hero", f)} onClear={() => void run("hero", null)} />
+      </div>
+
+      {error ? (
+        <div className="mt-2 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <AlertTriangle className="size-3.5 shrink-0" /> {error}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ImageControls({
+  label,
+  busy,
+  has,
+  onPick,
+  onClear,
+}: {
+  label: "logo" | "hero";
+  busy: boolean;
+  has: boolean;
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  return (
+    <div className="flex items-center gap-1.5">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onPick(f);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-60"
+      >
+        <Upload className="size-3.5" /> {has ? `Replace ${label}` : `Upload ${label}`}
+      </button>
+      {has ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClear}
+          aria-label={`Remove ${label}`}
+          className="rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-muted disabled:opacity-60"
+        >
+          <Trash2 className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function OrgDrawer({
   org,
   onClose,
@@ -266,6 +396,7 @@ function OrgDrawer({
   onReject,
   onMarkProvided,
   getApplication,
+  setOrgImage,
   onboardingUrl,
   onboardingError,
   onGenerateLink,
@@ -276,6 +407,7 @@ function OrgDrawer({
   onReject: () => void;
   onMarkProvided: (label: string) => void;
   getApplication: (id: string) => Promise<OrgApplication | null>;
+  setOrgImage: (id: string, kind: "logo" | "hero", file: File | null) => Promise<void>;
   onboardingUrl: string | null;
   onboardingError: string | null;
   onGenerateLink: () => Promise<string | null>;
@@ -336,6 +468,9 @@ function OrgDrawer({
               Payouts paused: {org.disabledReason}
             </div>
           ) : null}
+
+          {/* Logo + hero imagery */}
+          <OrgImagery org={org} setOrgImage={setOrgImage} />
 
           {/* Submitted application (for review) */}
           <section>

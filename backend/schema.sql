@@ -189,6 +189,8 @@ create table charities (
   stripe_account_id text,
   charges_enabled   boolean not null default false,
   payouts_enabled   boolean not null default false,
+  logo_key          text,                            -- icon/logo object key (square)
+  hero_key          text,                            -- hero/banner object key (wide, top of org page)
   verified_at       timestamptz,
   created_at        timestamptz not null default now()
 );

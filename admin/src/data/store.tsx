@@ -3,7 +3,7 @@
 // admin mutation endpoints. There's no realtime channel, so the console fetches
 // on mount and refetches after each mutation (and via the header Refresh button).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, uploadOrgImage } from "@/lib/api";
 import {
   type User,
   type Organization,
@@ -23,6 +23,7 @@ type ApiOrg = {
   id: string; name: string; country: string | null; type: string | null; status: OrgStatus;
   stripeAccountId: string | null; chargesEnabled: boolean; payoutsEnabled: boolean;
   appliedAt: string; campaigns: number; raisedCents: number | string;
+  logoUrl: string | null; heroUrl: string | null;
 };
 type ApiCampaign = {
   id: string; title: string; charityId: string; charityName: string;
@@ -74,6 +75,8 @@ function mapOrg(o: ApiOrg): Organization {
     stripeAccountId: o.stripeAccountId,
     chargesEnabled: !!o.chargesEnabled,
     payoutsEnabled: !!o.payoutsEnabled,
+    logoUrl: o.logoUrl ?? null,
+    heroUrl: o.heroUrl ?? null,
     // No Postgres source for Connect requirements yet → empty (the drawer hides them).
     requirements: [],
   };
@@ -159,6 +162,7 @@ type AdminData = {
   updatePost: (id: string, patch: Partial<Post>) => Promise<void>;
   boostPost: (id: string, boosted: boolean) => Promise<void>;
   createOrg: (input: CreateOrgInput) => Promise<void>;
+  setOrgImage: (id: string, kind: "logo" | "hero", file: File | null) => Promise<void>;
   createUser: (input: CreateUserInput) => Promise<void>;
   setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
@@ -245,6 +249,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const setOrgImage = async (id: string, kind: "logo" | "hero", file: File | null) => {
+      await uploadOrgImage(id, kind, file);
+      await load();
+    };
+
     const createUser = async (input: CreateUserInput) => {
       await api.post("/admin/users", input);
       await load();
@@ -290,6 +299,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updatePost,
       boostPost,
       createOrg,
+      setOrgImage,
       createUser,
       setUserStatus,
       createCampaign,

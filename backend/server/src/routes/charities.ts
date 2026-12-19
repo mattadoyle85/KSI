@@ -3,6 +3,7 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
+import { mediaUrl } from "../storage.js";
 
 export const charitiesRouter = Router();
 
@@ -11,13 +12,20 @@ export const charitiesRouter = Router();
 charitiesRouter.get(
   "/charities",
   asyncHandler(async (_req, res) => {
-    const r = await query(
-      `select id, name, country, status, (status = 'approved') as verified
+    const r = await query<{ logoKey: string | null; heroKey: string | null }>(
+      `select id, name, country, status, (status = 'approved') as verified,
+              logo_key as "logoKey", hero_key as "heroKey"
          from charities
         where status = 'approved'
         order by name asc`
     );
-    res.json(r.rows);
+    res.json(
+      r.rows.map((c: any) => ({
+        ...c,
+        logoUrl: c.logoKey ? mediaUrl(c.logoKey) : null,
+        heroUrl: c.heroKey ? mediaUrl(c.heroKey) : null,
+      }))
+    );
   })
 );
 
@@ -25,15 +33,21 @@ charitiesRouter.get(
 charitiesRouter.get(
   "/charities/:id",
   asyncHandler(async (req, res) => {
-    const r = await query(
+    const r = await query<{ logoKey: string | null; heroKey: string | null }>(
       `select id, name, country, type, status,
               charges_enabled as "stripeOnboarded",
-              (status = 'approved') as verified
+              (status = 'approved') as verified,
+              logo_key as "logoKey", hero_key as "heroKey"
          from charities where id = $1`,
       [req.params.id]
     );
     if (!r.rowCount) throw new HttpError(404, "charity not found");
-    res.json(r.rows[0]);
+    const c = r.rows[0] as any;
+    res.json({
+      ...c,
+      logoUrl: c.logoKey ? mediaUrl(c.logoKey) : null,
+      heroUrl: c.heroKey ? mediaUrl(c.heroKey) : null,
+    });
   })
 );
 
