@@ -106,8 +106,8 @@ function EmptyState({
       <Text className="font-semibold text-lg text-foreground">{title}</Text>
       <Text className="text-center text-muted">{subtitle}</Text>
       {cta ? (
-        <Pressable className="bg-gold rounded-full px-6 py-3 mt-2" onPress={onCta}>
-          <Text className="text-brand-deep font-bold">{cta}</Text>
+        <Pressable className="rounded-full px-6 py-3 mt-2" style={{ backgroundColor: colors.brand.bright }} onPress={onCta}>
+          <Text className="font-bold" style={{ color: "#fff" }}>{cta}</Text>
         </Pressable>
       ) : null}
     </View>

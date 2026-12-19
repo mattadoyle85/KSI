@@ -250,11 +250,11 @@ export default function Search() {
             {SEGMENTS.map((s) => {
               const active = s === seg;
               return (
-                <Pressable key={s} className="mr-6 pb-2.5" onPress={() => setSeg(s)}>
+                <Pressable key={s} className="relative mr-6 pb-2.5" onPress={() => setSeg(s)}>
                   <Text className={active ? "font-semibold" : "font-medium"} style={{ color: active ? tc.foreground : tc.muted }}>
                     {s}
                   </Text>
-                  {active ? <View className="h-0.5 rounded-full mt-2" style={{ backgroundColor: tc.foreground }} /> : null}
+                  {active ? <View className="absolute left-0 right-0 bottom-0 h-0.5 rounded-full" style={{ backgroundColor: tc.foreground }} /> : null}
                 </Pressable>
               );
             })}
