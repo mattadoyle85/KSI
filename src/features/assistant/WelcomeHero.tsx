@@ -114,7 +114,7 @@ export function WelcomeHero({ subtitle, chips, onChip, tc }: { subtitle: string;
           : null}
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <Animated.View style={[{ alignItems: "center", gap: 10 }, markStyle]}>
-            <Image source={require("../../../assets/icon.png")} style={{ width: 64, height: 64, borderRadius: 16 }} />
+            <Image source={require("../../../assets/icon-ks.png")} style={{ width: 64, height: 64, borderRadius: 16 }} />
             <Text style={{ fontFamily: "YoungSerif_400Regular", fontSize: 24, color: tc.foreground }}>Kingdom Seed</Text>
           </Animated.View>
         </View>

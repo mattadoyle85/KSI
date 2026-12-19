@@ -25,7 +25,7 @@ export default function Create() {
             className="flex-row items-center gap-4 bg-foreground/5 border border-border rounded-2xl p-4 active:opacity-80"
             onPress={() => router.push(o.href as never)}
           >
-            <View className="w-12 h-12 rounded-full items-center justify-center" style={{ backgroundColor: "rgba(52,211,153,0.15)" }}>
+            <View className="w-12 h-12 rounded-full items-center justify-center" style={{ backgroundColor: "rgba(236,74,35,0.15)" }}>
               <AppIcon name={o.icon} size={24} color={colors.brand.bright} />
             </View>
             <View className="flex-1">

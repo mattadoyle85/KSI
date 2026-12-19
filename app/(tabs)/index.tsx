@@ -86,7 +86,7 @@ export default function Home() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center justify-between px-4 h-14 border-b border-border">
         <View className="flex-row items-center gap-2.5">
-          <Image source={require("../../assets/icon.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
+          <Image source={require("../../assets/icon-ks.png")} style={{ width: 34, height: 34, borderRadius: 8 }} contentFit="cover" />
           <Text className="font-display text-2xl text-foreground">Kingdom Seed</Text>
         </View>
         <View className="flex-row items-center gap-4">

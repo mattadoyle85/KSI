@@ -87,6 +87,11 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
         ]}
       >
         <GlassFill />
+        {/* On web an absolutely-positioned sibling (GlassFill) paints ABOVE
+            static siblings, hiding the content behind the frosted panel. A
+            relative, raised stacking context keeps the handle + options on top.
+            Harmless on native (paint order already follows the tree). */}
+        <View style={{ position: "relative", zIndex: 1 }}>
         <GestureDetector gesture={pan}>
           <View style={{ paddingTop: 4, paddingBottom: 8, alignItems: "center" }}>
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
@@ -113,6 +118,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
               <Text style={{ color: tc.foreground, fontSize: 17 }}>{o.label}</Text>
             </Pressable>
           ))}
+        </View>
         </View>
       </Animated.View>
     </Modal>
