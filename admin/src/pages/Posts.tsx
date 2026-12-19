@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Heart, MessageCircle, Flag, Trash2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Heart, MessageCircle, Flag, Trash2, ShieldCheck, AlertTriangle, TrendingUp } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
 import { useAdminData } from "@/data/store";
 
 export function PostsPage() {
-  const { posts: items, updatePost } = useAdminData();
+  const { posts: items, updatePost, boostPost } = useAdminData();
   const [filter, setFilter] = useState<"all" | "reported">("all");
   const [error, setError] = useState<string | null>(null);
 
@@ -63,6 +63,13 @@ export function PostsPage() {
                   </Badge>
                 </div>
               ) : null}
+              {p.boosted && p.status === "live" ? (
+                <div className="absolute right-3 top-3">
+                  <Badge tone="green">
+                    <TrendingUp className="size-3" /> Boosted
+                  </Badge>
+                </div>
+              ) : null}
               {p.status === "removed" ? (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/70">
                   <Badge tone="neutral">Removed</Badge>
@@ -83,21 +90,34 @@ export function PostsPage() {
                 <span className="flex items-center gap-1"><MessageCircle className="size-3.5" /> {p.comments}</span>
               </div>
               {p.status === "live" ? (
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2">
                   <button
-                    onClick={() => remove(p.id)}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-destructive/15 py-2 text-sm font-medium text-destructive hover:bg-destructive/25"
+                    onClick={() => guard(boostPost(p.id, !p.boosted))}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors",
+                      p.boosted
+                        ? "border border-border hover:bg-muted"
+                        : "bg-primary/15 text-primary hover:bg-primary/25",
+                    )}
                   >
-                    <Trash2 className="size-4" /> Delete
+                    <TrendingUp className="size-4" /> {p.boosted ? "Unboost" : "Boost"}
                   </button>
-                  {p.reports > 0 ? (
+                  <div className="flex gap-2">
                     <button
-                      onClick={() => keep(p.id)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-sm font-medium hover:bg-muted"
+                      onClick={() => remove(p.id)}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-destructive/15 py-2 text-sm font-medium text-destructive hover:bg-destructive/25"
                     >
-                      <ShieldCheck className="size-4" /> Keep
+                      <Trash2 className="size-4" /> Delete
                     </button>
-                  ) : null}
+                    {p.reports > 0 ? (
+                      <button
+                        onClick={() => keep(p.id)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-sm font-medium hover:bg-muted"
+                      >
+                        <ShieldCheck className="size-4" /> Keep
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : (
                 <button

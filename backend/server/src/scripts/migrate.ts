@@ -36,6 +36,9 @@ async function main() {
   await pool.query(
     `alter table streams add constraint streams_status_check check (status in ('starting','live','ended'))`
   );
+
+  // Admins can boost a post to resurface it near the top of everyone's feed.
+  await pool.query(`alter table posts add column if not exists boosted_at timestamptz`);
 }
 
 main()

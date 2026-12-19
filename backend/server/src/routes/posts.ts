@@ -62,10 +62,11 @@ export type PostRow = {
   author_verified: boolean;
   prayed: boolean;
   saved: boolean;
+  boosted_at: Date | null;
 };
 
 export const POST_SELECT = `
-  select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at,
+  select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at, p.boosted_at,
          u.id as author_id, u.name as author_name, u.handle as author_handle,
          u.avatar_key as author_avatar_key, u.verified as author_verified,
          exists(select 1 from reactions r where r.post_id = p.id and r.user_id = $1 and r.comment_id is null) as prayed,
@@ -153,19 +154,22 @@ postsRouter.get(
     const cursor = typeof req.query.cursor === "string" ? new Date(req.query.cursor) : null;
     const params: unknown[] = [req.user!.id];
     let where = `where ${POST_VISIBLE}`;
+    // Keyset on the post's feed rank: a boosted post sorts by its boost time, so
+    // boosting resurfaces it to the top; everything else sorts by created_at.
     if (cursor && !Number.isNaN(cursor.getTime())) {
       params.push(cursor);
-      where += ` and p.created_at < $${params.length}`;
+      where += ` and coalesce(p.boosted_at, p.created_at) < $${params.length}`;
     }
     params.push(FEED_PAGE + 1);
     const r = await query<PostRow>(
-      `${POST_SELECT} ${where} order by p.created_at desc limit $${params.length}`,
+      `${POST_SELECT} ${where} order by coalesce(p.boosted_at, p.created_at) desc limit $${params.length}`,
       params
     );
     const hasMore = r.rows.length > FEED_PAGE;
     const page = r.rows.slice(0, FEED_PAGE);
     const items = await assemble(page);
-    const nextCursor = hasMore ? page[page.length - 1].created_at.toISOString() : null;
+    const last = page[page.length - 1];
+    const nextCursor = hasMore ? (last.boosted_at ?? last.created_at).toISOString() : null;
     res.json({ items, nextCursor });
   })
 );

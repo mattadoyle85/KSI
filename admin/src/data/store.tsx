@@ -33,6 +33,7 @@ type ApiPost = {
   id: string; caption: string | null; createdAt: string; likes: number; comments: number;
   author: string | null; handle: string | null; reports: number;
   imageUrl: string | null; mediaType: "image" | "video" | null;
+  boosted?: boolean;
 };
 
 // ---- mappers (backend row -> console type) ----
@@ -98,6 +99,7 @@ function mapPost(p: ApiPost): Post {
     caption: p.caption ?? "",
     image: p.imageUrl ?? "",
     mediaType: p.mediaType ?? null,
+    boosted: p.boosted ?? false,
     likes: Number(p.likes ?? 0),
     comments: Number(p.comments ?? 0),
     reports: Number(p.reports ?? 0),
@@ -155,6 +157,7 @@ type AdminData = {
   completeRequirement: (id: string, label: string) => Promise<void>;
   // Post moderation (removed -> hard delete; keep/restore aren't persisted server-side).
   updatePost: (id: string, patch: Partial<Post>) => Promise<void>;
+  boostPost: (id: string, boosted: boolean) => Promise<void>;
   createOrg: (input: CreateOrgInput) => Promise<void>;
   createUser: (input: CreateUserInput) => Promise<void>;
   setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
@@ -232,6 +235,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // keep (reports:0) / restore (status:live) have no backend endpoint yet.
     };
 
+    const boostPost = async (id: string, boosted: boolean) => {
+      await api.post(`/admin/posts/${id}/boost`, { boosted });
+      await load();
+    };
+
     const createOrg = async (input: CreateOrgInput) => {
       await api.post("/admin/organizations", input);
       await load();
@@ -280,6 +288,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       getApplication,
       completeRequirement,
       updatePost,
+      boostPost,
       createOrg,
       createUser,
       setUserStatus,

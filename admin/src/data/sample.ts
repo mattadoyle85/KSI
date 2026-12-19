@@ -66,6 +66,7 @@ export type Post = {
   caption: string;
   image: string;
   mediaType?: "image" | "video" | null;
+  boosted?: boolean;
   likes: number;
   comments: number;
   reports: number;

@@ -166,10 +166,12 @@ adminRouter.get(
       id: string; caption: string | null; createdAt: string;
       likes: number; comments: number; author: string | null; handle: string | null;
       reports: number; mediaType: "image" | "video" | null; mediaKey: string | null;
+      boosted: boolean;
     }>(
       `select p.id, p.caption, p.created_at as "createdAt",
               p.like_count as likes, p.comment_count as comments,
               u.name as author, u.handle,
+              (p.boosted_at is not null) as boosted,
               fm.type as "mediaType", fm.storage_key as "mediaKey",
               (select count(*) from reports r
                  where r.target_type = 'post' and r.target_id = p.id and r.status = 'open')::int as reports
@@ -196,8 +198,27 @@ adminRouter.get(
         reports: p.reports,
         imageUrl: p.mediaKey ? mediaUrl(p.mediaKey) : null,
         mediaType: p.mediaType,
+        boosted: p.boosted,
       })),
     });
+  })
+);
+
+// POST /admin/posts/:id/boost — boost (resurface in everyone's feed) or unboost
+// a post. Body { boosted: boolean }, defaulting to true. Boosting stamps
+// boosted_at = now(), so the feed re-sorts the post to the top; unboosting clears
+// it and the post falls back to its original position.
+adminRouter.post(
+  "/admin/posts/:id/boost",
+  asyncHandler(async (req, res) => {
+    const boosted = req.body?.boosted !== false;
+    const r = await query<{ id: string }>(
+      `update posts set boosted_at = case when $2 then now() else null end
+         where id = $1 returning id`,
+      [req.params.id, boosted]
+    );
+    if (!r.rowCount) throw new HttpError(404, "post not found");
+    res.json({ id: r.rows[0].id, boosted });
   })
 );
 

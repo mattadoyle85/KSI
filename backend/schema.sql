@@ -63,7 +63,8 @@ create table posts (
   like_count     int not null default 0,
   comment_count  int not null default 0,
   share_count    int not null default 0,
-  created_at     timestamptz not null default now()
+  created_at     timestamptz not null default now(),
+  boosted_at     timestamptz                      -- set by an admin boost; resurfaces the post in the feed
 );
 create index on posts (author_id, created_at desc);
 
