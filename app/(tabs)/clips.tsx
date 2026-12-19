@@ -178,7 +178,7 @@ export default function Clips() {
   if (!loading && clips.length === 0) {
     return (
       <View className="flex-1 bg-black items-center justify-center px-8 gap-3">
-        <AppIcon name="clips" size={48} color="#1f352a" filled />
+        <AppIcon name="clips" size={48} color="#2A2730" filled />
         <Text className="text-white font-semibold text-lg">No clips yet</Text>
         <Text className="text-muted text-center">Short videos from ministries and givers will show here.</Text>
       </View>

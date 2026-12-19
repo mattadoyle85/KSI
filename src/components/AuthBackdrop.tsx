@@ -1,47 +1,74 @@
 /**
- * Colourful glow backdrop for the auth screens. Liquid-glass only reads as glass
- * when there's something colourful behind it to tint and refract — a flat
- * background makes frosted buttons look like dull pills. This paints a deep base
- * with a few soft radial colour glows (brand mint + gold, plus teal/indigo for
- * that "liquid glass" demo feel) and a gentle dark scrim to keep text legible.
- *
- * Pure react-native-svg so it renders identically on native and web.
+ * Auth background.
+ *  - Default (welcome screen): a nebulous, slowly-moving "aurora" of orange,
+ *    periwinkle and maroon. On web this is the animated CSS `.ksi-aurora` (see
+ *    global.css); on native it falls back to a static maroon + glows.
+ *  - `solid`: a flat fill (login & register use the maroon/oxblood ground).
  */
-import { View } from "react-native";
-import Svg, { Defs, RadialGradient, Stop, Circle } from "react-native-svg";
+import { createElement } from "react";
+import { Platform, View } from "react-native";
+import Svg, { Defs, RadialGradient, Stop, Rect } from "react-native-svg";
+import { colors } from "@/theme/colors";
 
-type Glow = { id: string; color: string; cx: string; cy: string; r: string; opacity: number };
+/** SVG liquid-glass displacement filter referenced by AuthButton's backdrop-filter. */
+const GLASS_FILTER_SVG = `<svg width="0" height="0" style="position:absolute"><filter id="ksi-glass" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"><animate attributeName="baseFrequency" dur="18s" values="0.009 0.013;0.011 0.015;0.009 0.013" repeatCount="indefinite"/></feTurbulence><feGaussianBlur in="n" stdDeviation="1.3" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
 
-const GLOWS: Glow[] = [
-  { id: "g-mint", color: "#34d399", cx: "22%", cy: "20%", r: "45%", opacity: 0.55 },
-  { id: "g-teal", color: "#22d3ee", cx: "84%", cy: "16%", r: "40%", opacity: 0.45 },
-  { id: "g-gold", color: "#e0b63a", cx: "82%", cy: "72%", r: "46%", opacity: 0.5 },
-  { id: "g-indigo", color: "#6366f1", cx: "16%", cy: "84%", r: "48%", opacity: 0.55 },
-];
+export function AuthBackdrop({ solid }: { solid?: string }) {
+  if (solid) {
+    return (
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: solid }}
+      />
+    );
+  }
 
-export function AuthBackdrop() {
+  // Web: animated aurora via CSS classes (global.css), plus the SVG displacement
+  // filter the glass buttons reference in their backdrop-filter (liquid-glass
+  // refraction — the baseFrequency drifts for a slow living ripple).
+  if (Platform.OS === "web") {
+    return createElement(
+      "div",
+      { className: "ksi-aurora", "aria-hidden": true },
+      createElement("div", { className: "ksi-blob ksi-b1", key: "b1" }),
+      createElement("div", { className: "ksi-blob ksi-b2", key: "b2" }),
+      createElement("div", { className: "ksi-blob ksi-b3", key: "b3" }),
+      createElement("div", { className: "ksi-blob ksi-b4", key: "b4" }),
+      createElement("div", { className: "ksi-grain", key: "grain" }),
+      createElement("div", {
+        key: "glassdef",
+        style: { position: "absolute", width: 0, height: 0 },
+        "aria-hidden": true,
+        dangerouslySetInnerHTML: { __html: GLASS_FILTER_SVG },
+      }),
+    );
+  }
+
+  // Native fallback: static maroon ground with soft orange + periwinkle glows.
   return (
     <View
       pointerEvents="none"
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#0a1222" }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.warm.aubergine }}
     >
       <Svg width="100%" height="100%" style={{ position: "absolute" }}>
         <Defs>
-          {GLOWS.map((g) => (
-            <RadialGradient key={g.id} id={g.id} cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={g.color} stopOpacity={g.opacity} />
-              <Stop offset="100%" stopColor={g.color} stopOpacity={0} />
-            </RadialGradient>
-          ))}
+          <RadialGradient id="aur-orange" cx="28%" cy="30%" r="70%">
+            <Stop offset="0%" stopColor={colors.warm.orange} stopOpacity={0.6} />
+            <Stop offset="100%" stopColor={colors.warm.orange} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="aur-blue" cx="82%" cy="22%" r="60%">
+            <Stop offset="0%" stopColor={colors.warm.periwinkle} stopOpacity={0.4} />
+            <Stop offset="100%" stopColor={colors.warm.periwinkle} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="aur-deep" cx="60%" cy="90%" r="70%">
+            <Stop offset="0%" stopColor="#8A1020" stopOpacity={0.8} />
+            <Stop offset="100%" stopColor="#8A1020" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        {GLOWS.map((g) => (
-          <Circle key={g.id} cx={g.cx} cy={g.cy} r={g.r} fill={`url(#${g.id})`} />
-        ))}
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-deep)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-orange)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-blue)" />
       </Svg>
-      {/* Dark scrim so glass edges and text stay crisp over the glows. */}
-      <View
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(6,10,20,0.32)" }}
-      />
     </View>
   );
 }

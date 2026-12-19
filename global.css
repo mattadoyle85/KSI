@@ -11,25 +11,107 @@
  */
 @layer base {
   /* Neutral greyscale surfaces (beui pro palette). Brand green/gold stay in tailwind.config.js. */
+  /* elio palette — warm limestone light theme. */
   :root {
-    --background: 252 252 252; /* #fcfcfc */
-    --foreground: 10 10 10;    /* #0a0a0a */
-    --muted: 107 107 107;      /* #6b6b6b */
-    --border: 236 236 236;     /* #ececec */
-    --card: 244 244 244;       /* #f4f4f4 */
-    /* Accessible text colours — darker on light so brand green/gold meet WCAG AA as text. */
-    --accent-text: 31 122 77;  /* #1f7a4d — darker brand green for links/accents */
+    --background: 250 245 242; /* #FAF5F2 — limestone */
+    --foreground: 26 10 8;     /* #1A0A08 — warm near-black ink */
+    --muted: 122 116 112;      /* #7A7470 — warm grey */
+    --border: 232 224 220;     /* #E8E0DC — warm hairline */
+    --card: 255 255 255;       /* #FFFFFF — lifted card */
+    /* Darkened for WCAG AA as text on the light limestone surface. */
+    --accent-text: 181 55 26;  /* #B5371A — deep orange for links/accents */
     --money: 134 106 0;        /* #866a00 — dark gold for money amounts */
   }
 
+  /* elio palette — near-black dark theme (the brand-forward default). */
   .dark {
-    --background: 21 21 21;     /* #151515 */
-    --foreground: 242 242 242;  /* #f2f2f2 */
-    --muted: 143 143 143;       /* #8f8f8f */
-    --border: 38 38 38;         /* #262626 */
-    --card: 28 28 28;           /* #1c1c1c */
-    /* On dark the bright brand colours already pass AA, so text uses them directly. */
-    --accent-text: 52 211 153; /* #34d399 — brand mint */
+    --background: 10 10 11;     /* #0A0A0B — near-black ground */
+    --foreground: 250 245 242;  /* #FAF5F2 — limestone ink */
+    --muted: 154 150 160;       /* #9A96A0 — secondary text */
+    --border: 42 39 48;         /* #2A2730 — hairline */
+    --card: 22 19 24;           /* #161318 — lifted surface */
+    /* Orange passes AA on the near-black ground, so text uses it directly. */
+    --accent-text: 236 74 35;  /* #EC4A23 — brand orange */
     --money: 224 182 58;       /* #e0b63a — brand gold */
   }
+}
+
+/*
+ * Animated "aurora" background for the welcome screen (web only). Soft, heavily
+ * blurred colour blobs — orange, periwinkle and maroon — drift slowly over a
+ * deep maroon ground for a nebulous, moving glow. Native uses a static fallback
+ * (see AuthBackdrop.tsx). Respects prefers-reduced-motion.
+ */
+.ksi-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #340716;
+}
+.ksi-aurora .ksi-blob {
+  position: absolute;
+  width: 85vmax;
+  height: 85vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+}
+.ksi-aurora .ksi-b1 {
+  background: radial-gradient(circle, #ec4a23 0%, rgba(236, 74, 35, 0) 62%);
+  top: -28%;
+  left: -20%;
+  opacity: 0.75;
+  animation: ksi-float1 19s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b2 {
+  background: radial-gradient(circle, #c2d3f5 0%, rgba(194, 211, 245, 0) 62%);
+  top: 0%;
+  right: -26%;
+  opacity: 0.55;
+  animation: ksi-float2 23s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b3 {
+  background: radial-gradient(circle, #8a1020 0%, rgba(138, 16, 32, 0) 66%);
+  bottom: -30%;
+  left: 8%;
+  opacity: 0.8;
+  animation: ksi-float3 27s ease-in-out infinite alternate;
+}
+.ksi-aurora .ksi-b4 {
+  background: radial-gradient(circle, #ec4a23 0%, rgba(236, 74, 35, 0) 60%);
+  bottom: -22%;
+  right: -8%;
+  opacity: 0.5;
+  animation: ksi-float4 21s ease-in-out infinite alternate;
+}
+@keyframes ksi-float1 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(22vw, 16vh) scale(1.25); }
+}
+@keyframes ksi-float2 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-20vw, 22vh) scale(1.35); }
+}
+@keyframes ksi-float3 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(18vw, -14vh) scale(1.15); }
+}
+@keyframes ksi-float4 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-16vw, -18vh) scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ksi-aurora .ksi-blob { animation: none; }
+}
+
+/* Very light film grain over the aurora — SVG fractal-noise tile, blended soft
+ * so it reads as fine texture rather than static. Web only. */
+.ksi-aurora .ksi-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.14;
+  mix-blend-mode: overlay;
+  background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }

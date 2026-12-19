@@ -7,7 +7,7 @@
  * Both honour the active route and the light/dark theme.
  */
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
@@ -120,12 +120,16 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 12,
         }}
       >
-        <Text
-          style={{ fontFamily: "YoungSerif_400Regular", fontSize: 24, color: tc.foreground, paddingHorizontal: 12, marginBottom: 28 }}
-          numberOfLines={1}
-        >
-          Kingdom Seed
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, marginBottom: 28 }}>
+          <Image
+            source={require("../../assets/icon-ks.png")}
+            style={{ width: 34, height: 34, borderRadius: 9 }}
+            resizeMode="contain"
+          />
+          <Text style={{ fontFamily: "Roslindale_DisplaySemiBold", fontSize: 24, color: tc.foreground }} numberOfLines={1}>
+            Kingdom Seed
+          </Text>
+        </View>
         {ORDER.map((name) => {
           const active = name === activeName;
           return (

@@ -1,51 +1,50 @@
 import { useState } from "react";
-import { View, Text, TextInput, Alert } from "react-native";
+import { View, Text, TextInput } from "react-native";
 import { Link } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
-import { GlassButton } from "@/components/GlassButton";
+import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
 import { authErrorMessage } from "@/lib/authErrors";
 import { colors } from "@/theme/colors";
 
 const inputStyle = {
-  backgroundColor: "rgba(255,255,255,0.1)",
+  backgroundColor: colors.warm.surface,
   borderWidth: 1,
-  borderColor: "rgba(255,255,255,0.22)",
-  borderRadius: 14,
+  borderColor: colors.warm.line,
+  borderRadius: 12,
   paddingHorizontal: 16,
   paddingVertical: 14,
-  color: "#ffffff",
+  color: colors.warm.cream,
   fontSize: 15,
 } as const;
-const PLACEHOLDER = "rgba(255,255,255,0.55)";
+const PLACEHOLDER = colors.warm.muted;
 
 export default function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
   const onSubmit = async () => {
+    setMsg(null);
     if (!env.firebaseEnabled) {
-      Alert.alert(
-        "Accounts aren't available here",
-        "This is the sample demo. Tap “Explore as guest” to look around, or use the full app to create an account."
-      );
+      setMsg("Account creation isn’t available in this demo build. Tap “Explore as guest” instead.");
       return;
     }
     if (!email.trim()) {
-      Alert.alert("Email required", "Enter your email address.");
+      setMsg("Enter your email address.");
       return;
     }
     if (password.length < 6) {
-      Alert.alert("Weak password", "Use at least 6 characters.");
+      setMsg("Use a password of at least 6 characters.");
       return;
     }
     setBusy(true);
     try {
       await firebaseAuth.register(email, password);
     } catch (e: any) {
-      Alert.alert("Could not create account", authErrorMessage(e));
+      setMsg(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -56,7 +55,7 @@ export default function Register() {
       <AuthBackdrop />
       <View className="flex-1 justify-center items-center p-6">
         <View className="w-full max-w-[440px] gap-4">
-          <Text className="font-display text-4xl" style={{ color: colors.gold.light }}>
+          <Text className="font-display text-4xl" style={{ color: colors.warm.periwinkle }}>
             Create account
           </Text>
           <TextInput
@@ -76,10 +75,15 @@ export default function Register() {
             value={password}
             onChangeText={setPassword}
           />
-          <GlassButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
-          <Text className="text-center" style={{ color: "rgba(255,255,255,0.72)" }}>
+          <AuthButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
+          {msg ? (
+            <Text className="text-center text-sm" style={{ color: "#fca5a5" }}>
+              {msg}
+            </Text>
+          ) : null}
+          <Text className="text-center" style={{ color: colors.warm.muted }}>
             Already have an account?{" "}
-            <Link href="/(auth)/login" style={{ color: colors.brand.bright, fontWeight: "600" }}>
+            <Link href="/(auth)/login" style={{ color: colors.warm.blue, fontWeight: "600" }}>
               Sign in
             </Link>
           </Text>

@@ -4,7 +4,7 @@
  * auth guard then swaps to the (auth) flow automatically, so no navigation is
  * needed here.
  */
-import { View, Text, Pressable, ScrollView, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, Alert, Platform } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
@@ -52,11 +52,21 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
   const { signOut, user } = useAuth();
 
-  const confirmSignOut = () =>
+  const confirmSignOut = () => {
+    // react-native-web's Alert.alert with buttons is a no-op (the callbacks
+    // never fire), so on web use the DOM confirm — otherwise the button does
+    // nothing. Native keeps the proper action sheet.
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined" || window.confirm("Sign out? You'll need to sign in again to use your account.")) {
+        signOut();
+      }
+      return;
+    }
     Alert.alert("Sign out", "You'll need to sign in again to use your account.", [
       { text: "Cancel", style: "cancel" },
       { text: "Sign out", style: "destructive", onPress: () => signOut() },
     ]);
+  };
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
