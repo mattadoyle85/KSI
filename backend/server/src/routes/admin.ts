@@ -7,6 +7,7 @@ import { requireAuth, requireAdmin } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
 import { setPasswordForEmail } from "../firebase.js";
+import { startCharityOnboarding } from "../lib/connectOnboarding.js";
 
 export const adminRouter = Router();
 // Gate by path: this router is mounted at the root, so a bare use() would also
@@ -167,17 +168,78 @@ adminRouter.post(
   })
 );
 
-// POST /admin/organizations/:id/approve
+// GET /admin/organizations/:id/application — the submitted application payload
+// (mission, taxId, address, contact, website, orgType, country) + the private
+// registration document key, so a reviewer can judge before approving. Returns
+// the most recent application for the charity.
+adminRouter.get(
+  "/admin/organizations/:id/application",
+  asyncHandler(async (req, res) => {
+    const r = await query<{ id: string; payload: Record<string, unknown>; documentKey: string | null; submittedAt: string }>(
+      `select id, payload, document_key as "documentKey", created_at as "submittedAt"
+         from charity_applications
+        where charity_id = $1
+        order by created_at desc
+        limit 1`,
+      [req.params.id]
+    );
+    if (!r.rowCount) {
+      // Admin-created orgs have no application row; say so cleanly rather than 404.
+      return res.json({ application: null });
+    }
+    res.json({ application: r.rows[0] });
+  })
+);
+
+// POST /admin/organizations/:id/approve — mark the charity approved and, since
+// approval is what unlocks taking money, kick off Stripe Connect: create the
+// connected account (if missing) and mint an onboarding link to hand back so the
+// console can share it with the org. If Stripe is unreachable/misconfigured the
+// approval still succeeds and onboardingUrl is null (the org can retry from its
+// dashboard once Stripe is set up).
 adminRouter.post(
   "/admin/organizations/:id/approve",
   asyncHandler(async (req, res) => {
-    const r = await query(
+    const r = await query<{
+      id: string;
+      name: string;
+      country: string | null;
+      status: string;
+      stripe_account_id: string | null;
+    }>(
       `update charities set status = 'approved', verified_at = coalesce(verified_at, now())
-         where id = $1 returning id, status`,
+         where id = $1
+       returning id, name, country, status, stripe_account_id`,
       [req.params.id]
     );
     if (!r.rowCount) throw new HttpError(404, "charity not found");
-    res.json(r.rows[0]);
+    const charity = r.rows[0]!;
+
+    // Prefill the Stripe account with the contact email from the application.
+    const appEmail = await query<{ email: string | null }>(
+      `select payload->>'email' as email from charity_applications
+        where charity_id = $1 order by created_at desc limit 1`,
+      [charity.id]
+    );
+
+    let onboardingUrl: string | null = null;
+    let stripeAccountId: string | null = charity.stripe_account_id;
+    let onboardingError: string | null = null;
+    try {
+      const result = await startCharityOnboarding(charity, appEmail.rows[0]?.email);
+      onboardingUrl = result.url;
+      stripeAccountId = result.accountId;
+    } catch (e: any) {
+      onboardingError = e?.message ? String(e.message) : "stripe onboarding unavailable";
+    }
+
+    res.json({
+      id: charity.id,
+      status: charity.status,
+      stripeAccountId,
+      onboardingUrl,
+      onboardingError,
+    });
   })
 );
 
