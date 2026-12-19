@@ -44,6 +44,7 @@
     "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "firebase": "^13.4.0",
+    "hls.js": "^1.7.5",
     "lucide-react-native": "^1.88.0",
     "nativewind": "^4.2.7",
     "react": "19.2.3",

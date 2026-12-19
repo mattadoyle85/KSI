@@ -2,7 +2,7 @@ import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
-import { VideoPlayer } from "@/components/VideoPlayer";
+import { LiveVideo } from "./LiveVideo";
 import { useFollow } from "@/features/social/useFollow";
 import { compact, relativeTime } from "@/lib/format";
 import { colors } from "@/theme/colors";
@@ -15,7 +15,7 @@ import type { StreamInfo } from "./types";
  */
 export function StreamVideo({ stream }: { stream: StreamInfo }) {
   if (stream.playbackUrl && stream.status !== "starting") {
-    return <VideoPlayer url={stream.playbackUrl} muted={false} contentFit="cover" style={{ flex: 1 }} />;
+    return <LiveVideo url={stream.playbackUrl} muted={false} contentFit="cover" style={{ flex: 1 }} />;
   }
   const starting = stream.status === "starting";
   return (
