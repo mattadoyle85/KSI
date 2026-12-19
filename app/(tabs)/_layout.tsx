@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
 import { ResponsiveTabBar, WIDE_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
 import { UploadIndicator } from "@/features/create/UploadIndicator";
+import { SaveToast } from "@/features/collections/SaveToastOverlay";
 
 /**
  * Navigation shell: a floating frosted-glass pill on phones, and a vertical left
@@ -79,6 +80,8 @@ export default function TabsLayout() {
     </Tabs>
       {/* Background-upload pill — overlays every tab after you hit Share. */}
       <UploadIndicator />
+      {/* One-tap-save toast ("Saved · Add to collection"). */}
+      <SaveToast />
     </View>
   );
 }

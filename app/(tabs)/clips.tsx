@@ -13,6 +13,7 @@ import { HeartButton } from "@/features/feed/HeartButton";
 import { SaveButton } from "@/features/feed/SaveButton";
 import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
 import { useCollectionsState, postCollectionCount } from "@/features/collections/store";
+import { showSaveToast } from "@/features/collections/saveToast";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useClips } from "@/features/feed/useClips";
 import { useFollow } from "@/features/social/useFollow";
@@ -51,6 +52,11 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
   const [saveSheet, setSaveSheet] = useState(false);
   const collections = useCollectionsState();
   const showSaved = saved || postCollectionCount(collections, item.id) > 0;
+  const onSaveTap = () => {
+    const willSave = !saved;
+    toggleSave();
+    showSaveToast({ saved: willSave, onAddToCollection: () => setSaveSheet(true) });
+  };
 
   const toggleLike = async () => {
     const next = !liked;
@@ -132,7 +138,7 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
                 />
               ),
             },
-            { key: "save", node: <SaveButton saved={showSaved} onPress={() => setSaveSheet(true)} size={30} color="#ffffff" label /> },
+            { key: "save", node: <SaveButton saved={showSaved} onPress={onSaveTap} size={30} color="#ffffff" label /> },
           ]}
         />
       </View>
