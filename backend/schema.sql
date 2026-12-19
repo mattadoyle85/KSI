@@ -267,8 +267,8 @@ create table streams (
   host_id      uuid not null references users(id) on delete cascade,
   title        text not null,
   campaign_id  uuid,                             -- references campaigns(id)
-  status       text not null default 'live'
-                 check (status in ('live','ended')),
+  status       text not null default 'starting'
+                 check (status in ('starting','live','ended')),
   playback_url text,                             -- viewer HLS manifest
   -- Live-video provider wiring (Cloudflare Stream). Null when no provider is
   -- configured (the room then shows the themed placeholder).

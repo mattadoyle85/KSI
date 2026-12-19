@@ -123,6 +123,37 @@ streamsRouter.post(
   })
 );
 
+// POST /streams/:id/live — the host's publisher has connected; flip the stream
+// from 'starting' to 'live' so it becomes discoverable and viewers' rooms update.
+// Host-only and idempotent: calling it on an already-live stream is a no-op OK.
+streamsRouter.post(
+  "/streams/:id/live",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{ status: string }>(
+      `update streams set status = 'live', started_at = now()
+        where id = $1 and host_id = $2 and status = 'starting'
+        returning status`,
+      [req.params.id, req.user!.id]
+    );
+    if (!r.rowCount) {
+      // Either not the host / no such stream, or it's already live or ended.
+      const cur = await query<{ status: string }>(
+        `select status from streams where id = $1 and host_id = $2`,
+        [req.params.id, req.user!.id]
+      );
+      if (!cur.rowCount) throw new HttpError(404, "stream not found for this host");
+      // Already live (or ended): report current state without erroring so a
+      // retry from the client is safe.
+      res.json({ ok: true, status: cur.rows[0].status });
+      return;
+    }
+    // Tell everyone watching the room the broadcast is now live.
+    publish(`stream:${req.params.id}`, { type: "status", status: "live" });
+    res.json({ ok: true, status: "live" });
+  })
+);
+
 // POST /streams/:id/end — the host ends their broadcast.
 streamsRouter.post(
   "/streams/:id/end",
@@ -130,11 +161,13 @@ streamsRouter.post(
   asyncHandler(async (req, res) => {
     const r = await query<{ provider: string | null; provider_uid: string | null }>(
       `update streams set status = 'ended', ended_at = now()
-        where id = $1 and host_id = $2 and status = 'live'
+        where id = $1 and host_id = $2 and status in ('starting','live')
         returning provider, provider_uid`,
       [req.params.id, req.user!.id]
     );
     if (!r.rowCount) throw new HttpError(404, "live stream not found for this host");
+    // Let watching rooms know the broadcast is over.
+    publish(`stream:${req.params.id}`, { type: "status", status: "ended" });
     // Tear down the provider's live input (best-effort — don't fail the request
     // if cleanup errors; the recording/VOD is unaffected).
     const ended = r.rows[0];

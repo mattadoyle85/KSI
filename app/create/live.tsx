@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, Pressable, TextInput, Alert, Modal, ScrollView } from "react-native";
+import { View, Text, Pressable, TextInput, Modal, ScrollView, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
@@ -13,20 +13,47 @@ import type { Campaign } from "@/features/give/types";
 import { canBroadcast, startBroadcast, type StreamIngest, type BroadcastHandle } from "@/features/live/broadcast";
 import { BroadcastPreview } from "@/features/live/BroadcastPreview";
 import { LiveCameraPreview } from "@/features/live/LiveCameraPreview";
+import { Countdown } from "@/features/live/Countdown";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+// How long to wait for the camera/WHIP publisher to connect before giving up,
+// so the broadcaster never hangs forever on "Starting…".
+const CONNECT_TIMEOUT_MS = 15000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+  ]);
+}
+
+/**
+ * Broadcaster phases:
+ *   idle       — composing (title + campaign), not yet live
+ *   countdown  — 3-2-1 overlay before we actually connect
+ *   connecting — creating the stream + connecting the publisher
+ *   live       — broadcasting (or, in the demo build, a local preview)
+ *   error      — connect failed; show a message and let them retry
+ */
+type Phase = "idle" | "countdown" | "connecting" | "live" | "error";
 
 export default function GoLive() {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState("");
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // Broadcaster state once we're actually pushing the camera.
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Local camera preview URL once the native broadcaster is pushing.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const liveRef = useRef<{ streamId: string; handle: BroadcastHandle } | null>(null);
-  const isLive = previewUrl !== null;
+
+  const isLive = phase === "live";
+  const working = phase === "countdown" || phase === "connecting";
+  const setup = phase === "idle" || phase === "error";
+  const hasTitle = title.trim().length > 0;
 
   // Always release the camera + peer connection if we leave this screen.
   useEffect(() => {
@@ -43,57 +70,82 @@ export default function GoLive() {
   const campaigns = env.apiConfigured ? liveList ?? [] : liveList ?? demoList;
   const loadingLive = env.apiConfigured && liveList === null;
 
-  const goLive = async () => {
-    if (!title.trim()) {
-      Alert.alert("Add a title", "Give your stream a title so people know what it's about.");
-      return;
-    }
+  // Tapping "Go live": validate, then run the 3-2-1 countdown. The actual
+  // connect happens when the countdown finishes (see beginBroadcast).
+  const startCountdown = () => {
+    if (!hasTitle || working) return;
+    setErrorMsg(null);
+    setPhase("countdown");
+  };
+
+  // Called by the countdown when it reaches zero: create the stream, connect the
+  // publisher, and flip to live — with a timeout/error path so we never hang.
+  const beginBroadcast = async () => {
+    setPhase("connecting");
+
+    // Demo build (no backend): there's no stream to create, so just show the
+    // local broadcaster view — the full flow still works end-to-end.
     if (!env.apiConfigured) {
-      Alert.alert("Go live (demo)", "In a real build this starts the broadcast via your streaming + realtime backend.", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      setPhase("live");
       return;
     }
-    setBusy(true);
+
+    let createdId: string | null = null;
     try {
       // Only forward a real backend campaign id; sample ids stay local.
       const campaignId = campaign && isUuid(campaign.id) ? campaign.id : null;
-      const s = await api.post<{ id: string; ingest?: StreamIngest }>("/streams", { title: title.trim(), campaignId });
+      const s = await api.post<{ id: string; ingest?: StreamIngest }>("/streams", {
+        title: title.trim(),
+        campaignId,
+      });
+      createdId = s.id;
 
-      // If the backend provisioned a live input and this build can publish, start
-      // pushing the camera and switch this screen into broadcaster mode.
+      // If the backend provisioned a live input and this build can publish, push
+      // the camera, then mark the stream live and stay here as the broadcaster.
       if (s.ingest && canBroadcast) {
-        const handle = await startBroadcast(s.ingest);
-        if (handle) {
-          liveRef.current = { streamId: s.id, handle };
-          setPreviewUrl(handle.previewUrl);
-          setBusy(false);
-          return; // stay here as the broadcaster — see endLive()
-        }
+        const handle = await withTimeout(startBroadcast(s.ingest), CONNECT_TIMEOUT_MS);
+        if (!handle) throw new Error("camera");
+        liveRef.current = { streamId: s.id, handle };
+        setPreviewUrl(handle.previewUrl);
+        // Publisher is connected → flip starting → live (best-effort; viewers'
+        // rooms get a realtime status push from the backend).
+        await api.post(`/streams/${s.id}/live`, {}).catch(() => {});
+        setPhase("live");
+        return;
       }
 
-      // No publisher (web/demo build) or the camera failed to start: the room,
-      // chat and giving still work, so be honest and hand off to the room.
-      Alert.alert(
-        s.ingest ? "Couldn't start the camera" : "Stream created",
-        s.ingest
-          ? "We couldn't start your camera here. Your room, chat and giving are live — try again from a supported device."
-          : "Live video publishing from the phone is coming in the device build — your room, chat and giving are live now.",
-        [{ text: "Enter room", onPress: () => router.replace(`/live/${s.id}`) }]
+      // No publisher on this build (web): video can't be pushed here, but the
+      // room, chat and giving are real — flip it live so it's discoverable and
+      // hand off to the room.
+      await api.post(`/streams/${s.id}/live`, {}).catch(() => {});
+      router.replace(`/live/${s.id}`);
+    } catch (e) {
+      // Clean up anything half-created so no stream is left stuck "starting".
+      const live = liveRef.current;
+      liveRef.current = null;
+      setPreviewUrl(null);
+      if (live) await live.handle.stop().catch(() => {});
+      if (createdId) await api.post(`/streams/${createdId}/end`, {}).catch(() => {});
+      setErrorMsg(
+        e instanceof Error && e.message === "camera"
+          ? "We couldn't start your camera. Check camera and mic permissions, then try again."
+          : e instanceof Error && e.message === "timeout"
+            ? "Couldn't connect to the live server in time. Check your connection and try again."
+            : "Something went wrong going live. Please try again."
       );
-    } catch {
-      setBusy(false);
-      Alert.alert("Couldn't go live", "Something went wrong starting your stream. Please try again.");
+      setPhase("error");
     }
   };
 
   const endLive = async () => {
     const live = liveRef.current;
-    if (!live) return;
     liveRef.current = null;
     setPreviewUrl(null);
-    await live.handle.stop().catch(() => {});
-    await api.post(`/streams/${live.streamId}/end`, {}).catch(() => {});
+    setPhase("idle");
+    if (live) {
+      await live.handle.stop().catch(() => {});
+      await api.post(`/streams/${live.streamId}/end`, {}).catch(() => {});
+    }
     router.back();
   };
 
@@ -111,15 +163,27 @@ export default function GoLive() {
       </View>
 
       {/* Web: open the camera immediately via getUserMedia (native renders null
-          and uses BroadcastPreview below). Released when we go live or leave. */}
+          and uses BroadcastPreview below). Held while the native broadcaster
+          preview isn't up; released when we leave. */}
       <View className="absolute inset-0">
-        <LiveCameraPreview active={!isLive} />
+        <LiveCameraPreview active={previewUrl === null} />
       </View>
 
       {/* Live local camera (native broadcaster) covers everything once up */}
       <View className="absolute inset-0">
         <BroadcastPreview url={previewUrl} />
       </View>
+
+      {/* 3-2-1 countdown before we actually connect */}
+      {phase === "countdown" && <Countdown from={3} onDone={beginBroadcast} />}
+
+      {/* Connecting spinner (brief, after the countdown while the publisher links up) */}
+      {phase === "connecting" && (
+        <View className="absolute inset-0 items-center justify-center bg-black/40" pointerEvents="none">
+          <ActivityIndicator color="#ffffff" />
+          <Text className="text-white/80 mt-3 font-medium">Connecting…</Text>
+        </View>
+      )}
 
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
@@ -136,12 +200,12 @@ export default function GoLive() {
       {/* Bottom setup */}
       <View className="flex-1" />
       <View className="px-4 gap-3" style={{ paddingBottom: insets.bottom + 16 }}>
-        {!isLive && (
+        {setup && (
           <View className="items-center pb-1">
             <CreateModeSwitcher active="live" onDark />
           </View>
         )}
-        {!isLive && (
+        {setup && (
           <>
             <View className="bg-foreground/10 border border-white/15 rounded-2xl px-4 h-12 justify-center">
               <TextInput
@@ -150,6 +214,8 @@ export default function GoLive() {
                 placeholderTextColor="rgba(255,255,255,0.5)"
                 value={title}
                 onChangeText={setTitle}
+                returnKeyType="done"
+                onSubmitEditing={startCountdown}
               />
             </View>
 
@@ -169,14 +235,32 @@ export default function GoLive() {
           </>
         )}
 
+        {phase === "error" && errorMsg && (
+          <View className="bg-danger/20 border border-danger/40 rounded-2xl px-4 py-3">
+            <Text className="text-white text-sm">{errorMsg}</Text>
+          </View>
+        )}
+
+        {isLive && !env.apiConfigured && (
+          <Text className="text-white/60 text-xs text-center">
+            {"Demo mode — your stream isn't being published."}
+          </Text>
+        )}
+
         <Pressable
           className="rounded-full py-4 items-center"
-          style={{ backgroundColor: isLive ? "#e5484d" : colors.brand.bright, opacity: busy ? 0.6 : 1 }}
-          disabled={busy}
-          onPress={isLive ? endLive : goLive}
+          style={{
+            backgroundColor: isLive ? "#e5484d" : colors.brand.bright,
+            opacity: isLive ? 1 : working || !hasTitle ? 0.5 : 1,
+          }}
+          disabled={isLive ? false : working || !hasTitle}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isLive ? false : working || !hasTitle }}
+          accessibilityLabel={isLive ? "End live" : "Go live"}
+          onPress={isLive ? endLive : startCountdown}
         >
           <Text className="font-bold text-base" style={{ color: isLive ? "#ffffff" : colors.brand.deep }}>
-            {isLive ? "End live" : busy ? "Starting…" : "Go live"}
+            {isLive ? "End live" : working ? "Starting…" : "Go live"}
           </Text>
         </Pressable>
       </View>

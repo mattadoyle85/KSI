@@ -27,6 +27,15 @@ async function main() {
   // Idempotent backfills for columns added after the initial schema. Safe to run
   // every deploy, whether the DB is fresh or already migrated.
   await pool.query(`alter table users add column if not exists stripe_customer_id text`);
+
+  // Streams gained a 'starting' status (a stream is created when the host opens
+  // the composer and only flips to 'live' once the publisher is connected). Widen
+  // the check constraint and move the default. Idempotent across redeploys.
+  await pool.query(`alter table streams alter column status set default 'starting'`);
+  await pool.query(`alter table streams drop constraint if exists streams_status_check`);
+  await pool.query(
+    `alter table streams add constraint streams_status_check check (status in ('starting','live','ended'))`
+  );
 }
 
 main()

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { api, loadErrorOf, type LoadError } from "@/lib/api";
+import { subscribe } from "@/lib/realtime";
 import { env } from "@/lib/env";
 import type { Author } from "@/features/feed/types";
 import type { StreamInfo } from "./types";
@@ -39,6 +40,9 @@ export function useStream(streamId: string) {
   const [stream, setStream] = useState<StreamInfo | null>(() => (env.sampleContent ? sampleStream(streamId) : null));
   const [loading, setLoading] = useState(env.apiConfigured);
   const [error, setError] = useState<LoadError | null>(null);
+  // Bumped to re-fetch when the backend signals the stream went live (so a room
+  // opened while the host was still "starting" picks up the playback URL).
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +64,18 @@ export function useStream(streamId: string) {
     return () => {
       active = false;
     };
+  }, [streamId, reload]);
+
+  // Follow live status pushes on the room channel: refetch when it goes live
+  // (to get the now-available playback URL), and reflect an "ended" immediately.
+  useEffect(() => {
+    if (!env.apiConfigured) return;
+    const unsub = subscribe(`stream:${streamId}`, (frame) => {
+      if (frame.type !== "status") return;
+      if (frame.status === "live") setReload((n) => n + 1);
+      else if (frame.status === "ended") setStream((prev) => (prev ? { ...prev, status: "ended" } : prev));
+    });
+    return unsub;
   }, [streamId]);
 
   return { stream, loading, error };

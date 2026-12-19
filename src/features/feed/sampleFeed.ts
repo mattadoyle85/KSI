@@ -11,6 +11,9 @@ const authors = {
   daniel: { id: "u3", name: "Daniel Okafor", handle: "danielo" },
   wells: { id: "u4", name: "Living Wells", handle: "livingwells", verified: true },
   ruth: { id: "u5", name: "Ruth Bennett", handle: "ruthb" },
+  mary: { id: "u7", name: "Mary A.", handle: "marya" },
+  josiah: { id: "u8", name: "Josiah", handle: "josiah_k" },
+  esther: { id: "u9", name: "Esther N.", handle: "esthern" },
 };
 
 export const sampleStories: Story[] = [
@@ -50,27 +53,37 @@ export const sampleFeed: FeedItem[] = [
     commentCount: 73,
     shareCount: 212,
     prayed: true,
+    likedBy: [authors.mary, authors.josiah, authors.grace],
   },
   {
     kind: "post",
     id: "f3",
     author: authors.grace,
+    // Square image → actions laid out along the bottom (classic IG photo post).
+    mediaWidth: 1080,
+    mediaHeight: 1080,
     createdAt: new Date(Date.now() - 4 * 3600_000).toISOString(),
     caption:
       "Grateful for this community. Please keep my family in your prayers this week. 💛",
     prayerCount: 127,
     commentCount: 34,
     shareCount: 8,
+    likedBy: [authors.ruth, authors.wells, authors.esther],
   },
   {
     kind: "post",
     id: "f4",
     author: authors.daniel,
+    // Portrait video → actions stack down the right side, Reels-style.
+    mediaType: "video",
+    mediaWidth: 1080,
+    mediaHeight: 1920,
     createdAt: new Date(Date.now() - 9 * 3600_000).toISOString(),
     caption: "Baptism Sunday. What a day of new beginnings! ✝️",
     prayerCount: 489,
     commentCount: 58,
     shareCount: 19,
     prayed: true,
+    likedBy: [authors.hope, authors.mary, authors.josiah, authors.esther],
   },
 ];
