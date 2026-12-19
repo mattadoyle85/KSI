@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, X, AlertTriangle, Loader2, Megaphone } from "lucide-react";
+import { Plus, X, AlertTriangle, Loader2, Megaphone, Check, Pencil } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Badge, money } from "@/components/ui/bits";
 import { useAdminData } from "@/data/store";
@@ -19,6 +19,7 @@ function pct(raised: number, goal: number) {
 export function CampaignsPage() {
   const { campaigns, organizations } = useAdminData();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Campaign | null>(null);
 
   const columns = useMemo<TableColumn<Campaign>[]>(
     () => [
@@ -79,10 +80,139 @@ export function CampaignsPage() {
         columns={columns}
         getRowId={(c) => c.id}
         height={560}
+        onRowClick={(c) => setEditing(c)}
         emptyState="No campaigns yet. Create one, or seed the backend."
       />
 
       {creating ? <NewCampaignModal onClose={() => setCreating(false)} /> : null}
+      {editing ? <EditCampaignModal campaign={editing} onClose={() => setEditing(null)} /> : null}
+    </div>
+  );
+}
+
+function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+  const { updateCampaign } = useAdminData();
+  const [title, setTitle] = useState(campaign.title);
+  const [goal, setGoal] = useState(String(campaign.goalCents / 100));
+  const [raised, setRaised] = useState(String(campaign.raisedCents / 100));
+  const [currency, setCurrency] = useState(campaign.currency || "USD");
+  const [status, setStatus] = useState<string>(campaign.status);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    const goalNum = Number(goal);
+    const raisedNum = Number(raised);
+    if (!title.trim()) return setError("Give the campaign a title.");
+    if (!Number.isFinite(goalNum) || goalNum <= 0) return setError("Enter a goal amount greater than 0.");
+    if (!Number.isFinite(raisedNum) || raisedNum < 0) return setError("Raised must be 0 or more.");
+    setBusy(true);
+    setError(null);
+    try {
+      await updateCampaign(campaign.id, {
+        title: title.trim(),
+        goalCents: Math.round(goalNum * 100),
+        raisedCents: Math.round(raisedNum * 100),
+        currency,
+        status,
+      });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update the campaign.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button aria-label="Close" className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl">
+        <div className="mb-1 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Pencil className="size-5 text-primary" />
+            <h2 className="text-lg font-semibold">Edit campaign</h2>
+          </div>
+          <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted">
+            <X className="size-5" />
+          </button>
+        </div>
+        <p className="mb-4 text-xs text-muted-foreground">{campaign.charityName}</p>
+
+        <div className="flex flex-col gap-3">
+          <Field label="Title">
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+            />
+          </Field>
+          <div className="flex gap-3">
+            <Field label="Goal" className="flex-1">
+              <input
+                type="number"
+                min={1}
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+              />
+            </Field>
+            <Field label="Currency" className="w-28">
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+              >
+                {["USD", "GBP", "EUR"].map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Already raised">
+            <input
+              type="number"
+              min={0}
+              value={raised}
+              onChange={(e) => setRaised(e.target.value)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+            />
+            <span className="mt-1 block text-[11px] text-muted-foreground">
+              Set a starting amount already achieved. Live donations add on top of this.
+            </span>
+          </Field>
+          <Field label="Status">
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+            >
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+              <option value="ended">Ended</option>
+            </select>
+          </Field>
+
+          {error ? (
+            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <AlertTriangle className="size-4 shrink-0" /> {error}
+            </div>
+          ) : null}
+
+          <div className="mt-1 flex justify-end gap-2">
+            <button onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
+              Cancel
+            </button>
+            <button
+              onClick={() => void submit()}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Save changes
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

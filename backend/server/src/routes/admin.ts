@@ -278,6 +278,64 @@ adminRouter.post(
   })
 );
 
+// POST /admin/campaigns/:id — edit a campaign: change the goal, pre-set how much
+// has already been raised (a baseline that donations add to), rename, update the
+// story, currency or status. Only the fields provided in the body are changed.
+adminRouter.post(
+  "/admin/campaigns/:id",
+  asyncHandler(async (req, res) => {
+    const b = req.body ?? {};
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    let i = 1;
+    if (b.title !== undefined) {
+      const t = String(b.title).trim();
+      if (!t) throw new HttpError(400, "title can't be empty");
+      sets.push(`title = $${i++}`);
+      vals.push(t);
+    }
+    if (b.story !== undefined) {
+      sets.push(`story = $${i++}`);
+      vals.push(b.story ? String(b.story) : null);
+    }
+    if (b.goalCents !== undefined) {
+      const g = Number(b.goalCents);
+      if (!Number.isFinite(g) || g <= 0) throw new HttpError(400, "goalCents must be a positive number");
+      sets.push(`goal_cents = $${i++}`);
+      vals.push(Math.round(g));
+    }
+    if (b.raisedCents !== undefined) {
+      const rc = Number(b.raisedCents);
+      if (!Number.isFinite(rc) || rc < 0) throw new HttpError(400, "raisedCents must be 0 or more");
+      sets.push(`raised_cents = $${i++}`);
+      vals.push(Math.round(rc));
+    }
+    if (b.currency !== undefined) {
+      sets.push(`currency = $${i++}`);
+      vals.push(String(b.currency));
+    }
+    if (b.status !== undefined) {
+      const s = String(b.status);
+      if (!["active", "paused", "ended"].includes(s)) {
+        throw new HttpError(400, "status must be active, paused or ended");
+      }
+      sets.push(`status = $${i++}`);
+      vals.push(s);
+    }
+    if (!sets.length) throw new HttpError(400, "nothing to update");
+    vals.push(req.params.id);
+    const r = await query(
+      `update campaigns set ${sets.join(", ")} where id = $${i}
+       returning id, charity_id as "charityId", title,
+                 goal_cents as "goalCents", raised_cents as "raisedCents",
+                 currency, status, created_at as "createdAt"`,
+      vals
+    );
+    if (!r.rowCount) throw new HttpError(404, "campaign not found");
+    res.json(r.rows[0]);
+  })
+);
+
 // GET /admin/organizations/:id/application — the submitted application payload
 // (mission, taxId, address, contact, website, orgType, country) + the private
 // registration document key, so a reviewer can judge before approving. Returns

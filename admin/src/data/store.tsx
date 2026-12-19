@@ -111,6 +111,9 @@ export type CreateUserInput = { email: string; password: string; name: string; r
 export type CreateCampaignInput = {
   charityId: string; title: string; goalCents: number; currency?: string; story?: string;
 };
+export type UpdateCampaignInput = {
+  title?: string; story?: string; goalCents?: number; raisedCents?: number; currency?: string; status?: string;
+};
 
 // What POST /admin/organizations/:id/approve returns: the new status plus the
 // Stripe Connect onboarding link the backend minted (null if Stripe was
@@ -156,6 +159,7 @@ type AdminData = {
   createUser: (input: CreateUserInput) => Promise<void>;
   setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
+  updateCampaign: (id: string, patch: UpdateCampaignInput) => Promise<void>;
 };
 
 const Ctx = createContext<AdminData | null>(null);
@@ -248,6 +252,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const updateCampaign = async (id: string, patch: UpdateCampaignInput) => {
+      await api.post(`/admin/campaigns/${id}`, patch);
+      await load();
+    };
+
     const empty =
       loaded && !error && users.length === 0 && organizations.length === 0 && campaigns.length === 0 && posts.length === 0;
 
@@ -275,6 +284,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createUser,
       setUserStatus,
       createCampaign,
+      updateCampaign,
     };
   }, [users, organizations, campaigns, posts, loading, error, refreshing, loaded, load]);
 
