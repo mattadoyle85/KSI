@@ -1,0 +1,15 @@
+[
+  {
+    "origin": [
+      "https://mattadoyle85.github.io",
+      "https://ksi-app-6ed14.web.app",
+      "https://ksi-app-6ed14.firebaseapp.com",
+      "http://localhost:8081",
+      "http://localhost:19006",
+      "http://localhost:5173"
+    ],
+    "method": ["GET", "HEAD", "PUT"],
+    "responseHeader": ["Content-Type"],
+    "maxAgeSeconds": 3600
+  }
+]
