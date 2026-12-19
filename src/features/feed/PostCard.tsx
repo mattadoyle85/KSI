@@ -265,6 +265,14 @@ export function PostCard({ item }: { item: FeedItem }) {
   }, [fullH, collapsedH, commentsOpen]);
   const mediaStyle = useAnimatedStyle(() => ({ height: mediaH.value || fullH || 1 }));
 
+  // On tall posts the vertical rail would overflow the shrunken media, so fade it
+  // out while comments are open (the inline composer stands in for those controls).
+  const railOpacity = useSharedValue(1);
+  useEffect(() => {
+    railOpacity.value = withTiming(commentsOpen ? 0 : 1, { duration: 180 });
+  }, [commentsOpen, railOpacity]);
+  const railStyle = useAnimatedStyle(() => ({ opacity: railOpacity.value }));
+
   const openComments = () => setCommentsOpen((v) => !v);
   const viewAllComments = () => router.push(`/comments/${item.id}`);
 
@@ -380,7 +388,7 @@ export function PostCard({ item }: { item: FeedItem }) {
 
         {/* Tall / portrait → Reels-style vertical action rail over the media. */}
         {isTall ? (
-          <View pointerEvents="box-none" style={{ position: "absolute", right: 10, bottom: 14 }}>
+          <Animated.View pointerEvents={commentsOpen ? "none" : "box-none"} style={[{ position: "absolute", right: 10, bottom: 14 }, railStyle]}>
             <ActionRail
               actions={[
                 ...(showGive
@@ -392,7 +400,7 @@ export function PostCard({ item }: { item: FeedItem }) {
                 { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} color="#fff" /> },
               ]}
             />
-          </View>
+          </Animated.View>
         ) : null}
       </Animated.View>
 
@@ -440,10 +448,10 @@ export function PostCard({ item }: { item: FeedItem }) {
             ) : null}
           </View>
         ) : null}
-        {!commentsOpen && item.commentCount > 0 ? (
-          <Pressable onPress={openComments}>
+        {item.commentCount > 0 ? (
+          <Pressable onPress={openComments} accessibilityRole="button" accessibilityState={{ expanded: commentsOpen }}>
             <Text className="text-sm text-muted mt-0.5">
-              View all {compact(item.commentCount)} comments
+              {commentsOpen ? "Hide comments" : `View all ${compact(item.commentCount)} comments`}
             </Text>
           </Pressable>
         ) : null}
