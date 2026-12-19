@@ -75,7 +75,7 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
   const inner = (
     <>
       {videoUrl ? (
-        <VideoPlayer url={videoUrl} poster={uri} muted={muted} style={{ width: "100%", height: "100%" }} />
+        <VideoPlayer url={videoUrl} poster={(item.kind === "post" ? item.thumbnailUrl : undefined) ?? uri} muted={muted} style={{ width: "100%", height: "100%" }} />
       ) : images ? (
         <ScrollView
           horizontal
@@ -147,9 +147,11 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
     </>
   );
 
+  // Mute sits top-right of the media, clear of the bottom-right Reels action
+  // rail (the LIVE badge is top-left) — Instagram/Reels convention.
   const muteBtn = isVideoish ? (
     <Pressable
-      className="absolute bottom-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
+      className="absolute top-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
       onPress={() => setMuted((m) => !m)}
       accessibilityRole="button"
       accessibilityLabel={muted ? "Unmute" : "Mute"}
