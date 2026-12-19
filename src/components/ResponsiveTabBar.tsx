@@ -1,14 +1,17 @@
 /**
  * Responsive navigation (custom tab bar).
- * - Narrow (phones / small web): a floating frosted-glass **pill** at the bottom.
+ * - Narrow (phones / small web): a floating "liquid glass" **pill** at the
+ *   bottom — a translucent elio tint over a blurred, refracted backdrop so the
+ *   feed warps underneath it as it scrolls (iOS dock feel).
  * - Wide (desktop web ≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
  *   labels), Instagram-web style. The tab screens pad their content by
  *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
- * Both honour the active route and the light/dark theme.
+ * Both honour the active route (brand orange) and the light/dark theme.
  */
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
@@ -16,35 +19,47 @@ import { Avatar } from "@/components/Avatar";
 import { CreateSheet } from "@/components/CreateSheet";
 import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
+import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 
 export const WIDE_BREAKPOINT = 1000;
 export const RAIL_WIDTH = 240;
 
+/** Brand orange for the active tab (the palette's designated active-tab colour). */
+const ACTIVE = colors.brand.bright; // #F2623C
+
 /**
  * Web-only "liquid glass": an SVG displacement filter that refracts (warps) the
- * content behind the nav pill, applied via backdrop-filter, plus saturation so
- * colours bleed through. Injected once. Where backdrop url() filters aren't
- * supported (e.g. some Safari builds) it degrades to the blur+saturate glass.
+ * content behind the nav pill, applied via backdrop-filter, plus a deep blur,
+ * saturation and a lift in brightness so the feed bleeds and warps through the
+ * dock as it scrolls. Injected once. Where backdrop url() filters aren't
+ * supported (e.g. some Safari builds) it degrades to the blur+saturate glass,
+ * and under that the translucent tint keeps the bar legible.
  */
 function injectGlassCss() {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
-  if (document.getElementById("ksi-glass-defs")) return;
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("id", "ksi-glass-defs");
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
-  svg.innerHTML = `
-    <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
-      <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
-      <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>`;
-  document.body.appendChild(svg);
-  const style = document.createElement("style");
-  style.id = "ksi-glass-style";
-  style.textContent = `#ksi-nav-glass{backdrop-filter:blur(13px) saturate(185%) brightness(1.05) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(13px) saturate(185%) brightness(1.05)!important;}`;
-  document.head.appendChild(style);
+  if (document.getElementById("ksi-glass-defs")) {
+    // The shared defs (incl. #ksi-glass-warp) already exist (e.g. GlassFill ran
+    // first); only ensure our nav rule is present.
+  } else {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("id", "ksi-glass-defs");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+    svg.innerHTML = `
+      <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
+        <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
+        <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>`;
+    document.body.appendChild(svg);
+  }
+  if (!document.getElementById("ksi-glass-style")) {
+    const style = document.createElement("style");
+    style.id = "ksi-glass-style";
+    style.textContent = `#ksi-nav-glass{backdrop-filter:blur(18px) saturate(190%) brightness(1.06) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(18px) saturate(190%) brightness(1.06)!important;}`;
+    document.head.appendChild(style);
+  }
 }
 injectGlassCss();
 
@@ -71,20 +86,26 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const tc = useThemeColors();
   const { colorScheme } = useColorScheme();
+  const dark = colorScheme === "dark";
   const wide = width >= WIDE_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
   const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
 
-  // The profile tab shows the account's avatar (like Instagram), everything else an icon.
-  // Icons stay as outlines (filling some Lucide glyphs — e.g. Film — turns them
-  // into unreadable solid shapes); the active tab is shown by the highlighted
-  // rounded background behind it, not by filling the glyph.
+  // The profile tab shows the account's avatar (like Instagram), everything else
+  // an icon. Icons stay as outlines (filling some Lucide glyphs — e.g. Film —
+  // turns them into unreadable solid shapes); the active tab reads from the brand
+  // orange glyph + the highlighted rounded background behind it.
   const glyph = (name: string, size: number, active: boolean) =>
     name === "profile" ? (
-      <Avatar author={me} size={size + 4} ring={active ? "gold" : "none"} />
+      <Avatar author={me} size={size + 4} ring={active ? "brand" : "none"} />
     ) : (
-      <AppIcon name={META[name].icon} size={size} color={tc.foreground} strokeWidth={active ? 2.4 : 2} />
+      <AppIcon
+        name={META[name].icon}
+        size={size}
+        color={active ? ACTIVE : tc.foreground}
+        strokeWidth={active ? 2.5 : 2}
+      />
     );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -146,11 +167,23 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
                 paddingVertical: 12,
                 paddingHorizontal: 12,
                 borderRadius: 12,
-                backgroundColor: hovered ? tc.foreground + "0d" : "transparent",
+                backgroundColor: active
+                  ? colors.brand.DEFAULT + "14"
+                  : hovered
+                    ? tc.foreground + "0d"
+                    : "transparent",
               })}
             >
               {glyph(name, 26, active)}
-              <Text style={{ fontSize: 16, color: tc.foreground, fontWeight: active ? "700" : "500" }}>{META[name].label}</Text>
+              <Text
+                style={{
+                  fontSize: 16,
+                  color: active ? ACTIVE : tc.foreground,
+                  fontWeight: active ? "700" : "500",
+                }}
+              >
+                {META[name].label}
+              </Text>
             </Pressable>
           );
         })}
@@ -160,7 +193,11 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
     );
   }
 
-  // Narrow: floating frosted-glass pill.
+  // Narrow: floating "liquid glass" pill. A translucent elio tint (near-black in
+  // dark, limestone in light) over a blurred + refracted backdrop, with a soft
+  // vertical sheen and a top specular edge so it reads as a pane of glass.
+  const navTint = dark ? colors.warm.bg : colors.warm.cream; // #0A0A0B / #FAF5F2
+  const navAlpha = dark ? "5c" : "7a"; // ~36% / ~48% — see-through enough to warp the feed
   return (
     <>
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
@@ -172,19 +209,42 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 8,
           borderRadius: 30,
           overflow: "hidden",
-          // No border line — the glass reads from its own refraction + a soft
-          // specular edge and a lift shadow instead.
+          // No hard border — the glass reads from its own refraction, a soft
+          // specular rim and a lift shadow instead.
           ...Platform.select({
-            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.45), inset 0 -1px 1.5px rgba(0,0,0,0.10), 0 10px 34px rgba(0,0,0,0.20)" },
-            default: { shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
+            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.5), inset 0 -1px 1.5px rgba(0,0,0,0.12), 0 12px 38px rgba(0,0,0,0.24)" },
+            default: { shadowColor: "#000", shadowOpacity: 0.24, shadowRadius: 20, shadowOffset: { width: 0, height: 11 } },
           }),
         }}
       >
         <BlurView
-          tint={colorScheme === "dark" ? "dark" : "light"}
+          tint={dark ? "dark" : "light"}
           intensity={64}
           nativeID="ksi-nav-glass"
-          style={[StyleSheet.absoluteFill, { backgroundColor: tc.background + "40" }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: navTint + navAlpha }]}
+        />
+        {/* Vertical sheen — the curved-glass depth cue over the flat blur. */}
+        <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id="ksi-nav-sheen" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={dark ? 0.14 : 0.5} />
+              <Stop offset="0.5" stopColor="#ffffff" stopOpacity={0} />
+              <Stop offset="1" stopColor="#000000" stopOpacity={dark ? 0.22 : 0.06} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#ksi-nav-sheen)" />
+        </Svg>
+        {/* Crisp top-edge catch-light (native parity with the web inset highlight). */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 12,
+            right: 12,
+            height: 1,
+            backgroundColor: dark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.6)",
+          }}
         />
         {ORDER.map((name) => {
           const active = name === activeName;
@@ -197,7 +257,7 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
                   borderRadius: 22,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: active ? tc.foreground + "1f" : "transparent",
+                  backgroundColor: active ? colors.brand.DEFAULT + "26" : "transparent",
                 }}
               >
                 {glyph(name, 24, active)}
