@@ -14,26 +14,32 @@ import type { StreamInfo } from "./types";
  * live room so the overlays sit on top of it.
  */
 export function StreamVideo({ stream }: { stream: StreamInfo }) {
-  if (stream.playbackUrl) {
+  if (stream.playbackUrl && stream.status !== "starting") {
     return <VideoPlayer url={stream.playbackUrl} muted={false} contentFit="cover" style={{ flex: 1 }} />;
   }
+  const starting = stream.status === "starting";
   return (
     <View className="flex-1 items-center justify-center bg-brand-deep">
       <AppIcon name="live" size={64} color="#2A2730" />
+      {starting ? <Text className="text-white/70 mt-3 font-medium">Starting soon…</Text> : null}
     </View>
   );
 }
 
 /** The top overlay row (LIVE badge, viewers, close) shown over the video. */
 export function StreamStage({ stream, viewers }: { stream: StreamInfo; viewers: number }) {
+  const starting = stream.status === "starting";
   return (
     <>
       {/* Top row: LIVE + viewers + close */}
       <View className="flex-row items-center justify-between px-3">
         <View className="flex-row items-center gap-2">
-          <View className="flex-row items-center bg-danger px-2 py-1 rounded-full gap-1.5">
+          <View
+            className="flex-row items-center px-2 py-1 rounded-full gap-1.5"
+            style={{ backgroundColor: starting ? "rgba(0,0,0,0.55)" : colors.danger }}
+          >
             <View className="w-1.5 h-1.5 rounded-full bg-white" />
-            <Text className="text-white text-[11px] font-bold tracking-wide">LIVE</Text>
+            <Text className="text-white text-[11px] font-bold tracking-wide">{starting ? "STARTING" : "LIVE"}</Text>
           </View>
           <View className="flex-row items-center bg-black/55 px-2 py-1 rounded-full gap-1">
             <AppIcon name="eye" size={13} color="#fff" filled />

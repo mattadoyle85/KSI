@@ -5,11 +5,13 @@ import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StreamStage, StreamHostRow, StreamVideo } from "@/features/live/StreamStage";
 import { LiveChat } from "@/features/live/LiveChat";
+import { FloatingHearts } from "@/features/live/FloatingHearts";
 import { ActionRail } from "@/components/ActionRail";
 import { ShareButton } from "@/components/ShareButton";
 import { HeartButton } from "@/features/feed/HeartButton";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useLiveChat } from "@/features/live/useLiveChat";
+import { useReactions } from "@/features/live/useReactions";
 import { useStream } from "@/features/live/useStream";
 import { env } from "@/lib/env";
 
@@ -26,9 +28,12 @@ export default function LiveRoom() {
   const give = useGiveSwoop();
   const [liked, setLiked] = useState(false);
   const [reactions, setReactions] = useState(env.sampleContent ? 1240 : 0);
+  // Floating hearts: optimistic locally + realtime hop to other viewers.
+  const { hearts, react: sendHeart, remove: removeHeart } = useReactions(streamId);
   const react = () => {
-    setReactions((n) => n + (liked ? -1 : 1));
-    setLiked((v) => !v);
+    setReactions((n) => n + 1);
+    setLiked(true);
+    sendHeart();
   };
 
   if (!stream) {
@@ -71,7 +76,12 @@ export default function LiveRoom() {
         <StreamStage stream={stream} viewers={viewers} />
       </View>
 
-      <View className="flex-1" />
+      {/* Tap the video to send a heart (Instagram-style). Sits above the video
+          but below the action rail + bottom cluster, which paint over it. */}
+      <Pressable className="flex-1" onPress={react} accessibilityRole="button" accessibilityLabel="Send a heart" />
+
+      {/* Floating reaction hearts, rising near the action rail */}
+      <FloatingHearts hearts={hearts} onDone={removeHeart} bottom={insets.bottom + 150} />
 
       {/* Right-side action rail */}
       <View className="absolute right-3" style={{ bottom: insets.bottom + 180 }}>
