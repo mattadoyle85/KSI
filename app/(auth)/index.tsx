@@ -58,13 +58,13 @@ export default function Welcome() {
         }}
       >
         <View style={{ width: "100%", maxWidth: 400, flex: 1 }}>
-          {/* top breathing room */}
-          <View style={{ flex: 1, minHeight: 32 }} />
+          {/* small top gap — keep the logo high on the page */}
+          <View style={{ height: 8 }} />
 
           {/* Logo + tagline, centred */}
-          <View className="items-center" style={{ gap: 18 }}>
+          <View className="items-center" style={{ gap: 14 }}>
             <View className="items-center" style={{ gap: 14 }}>
-              <KsIcon height={64} color={colors.warm.periwinkle} />
+              <KsIcon height={32} color={colors.warm.periwinkle} />
             </View>
             <Text className="font-display text-5xl leading-[52px] text-center" style={{ color: colors.warm.periwinkle }}>
               Where hope streams live.
@@ -75,12 +75,12 @@ export default function Welcome() {
           </View>
 
           {/* Intro video */}
-          <View style={{ marginTop: 24 }}>
+          <View style={{ marginTop: 16 }}>
             <IntroVideoCard />
           </View>
 
           {/* space between the video and the action buttons */}
-          <View style={{ flex: 1, minHeight: 28 }} />
+          <View style={{ flex: 1, minHeight: 16 }} />
 
           {/* Buttons */}
           <View style={{ gap: 12 }}>
