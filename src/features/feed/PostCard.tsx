@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, Alert, StyleSheet, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import Animated, { useSharedValue, useAnimatedStyle, withSequence, withSpring, withTiming, withDelay } from "react-native-reanimated";
@@ -9,6 +9,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { ShareButton } from "@/components/ShareButton";
 import { PostMenuSheet } from "@/components/PostMenuSheet";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { ActionRail, type RailAction } from "@/components/ActionRail";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -19,8 +20,20 @@ import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
 import { HeartButton } from "./HeartButton";
 import { SaveButton } from "./SaveButton";
+import { InlineComments } from "./InlineComments";
+import { ReshareBubbles } from "./ReshareBubbles";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
-import type { FeedItem } from "./types";
+import type { Author, FeedItem } from "./types";
+
+/**
+ * Pick the card layout from the media's aspect ratio (width / height):
+ * portrait / tall (incl. Reels-style video) → actions stack down the right side;
+ * square or landscape → actions sit along the bottom. Ratio ≤ this is "tall".
+ */
+const TALL_MAX_RATIO = 0.85;
+// Keep the displayed media within Instagram's bounds (4:5 portrait … 1.91:1 landscape).
+const MIN_RATIO = 4 / 5;
+const MAX_RATIO = 1.91;
 
 const VERIFIED_BLUE = colors.verified;
 
@@ -30,7 +43,7 @@ const VERIFIED_BLUE = colors.verified;
  * never unlikes) and plays a heart burst. onDoubleLike is omitted for kinds
  * where a single tap navigates (live/campaign).
  */
-function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => void }) {
+function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?: () => void; onRatio?: (ratio: number) => void }) {
   const [muted, setMuted] = useState(true);
   const videoUrl = item.kind === "post" ? item.videoUrl : undefined;
   const uri = item.kind === "post" ? item.imageUrl : item.kind === "live" ? item.thumbnailUrl : undefined;
@@ -73,11 +86,22 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
           }}
         >
           {images.map((u, i) => (
-            <Image key={i} source={{ uri: u }} style={{ width: cw || 1, height: "100%" }} contentFit="cover" />
+            <Image
+              key={i}
+              source={{ uri: u }}
+              style={{ width: cw || 1, height: "100%" }}
+              contentFit="cover"
+              onLoad={i === 0 ? (e) => e.source.height && onRatio?.(e.source.width / e.source.height) : undefined}
+            />
           ))}
         </ScrollView>
       ) : uri ? (
-        <Image source={{ uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+        <Image
+          source={{ uri }}
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+          onLoad={(e) => e.source.height && onRatio?.(e.source.width / e.source.height)}
+        />
       ) : (
         <View className="flex-1 items-center justify-center" style={{ backgroundColor: colorFromId(item.id) + "22" }}>
           <AppIcon name={item.kind === "live" ? "live" : item.kind === "campaign" ? "give" : "comment"} size={56} color={colorFromId(item.id)} />
@@ -150,7 +174,7 @@ function Media({ item, onDoubleLike }: { item: FeedItem; onDoubleLike?: () => vo
   return (
     <Pressable
       className="overflow-hidden bg-brand-deep"
-      style={{ aspectRatio: 4 / 5 }}
+      style={{ flex: 1 }}
       onLayout={(e) => setCw(e.nativeEvent.layout.width)}
       onPress={onDoubleLike ? handleTap : onPress}
     >
@@ -199,8 +223,50 @@ export function PostCard({ item }: { item: FeedItem }) {
   const [deleted, setDeleted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [capExpanded, setCapExpanded] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const campaignId = item.kind === "campaign" ? item.campaignId : undefined;
   const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
+
+  const me: Author = { id: user?.id ?? "me", name: user?.name ?? "You", handle: user?.handle ?? "you", avatarUrl: user?.avatarUrl };
+  const likers = item.likedBy ?? [];
+  const showGive = !!campaignId || env.sampleContent;
+
+  // --- Aspect-ratio-aware layout ---------------------------------------------
+  // Portrait/tall media (incl. video) → actions down the right (Reels-style);
+  // square/landscape → actions along the bottom. Ratio comes from the backing
+  // dimensions when known, otherwise measured from the image's onLoad.
+  const isPost = item.kind === "post";
+  const hasVideo = isPost && !!item.videoUrl;
+  const providedRatio = isPost && item.mediaWidth && item.mediaHeight ? item.mediaWidth / item.mediaHeight : undefined;
+  const [ratio, setRatio] = useState<number | undefined>(providedRatio);
+  const videoish = hasVideo || (isPost && item.mediaType === "video");
+  const effectiveRatio = ratio ?? (videoish ? MIN_RATIO : 1);
+  // Only posts adopt the ratio-driven layout; live/campaign keep their original
+  // portrait frame + bottom actions (their overlays assume the bottom edge).
+  const isTall = isPost && effectiveRatio <= TALL_MAX_RATIO;
+  const displayRatio = isPost ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, effectiveRatio)) : MIN_RATIO;
+
+  // --- Comment push-up: shrink the media so the inline panel has room ---------
+  const [cardW, setCardW] = useState(0);
+  const fullH = cardW > 0 ? Math.round(cardW / displayRatio) : 0;
+  const collapsedH = fullH ? Math.min(fullH, Math.max(170, Math.round(fullH * 0.46))) : 0;
+  const mediaH = useSharedValue(0);
+  const mediaInited = useRef(false);
+  useEffect(() => {
+    if (!fullH) return;
+    const target = commentsOpen ? collapsedH : fullH;
+    if (!mediaInited.current) {
+      mediaH.value = target;
+      mediaInited.current = true;
+    } else {
+      mediaH.value = withTiming(target, { duration: 260 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullH, collapsedH, commentsOpen]);
+  const mediaStyle = useAnimatedStyle(() => ({ height: mediaH.value || fullH || 1 }));
+
+  const openComments = () => setCommentsOpen((v) => !v);
+  const viewAllComments = () => router.push(`/comments/${item.id}`);
 
   const toggleLike = async () => {
     const next = !liked;
@@ -299,26 +365,62 @@ export function PostCard({ item }: { item: FeedItem }) {
         </Pressable>
       </View>
 
-      <Media item={item} onDoubleLike={item.kind === "post" ? likeOnDoubleTap : undefined} />
+      {/* Media — animates its height down when inline comments open, so the
+          post slides up to make room instead of the comments overlaying it. */}
+      <Animated.View
+        onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
+        className="w-full overflow-hidden bg-brand-deep"
+        style={cardW === 0 ? { aspectRatio: displayRatio } : mediaStyle}
+      >
+        <Media
+          item={item}
+          onDoubleLike={item.kind === "post" ? likeOnDoubleTap : undefined}
+          onRatio={item.kind === "post" && providedRatio == null ? setRatio : undefined}
+        />
 
-      {/* Action row: like / comment / share / save ........ Give */}
-      <View className="flex-row items-center px-4 py-3 gap-5">
-        <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
-        <Action icon="comment" onPress={() => router.push(`/comments/${item.id}`)} />
-        <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
-        <SaveButton saved={saved} onPress={toggleSave} />
-        <View className="flex-1" />
-        {campaignId || env.sampleContent ? <Pressable
-          className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
-          onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
-        >
-          <AppIcon name="heart" size={16} color="#0a1410" filled />
-          <Text className="text-brand-deep font-bold">Give</Text>
-        </Pressable> : null}
-      </View>
+        {/* Tall / portrait → Reels-style vertical action rail over the media. */}
+        {isTall ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", right: 10, bottom: 14 }}>
+            <ActionRail
+              actions={[
+                ...(showGive
+                  ? ([{ key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) }] as RailAction[])
+                  : []),
+                { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} vertical color="#fff" /> },
+                { key: "comment", icon: "comment", count: item.commentCount, onPress: openComments },
+                { key: "share", node: <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={28} color="#fff" /> },
+                { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} color="#fff" /> },
+              ]}
+            />
+          </View>
+        ) : null}
+      </Animated.View>
 
-      {/* Caption + comments preview */}
-      <View className="px-4 gap-1">
+      {/* Square / landscape → action row along the bottom … Give */}
+      {!isTall ? (
+        <View className="flex-row items-center px-4 py-3 gap-5">
+          <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
+          <Action icon="comment" onPress={openComments} />
+          <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
+          <SaveButton saved={saved} onPress={toggleSave} />
+          <View className="flex-1" />
+          {showGive ? (
+            <Pressable
+              className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
+              onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
+            >
+              <AppIcon name="heart" size={16} color="#0a1410" filled />
+              <Text className="text-brand-deep font-bold">Give</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View className="pt-3" />
+      )}
+
+      {/* Liked-by cluster + caption + comments preview */}
+      <View className="px-4 gap-1.5">
+        {likers.length ? <ReshareBubbles people={likers} totalLikes={likeCount} /> : null}
         {item.kind === "campaign" ? (
           <Text className="text-[15px]">
             <Text className="font-semibold text-money">{money(item.raised, item.currency)} raised</Text>
@@ -338,14 +440,19 @@ export function PostCard({ item }: { item: FeedItem }) {
             ) : null}
           </View>
         ) : null}
-        {item.commentCount > 0 ? (
-          <Pressable onPress={() => router.push(`/comments/${item.id}`)}>
+        {!commentsOpen && item.commentCount > 0 ? (
+          <Pressable onPress={openComments}>
             <Text className="text-sm text-muted mt-0.5">
               View all {compact(item.commentCount)} comments
             </Text>
           </Pressable>
         ) : null}
       </View>
+
+      {/* Inline comments — pushes the media up (only mounted while open). */}
+      {commentsOpen ? (
+        <InlineComments postId={item.id} me={me} commentCount={item.commentCount} onViewAll={viewAllComments} />
+      ) : null}
 
       <PostMenuSheet
         visible={menuOpen}

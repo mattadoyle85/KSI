@@ -24,6 +24,13 @@ export type FeedItemBase = {
   prayed?: boolean;
   /** whether the current user has bookmarked this */
   saved?: boolean;
+  /**
+   * A sample of the people who liked/reshared this post, newest first — used to
+   * render the Instagram-style overlapping "liked by" avatar cluster. Optional:
+   * when the backend doesn't supply it yet the cluster is simply omitted.
+   * TODO(backend): populate from the like/reshare feed (e.g. GET /posts/:id/likers?limit=3).
+   */
+  likedBy?: Author[];
 };
 
 export type PostItem = FeedItemBase & {
@@ -35,6 +42,14 @@ export type PostItem = FeedItemBase & {
   videoUrl?: string;
   thumbnailUrl?: string;
   mediaStatus?: string;
+  /**
+   * Intrinsic media pixel dimensions, when the backend knows them. The feed uses
+   * these to pick the layout (portrait → Reels-style right rail, square/landscape
+   * → actions along the bottom) without waiting for the image to load. When
+   * absent the ratio is measured from the image's onLoad instead.
+   */
+  mediaWidth?: number;
+  mediaHeight?: number;
 };
 
 export type CampaignItem = FeedItemBase & {
