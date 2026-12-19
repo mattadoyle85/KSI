@@ -57,6 +57,10 @@ function RootNavigator() {
         <Stack.Screen name="vod/[id]" options={{ headerShown: true, title: "Video" }} />
         <Stack.Screen name="p/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="u/[userId]" options={{ headerShown: false }} />
+        <Stack.Screen name="about/index" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="trust/index" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="settings/topics" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="settings/blocked" options={{ animation: "slide_from_right" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

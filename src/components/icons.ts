@@ -26,6 +26,19 @@ import {
   Home,
   Image,
   Link,
+  Lock,
+  LogOut,
+  Download,
+  Info,
+  Menu,
+  ShieldCheck,
+  Droplet,
+  GraduationCap,
+  Stethoscope,
+  Utensils,
+  BookOpen,
+  Church,
+  MapPin,
   Mail,
   MessageCircle,
   MoreHorizontal,
@@ -83,7 +96,20 @@ export type IconName =
   | "sparkles"
   | "crown"
   | "block"
-  | "trash";
+  | "trash"
+  | "menu"
+  | "shield"
+  | "lock"
+  | "logout"
+  | "download"
+  | "info"
+  | "droplet"
+  | "graduation"
+  | "medical"
+  | "food"
+  | "book"
+  | "church"
+  | "pin";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -124,4 +150,17 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   crown: Crown,
   block: Ban,
   trash: Trash2,
+  menu: Menu,
+  shield: ShieldCheck,
+  lock: Lock,
+  logout: LogOut,
+  download: Download,
+  info: Info,
+  droplet: Droplet,
+  graduation: GraduationCap,
+  medical: Stethoscope,
+  food: Utensils,
+  book: BookOpen,
+  church: Church,
+  pin: MapPin,
 };

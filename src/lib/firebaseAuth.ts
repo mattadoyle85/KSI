@@ -7,6 +7,7 @@
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut as fbSignOut,
   type Auth,
 } from "firebase/auth";
@@ -26,6 +27,8 @@ export const firebaseAuth = {
     signInWithEmailAndPassword(need(), email.trim(), password).then(() => {}),
   register: (email: string, password: string) =>
     createUserWithEmailAndPassword(need(), email.trim(), password).then(() => {}),
+  /** Email the user a secure link to set a new password (Settings → Password). */
+  resetPassword: (email: string) => sendPasswordResetEmail(need(), email.trim()).then(() => {}),
   signOut: async () => {
     const auth = getFirebaseAuth();
     if (auth) await fbSignOut(auth);

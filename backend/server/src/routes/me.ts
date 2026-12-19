@@ -1,6 +1,6 @@
 // Current-user + public profile endpoints.
 import { Router } from "express";
-import { query } from "../db.js";
+import { query, tx } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl, keyFromUrl } from "../storage.js";
@@ -17,6 +17,7 @@ type MeRow = {
   bio: string | null;
   avatar_key: string | null;
   interests: string[];
+  notif_prefs: Record<string, boolean> | null;
 };
 
 function serializeMe(u: MeRow, emailVerified?: boolean) {
@@ -30,11 +31,12 @@ function serializeMe(u: MeRow, emailVerified?: boolean) {
     bio: u.bio,
     avatarUrl: u.avatar_key ? mediaUrl(u.avatar_key) : null,
     interests: u.interests ?? [],
+    notifPrefs: u.notif_prefs ?? {},
     ...(emailVerified === undefined ? {} : { emailVerified }),
   };
 }
 
-const ME_COLUMNS = "id, handle, name, email, role, verified, bio, avatar_key, interests";
+const ME_COLUMNS = "id, handle, name, email, role, verified, bio, avatar_key, interests, notif_prefs";
 
 // GET /users/me — the signed-in user (upserted by requireAuth).
 meRouter.get(
@@ -68,6 +70,16 @@ meRouter.patch(
       const key = typeof body.avatarUrl === "string" ? keyFromUrl(body.avatarUrl) : null;
       push("avatar_key =", key);
     }
+    // Notification preferences: a small bag of boolean toggles. Stored as jsonb,
+    // so cast the parameter explicitly (pg won't infer jsonb from a JS object).
+    if (body.notifPrefs && typeof body.notifPrefs === "object" && !Array.isArray(body.notifPrefs)) {
+      const prefs: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(body.notifPrefs as Record<string, unknown>)) {
+        if (typeof v === "boolean") prefs[k] = v;
+      }
+      params.push(JSON.stringify(prefs));
+      sets.push(`notif_prefs = $${params.length}::jsonb`);
+    }
     if (!sets.length) throw new HttpError(400, "nothing to update");
 
     params.push(req.user!.id);
@@ -76,6 +88,84 @@ meRouter.patch(
       params
     );
     res.json(serializeMe(r.rows[0]));
+  })
+);
+
+// GET /users/me/blocks — accounts the caller has blocked (Settings → Privacy →
+// Blocked accounts). Defined before /users/:id so "me" isn't read as an id.
+meRouter.get(
+  "/users/me/blocks",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<{
+      id: string;
+      handle: string;
+      name: string;
+      avatar_key: string | null;
+      verified: boolean;
+    }>(
+      `select u.id, u.handle, u.name, u.avatar_key, u.verified
+         from blocks b join users u on u.id = b.blocked_id
+        where b.blocker_id = $1
+        order by b.created_at desc`,
+      [req.user!.id]
+    );
+    res.json(
+      r.rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        handle: u.handle,
+        avatarUrl: u.avatar_key ? mediaUrl(u.avatar_key) : undefined,
+        verified: u.verified,
+      }))
+    );
+  })
+);
+
+// GET /users/me/export — a JSON copy of the caller's own data (Settings →
+// Privacy → Export my data). Downloaded client-side as a file.
+meRouter.get(
+  "/users/me/export",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const id = req.user!.id;
+    const [me, posts, donations, comments, following, followers, saves] = await Promise.all([
+      query<MeRow>(`select ${ME_COLUMNS}, created_at from users where id = $1`, [id]),
+      query(`select id, caption, visibility, like_count, comment_count, created_at from posts where author_id = $1 order by created_at desc`, [id]),
+      query(`select id, campaign_id, amount_cents, currency, fee_covered, anonymous, message, status, created_at from donations where donor_id = $1 order by created_at desc`, [id]),
+      query(`select id, post_id, body, created_at from comments where author_id = $1 order by created_at desc`, [id]),
+      query(`select followee_id, created_at from follows where follower_id = $1`, [id]),
+      query(`select follower_id, created_at from follows where followee_id = $1`, [id]),
+      query(`select post_id, created_at from saves where user_id = $1`, [id]),
+    ]);
+    if (!me.rowCount) throw new HttpError(404, "user not found");
+    res.setHeader("Content-Disposition", 'attachment; filename="ksi-data-export.json"');
+    res.json({
+      exportedAt: new Date().toISOString(),
+      account: serializeMe(me.rows[0]),
+      posts: posts.rows,
+      donations: donations.rows,
+      comments: comments.rows,
+      following: following.rows,
+      followers: followers.rows,
+      saves: saves.rows,
+    });
+  })
+);
+
+// DELETE /users/me — permanently delete the caller's account and the content
+// that cascades from it (posts, comments, donations keep an anonymized record
+// via on-delete-set-null). Irreversible; the client confirms first and then
+// signs out. Firebase sign-out + record removal are independent, so a client
+// should also delete the Firebase user if it wants the login gone too.
+meRouter.delete(
+  "/users/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await tx(async (client) => {
+      await client.query(`delete from users where id = $1`, [req.user!.id]);
+    });
+    res.json({ ok: true });
   })
 );
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
@@ -117,7 +117,9 @@ function EmptyState({
 export default function Activity() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<"notifications" | "giving">("notifications");
+  // Deep-linkable: /activity?tab=giving opens "My giving" (used by the profile menu).
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<"notifications" | "giving">(params.tab === "giving" ? "giving" : "notifications");
   const { notifications, markAllRead } = useNotifications();
   const gifts = useMyGiving();
 

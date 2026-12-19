@@ -18,6 +18,12 @@ type User = {
   handle?: string;
   avatarUrl?: string;
   bio?: string;
+  role?: string;
+  verified?: boolean;
+  /** Topics the user follows (Settings → Your topics). */
+  interests?: string[];
+  /** Notification toggles (Settings → Notifications). Absent keys default on. */
+  notifPrefs?: Record<string, boolean>;
 } | null;
 
 type AuthContextValue = {
