@@ -51,12 +51,15 @@ export function AuthButton({
   const isGlassy = isTinted || variant === "glass";
 
   // Vivid tinted glass (like the "Flow" reference): the colour reads richly, a
-  // little of the backdrop still shows, and a top sheen + colour glow give depth.
+  // top sheen + colour glow give depth. On web the fill is a touch more
+  // translucent so the aurora refracts through the liquid-glass displacement
+  // filter; native stays more opaque (no backdrop refraction there).
+  const onWeb = Platform.OS === "web";
   const fill =
     variant === "primary"
-      ? rgba(colors.warm.orange, 0.82)
+      ? rgba(colors.warm.orange, onWeb ? 0.55 : 0.82)
       : variant === "blue"
-        ? rgba(colors.warm.blue, 0.78)
+        ? rgba(colors.warm.blue, onWeb ? 0.52 : 0.78)
         : variant === "gold"
           ? colors.gold.DEFAULT
           : variant === "glass"
@@ -96,9 +99,10 @@ export function AuthButton({
             // top-to-bottom glass sheen layered over the tint
             backgroundImage:
               "linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 42%, rgba(255,255,255,0) 100%)",
-            backdropFilter: "blur(12px) saturate(170%)",
-            WebkitBackdropFilter: "blur(12px) saturate(170%)",
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -8px 16px rgba(0,0,0,0.12), 0 8px 22px ${glow}`,
+            // liquid-glass refraction: the aurora is displaced through #ksi-glass
+            backdropFilter: "url(#ksi-glass) blur(6px) saturate(175%)",
+            WebkitBackdropFilter: "url(#ksi-glass) blur(6px) saturate(175%)",
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -10px 20px rgba(0,0,0,0.14), inset 22px -14px 40px rgba(255,255,255,0.1), 0 8px 22px ${glow}`,
           } as unknown as ViewStyle)
       : null;
 

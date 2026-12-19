@@ -10,6 +10,9 @@ import { Platform, View } from "react-native";
 import Svg, { Defs, RadialGradient, Stop, Rect } from "react-native-svg";
 import { colors } from "@/theme/colors";
 
+/** SVG liquid-glass displacement filter referenced by AuthButton's backdrop-filter. */
+const GLASS_FILTER_SVG = `<svg width="0" height="0" style="position:absolute"><filter id="ksi-glass" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"><animate attributeName="baseFrequency" dur="18s" values="0.009 0.013;0.011 0.015;0.009 0.013" repeatCount="indefinite"/></feTurbulence><feGaussianBlur in="n" stdDeviation="1.3" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+
 export function AuthBackdrop({ solid }: { solid?: string }) {
   if (solid) {
     return (
@@ -20,7 +23,9 @@ export function AuthBackdrop({ solid }: { solid?: string }) {
     );
   }
 
-  // Web: animated aurora via CSS classes (global.css).
+  // Web: animated aurora via CSS classes (global.css), plus the SVG displacement
+  // filter the glass buttons reference in their backdrop-filter (liquid-glass
+  // refraction — the baseFrequency drifts for a slow living ripple).
   if (Platform.OS === "web") {
     return createElement(
       "div",
@@ -30,6 +35,12 @@ export function AuthBackdrop({ solid }: { solid?: string }) {
       createElement("div", { className: "ksi-blob ksi-b3", key: "b3" }),
       createElement("div", { className: "ksi-blob ksi-b4", key: "b4" }),
       createElement("div", { className: "ksi-grain", key: "grain" }),
+      createElement("div", {
+        key: "glassdef",
+        style: { position: "absolute", width: 0, height: 0 },
+        "aria-hidden": true,
+        dangerouslySetInnerHTML: { __html: GLASS_FILTER_SVG },
+      }),
     );
   }
 
