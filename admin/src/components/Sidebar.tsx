@@ -14,11 +14,11 @@ const NAV: { key: PageKey; label: string; icon: typeof Users }[] = [
 
 export function Sidebar({ page, onNavigate }: { page: PageKey; onNavigate: (p: PageKey) => void }) {
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card/40 px-3 py-4">
+    <aside className="glass-panel flex w-60 shrink-0 flex-col border-r border-border px-3 py-4">
       <div className="flex items-center gap-2.5 px-2 pb-6">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-gold font-serif text-sm font-bold text-[#0a1410]">KS</span>
+        <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-sm font-bold text-primary-foreground">KS</span>
         <div className="leading-tight">
-          <div className="text-sm font-semibold">Kingdom Seed</div>
+          <div className="font-display text-base">Kingdom Seed</div>
           <div className="text-xs text-muted-foreground">Admin console</div>
         </div>
       </div>

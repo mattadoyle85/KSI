@@ -2,25 +2,65 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Palette matched to beUI Pro (pro.beui.dev/app) dark mode: neutral grays,
-   blue primary (#0276db), teal accent (#00dadb), red danger, green success. */
+/* Roslindale (Deep Type) display kit — local trial cuts shared with the app.
+   NOTE: these are Deep Type *trial* ("Testing") faces — a Deep Type web licence
+   is required before shipping to production. */
+@font-face {
+  font-family: "Roslindale Display";
+  src: url("/fonts/Roslindale-DisplayNarrowSemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roslindale Display";
+  src: url("/fonts/Roslindale-DisplayNarrowBold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roslindale Display";
+  src: url("/fonts/Roslindale-DisplayNarrowBlack.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roslindale Deck";
+  src: url("/fonts/Roslindale-DeckNarrowMedium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roslindale Text";
+  src: url("/fonts/Roslindale-TextRegular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* elio palette (near-black dark theme) — RGB triples, matched to the app's
+   global.css .dark tokens so the console reads as the same brand. Tailwind maps
+   these via rgb(var(--x) / <alpha-value>) (see tailwind.config.js). */
 :root {
-  --background: 0 0% 8%;
-  --foreground: 0 0% 95%;
-  --card: 0 0% 11%;
-  --muted: 0 0% 11%;
-  --muted-foreground: 0 0% 53%;
-  --border: 0 0% 16%;
-  --input: 0 0% 16%;
-  --ring: 208 98% 43%;
-  --primary: 208 98% 43%;
-  --primary-foreground: 0 0% 100%;
-  --destructive: 358 84% 57%;
-  --destructive-foreground: 0 0% 100%;
-  --success: 154 100% 37%;
-  --success-foreground: 143 58% 63%;
-  --accent: 180 100% 43%;
-  --gold: 40 90% 55%;
+  --background: 10 10 11;        /* #0A0A0B near-black ground */
+  --foreground: 250 245 242;    /* #FAF5F2 limestone ink */
+  --card: 22 19 24;             /* #161318 lifted surface */
+  --muted: 30 27 34;            /* #1E1B22 hover/muted surface */
+  --muted-foreground: 154 150 160; /* #9A96A0 secondary text */
+  --border: 42 39 48;           /* #2A2730 hairline */
+  --input: 42 39 48;
+  --ring: 236 74 35;            /* #EC4A23 brand orange */
+  --primary: 236 74 35;         /* #EC4A23 brand orange */
+  --primary-foreground: 255 255 255;
+  --destructive: 211 47 47;     /* #D32F2F */
+  --destructive-foreground: 255 255 255;
+  --success: 34 197 125;        /* #22C57D */
+  --success-foreground: 109 209 160; /* #6DD1A0 */
+  --accent: 200 218 255;        /* #C8DAFF baby blue */
+  --gold: 224 182 58;           /* #E0B63A */
   color-scheme: dark;
 }
 
@@ -31,8 +71,24 @@ body,
 }
 body {
   margin: 0;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: rgb(var(--background));
+  color: rgb(var(--foreground));
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* Frosted glass surface — translucent, blurred, with a hairline edge. Matches
+     the app's glass panels. Falls back to a solid card where backdrop-filter is
+     unsupported. */
+  .glass-panel {
+    background-color: rgb(var(--card) / 0.72);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-panel {
+      background-color: rgb(var(--card));
+    }
+  }
 }

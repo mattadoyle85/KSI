@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, Send, AlertTriangle, CheckCircle2, Circle, Plus, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, X, ChevronRight, CreditCard, Link2, AlertTriangle, CheckCircle2, Circle, Plus, Loader2, FileText } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { useAdminData } from "@/data/store";
+import { useAdminData, type OrgApplication } from "@/data/store";
 import {
   type Organization,
   type OrgStatus,
@@ -38,17 +38,40 @@ function outstanding(o: Organization) {
 }
 
 export function OrganizationsPage() {
-  const { organizations: orgs, updateOrg, completeRequirement } = useAdminData();
+  const { organizations: orgs, updateOrg, completeRequirement, getApplication } = useAdminData();
   const [selId, setSelId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // The Stripe onboarding link the backend mints on approve is one-time; keep it
+  // in memory for the org we just acted on so the drawer can offer it to copy.
+  const [onboarding, setOnboarding] = useState<{ id: string; url: string | null; error: string | null } | null>(null);
   const selected = orgs.find((o) => o.id === selId) ?? null;
 
   const guard = (p: Promise<unknown>) =>
     void p.catch((e) => setError(e instanceof Error ? e.message : "That change could not be saved."));
 
-  const setStatus = (id: string, status: OrgStatus) =>
-    guard(updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" }));
+  const setStatus = async (id: string, status: OrgStatus) => {
+    setError(null);
+    try {
+      const res = await updateOrg(id, { status, stripe: status === "approved" ? "onboarding" : "none" });
+      if (status === "approved" && res) {
+        setOnboarding({ id, url: res.onboardingUrl, error: res.onboardingError });
+        if (res.onboardingError) {
+          setError(`Approved — but the Stripe onboarding link couldn't be created yet: ${res.onboardingError}`);
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That change could not be saved.");
+    }
+  };
+
+  // Re-mint a fresh onboarding link for an already-approved org (approve is idempotent).
+  const generateLink = async (id: string): Promise<string | null> => {
+    const res = await updateOrg(id, { status: "approved" });
+    const url = res?.onboardingUrl ?? null;
+    setOnboarding({ id, url, error: res?.onboardingError ?? null });
+    return url;
+  };
 
   // Transactional (see store.completeRequirement) so concurrent edits don't clobber.
   const markProvided = (id: string, label: string) => guard(completeRequirement(id, label));
@@ -112,10 +135,14 @@ export function OrganizationsPage() {
       {selected ? (
         <OrgDrawer
           org={selected}
-          onClose={() => setSelId(null)}
-          onApprove={() => setStatus(selected.id, "approved")}
-          onReject={() => setStatus(selected.id, "rejected")}
+          onClose={() => { setSelId(null); setOnboarding(null); }}
+          onApprove={() => void setStatus(selected.id, "approved")}
+          onReject={() => void setStatus(selected.id, "rejected")}
           onMarkProvided={(label) => markProvided(selected.id, label)}
+          getApplication={getApplication}
+          onboardingUrl={onboarding && onboarding.id === selected.id ? onboarding.url : null}
+          onboardingError={onboarding && onboarding.id === selected.id ? onboarding.error : null}
+          onGenerateLink={() => generateLink(selected.id)}
         />
       ) : null}
       {creating ? <NewOrgModal onClose={() => setCreating(false)} /> : null}
@@ -238,35 +265,62 @@ function OrgDrawer({
   onApprove,
   onReject,
   onMarkProvided,
+  getApplication,
+  onboardingUrl,
+  onboardingError,
+  onGenerateLink,
 }: {
   org: Organization;
   onClose: () => void;
   onApprove: () => void;
   onReject: () => void;
   onMarkProvided: (label: string) => void;
+  getApplication: (id: string) => Promise<OrgApplication | null>;
+  onboardingUrl: string | null;
+  onboardingError: string | null;
+  onGenerateLink: () => Promise<string | null>;
 }) {
   const [copied, setCopied] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [app, setApp] = useState<OrgApplication | null | undefined>(undefined); // undefined = loading
   const done = org.requirements.filter((r) => r.status === "complete").length;
 
-  const copyLink = async () => {
+  // Load the submitted application for review whenever a different org opens.
+  useEffect(() => {
+    let alive = true;
+    setApp(undefined);
+    getApplication(org.id)
+      .then((a) => { if (alive) setApp(a); })
+      .catch(() => { if (alive) setApp(null); });
+    return () => { alive = false; };
+  }, [org.id, getApplication]);
+
+  const handleCopy = async () => {
+    setLinkBusy(true);
     try {
-      await navigator.clipboard.writeText(`https://connect.stripe.com/setup/c/${org.stripeAccountId ?? "pending"}`);
+      let url = onboardingUrl;
+      if (!url) url = await onGenerateLink(); // idempotent re-approve to mint a fresh one-time link
+      if (url) {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      }
     } catch {
-      /* ignore */
+      /* surfaced via page-level error on approve; copy is best-effort */
+    } finally {
+      setLinkBusy(false);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <button aria-label="Close" className="flex-1 bg-black/50" onClick={onClose} />
-      <aside className="flex h-full w-[460px] max-w-full flex-col overflow-auto border-l border-border bg-background">
+      <aside className="glass-panel flex h-full w-[460px] max-w-full flex-col overflow-auto border-l border-border">
         <div className="flex items-start justify-between border-b border-border p-5">
           <div className="flex items-center gap-3">
             <Avatar name={org.name} size={40} />
             <div>
-              <div className="font-semibold">{org.name}</div>
+              <div className="font-display text-lg">{org.name}</div>
               <div className="text-xs text-muted-foreground">{org.type} · {org.country}</div>
             </div>
           </div>
@@ -276,17 +330,45 @@ function OrgDrawer({
         </div>
 
         <div className="flex flex-col gap-5 p-5">
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            <AlertTriangle className="size-3.5 shrink-0 text-gold" />
-            Charges/payouts reflect the backend. Stripe Connect onboarding (requirements, hosted link) isn’t wired to this console yet.
-          </div>
-
           {org.disabledReason ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <AlertTriangle className="size-4 shrink-0" />
               Payouts paused: {org.disabledReason}
             </div>
           ) : null}
+
+          {/* Submitted application (for review) */}
+          <section>
+            <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+              <FileText className="size-4 text-primary" /> Application
+            </div>
+            {app === undefined ? (
+              <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-4 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Loading application…
+              </div>
+            ) : app === null ? (
+              <div className="rounded-xl border border-border px-3 py-3 text-sm text-muted-foreground">
+                No application on file (created directly in the console).
+              </div>
+            ) : (
+              <div className="divide-y divide-border rounded-xl border border-border px-3">
+                {appRow("Legal name", app.payload.legalName)}
+                {appRow("Type", app.payload.type)}
+                {appRow("Tax ID / reg. no.", app.payload.taxId)}
+                {appRow("Country", app.payload.countryName ?? app.payload.country)}
+                {appRow("Registered address", app.payload.address)}
+                {appRow("Mission", app.payload.mission)}
+                {appRow("Contact email", app.payload.email)}
+                {appRow("Phone", app.payload.phone)}
+                {appRow("Website", app.payload.website)}
+                <Row
+                  label="Registration doc"
+                  value={app.documentKey ? <span className="text-success-foreground">Attached</span> : <span className="text-muted-foreground">Not attached</span>}
+                />
+                <Row label="Submitted" value={<span className="text-xs text-muted-foreground">{new Date(app.submittedAt).toLocaleString()}</span>} />
+              </div>
+            )}
+          </section>
 
           {/* Connect account */}
           <section>
@@ -300,58 +382,78 @@ function OrgDrawer({
               <Row label="Charges enabled" value={org.chargesEnabled ? <span className="text-success-foreground">Yes</span> : "No"} />
               <Row label="Payouts enabled" value={org.payoutsEnabled ? <span className="text-success-foreground">Yes</span> : "No"} />
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Approving an organization creates its Stripe Connect account and an onboarding link. The org finishes onboarding in Stripe; charges turn on automatically once Stripe clears it.
+            </p>
           </section>
 
-          {/* Funding requirements */}
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium">Funding requirements</span>
-              <span className="text-xs text-muted-foreground">{done}/{org.requirements.length} complete</span>
-            </div>
-            <ul className="flex flex-col gap-2">
-              {org.requirements.map((r) => (
-                <li key={r.label} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
-                  {r.status === "complete" ? (
-                    <CheckCircle2 className="size-4 shrink-0 text-success-foreground" />
-                  ) : (
-                    <span className={cn("size-2 shrink-0 rounded-full", r.status === "past_due" ? "bg-destructive" : r.status === "pending" ? "bg-accent" : "bg-gold")} />
-                  )}
-                  <span className="min-w-0 flex-1 truncate text-sm">{r.label}</span>
-                  {r.status === "complete" ? (
-                    <Badge tone={reqTone[r.status]}>{reqLabel[r.status]}</Badge>
-                  ) : (
-                    <button onClick={() => onMarkProvided(r.label)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted">
-                      Mark provided
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
+          {/* Funding requirements (only when the backend supplies them) */}
+          {org.requirements.length > 0 ? (
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-medium">Funding requirements</span>
+                <span className="text-xs text-muted-foreground">{done}/{org.requirements.length} complete</span>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {org.requirements.map((r) => (
+                  <li key={r.label} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                    {r.status === "complete" ? (
+                      <CheckCircle2 className="size-4 shrink-0 text-success-foreground" />
+                    ) : (
+                      <span className={cn("size-2 shrink-0 rounded-full", r.status === "past_due" ? "bg-destructive" : r.status === "pending" ? "bg-accent" : "bg-gold")} />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-sm">{r.label}</span>
+                    {r.status === "complete" ? (
+                      <Badge tone={reqTone[r.status]}>{reqLabel[r.status]}</Badge>
+                    ) : (
+                      <button onClick={() => onMarkProvided(r.label)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted">
+                        Mark provided
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {/* Actions */}
           <section className="flex flex-col gap-2">
             {org.status === "pending" ? (
               <div className="flex gap-2">
                 <button onClick={onApprove} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90">
-                  <Check className="size-4" /> Approve organization
+                  <Check className="size-4" /> Approve &amp; enable Stripe
                 </button>
                 <button onClick={onReject} className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
                   <X className="size-4" /> Reject
                 </button>
               </div>
             ) : null}
-            <div className="flex gap-2">
-              <button onClick={copyLink} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-2.5 text-sm font-medium hover:bg-muted">
-                <Link2 className="size-4" /> {copied ? "Link copied" : "Copy onboarding link"}
-              </button>
-              <button className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-2.5 text-sm font-medium hover:bg-muted">
-                <Send className="size-4" /> Send reminder
-              </button>
-            </div>
+            {org.status === "approved" ? (
+              <>
+                <button
+                  onClick={handleCopy}
+                  disabled={linkBusy}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                >
+                  {linkBusy ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}{" "}
+                  {copied ? "Link copied" : "Copy Stripe onboarding link"}
+                </button>
+                {onboardingError ? (
+                  <p className="text-xs text-destructive">Stripe link unavailable: {onboardingError}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Share this one-time link with the organization to finish Stripe onboarding.</p>
+                )}
+              </>
+            ) : null}
           </section>
         </div>
       </aside>
     </div>
   );
+}
+
+// Render an application field row, skipping blanks.
+function appRow(label: string, value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  return <Row key={label} label={label} value={<span className="max-w-[60%] text-right">{String(value)}</span>} />;
 }
