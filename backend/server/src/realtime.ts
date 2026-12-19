@@ -164,6 +164,11 @@ export function initRealtime(server: HttpServer): WebSocket.Server {
         // Ephemeral (not persisted). Only relay on a channel the client has
         // joined; subscribers localize by userId.
         if (client.channels.has(msg.channel)) publish(msg.channel, { type: "typing", userId });
+      } else if (msg.type === "reaction" && typeof msg.channel === "string") {
+        // Ephemeral live-room reaction (a floating heart). Not persisted — relayed
+        // to everyone in the room the sender has joined. The sender skips its own
+        // echo by userId so it isn't double-counted on top of its optimistic tap.
+        if (client.channels.has(msg.channel)) publish(msg.channel, { type: "reaction", userId });
       } else if (msg.type === "ping") {
         socket.send(JSON.stringify({ type: "pong" }));
       }
