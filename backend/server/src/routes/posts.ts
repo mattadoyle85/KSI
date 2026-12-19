@@ -589,7 +589,13 @@ postsRouter.get(
       [req.user!.id, req.params.id]
     );
     const items = await assemble(r.rows);
-    res.json(items.map((p) => ({ id: p.id, imageUrl: p.imageUrl ?? p.videoUrl ?? null })));
+    res.json(
+      items.map((p) => ({
+        id: p.id,
+        imageUrl: p.imageUrl ?? p.videoUrl ?? null,
+        mediaType: p.videoUrl ? "video" : "image",
+      }))
+    );
   })
 );
 
