@@ -115,7 +115,7 @@ export default function GiveSheet() {
 
         {/* Charity card */}
         <View className="flex-row items-center gap-3 bg-foreground/5 border border-border rounded-2xl p-3">
-          <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={44} />
+          <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={44} shape="square" />
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>

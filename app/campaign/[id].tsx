@@ -50,7 +50,7 @@ export default function CampaignDetail() {
             className="flex-row items-center gap-3"
             onPress={() => router.push(`/u/${c.charity.id}`)}
           >
-            <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={40} />
+            <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={40} shape="square" />
             <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
               {c.charity.name}
             </Text>

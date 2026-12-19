@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList } from "react-native";
+import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList, StyleSheet } from "react-native";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
@@ -14,6 +15,7 @@ import { sampleTiles, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { useCampaigns } from "@/features/give/useCampaigns";
 import { useLiveStreams } from "@/features/live/useStream";
+import { streamPreviewUrl } from "@/features/live/preview";
 import { useCharities } from "@/features/give/useCharities";
 import { useSearch } from "@/features/discover/useSearch";
 import type { IconName } from "@/components/icons";
@@ -88,7 +90,7 @@ function CharitiesList() {
   const { charities: live, loading, error } = useCharities();
   if (!live?.length && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="verified" empty="No charities yet" />;
   const data = live
-    ? live.map((c) => ({ id: c.id, name: c.name, handle: c.id, verified: c.verified, subtitle: c.mission ?? c.country ?? "Verified charity", real: true }))
+    ? live.map((c) => ({ id: c.id, name: c.name, handle: c.id, avatarUrl: c.logoUrl ?? undefined, verified: c.verified, subtitle: c.mission ?? c.country ?? "Verified charity", real: true }))
     : sampleCharities.map((c) => ({ ...c, subtitle: `${compact(c.followers)} followers`, real: false }));
   return (
     <FlatList
@@ -100,7 +102,7 @@ function CharitiesList() {
           className="flex-row items-center gap-3 px-4 py-3"
           onPress={() => router.push(item.real ? `/charity/${item.id}` : `/u/${item.id}`)}
         >
-          <Avatar author={item} size={48} />
+          <Avatar author={item} size={48} shape="square" />
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-foreground" numberOfLines={1}>{item.name}</Text>
@@ -129,8 +131,8 @@ function StreamsGrid() {
   if (!liveStreams?.length && !env.sampleContent) return <NothingHere loading={loading} error={error} icon="live" empty="No one is live right now" />;
   const streams =
     liveStreams && liveStreams.length > 0
-      ? liveStreams.map((s) => ({ id: s.id, title: s.title, host: s.host.name, viewers: s.viewers }))
-      : SAMPLE_STREAMS;
+      ? liveStreams.map((s) => ({ id: s.id, title: s.title, host: s.host.name, viewers: s.viewers, preview: streamPreviewUrl(s.playbackUrl) }))
+      : SAMPLE_STREAMS.map((s) => ({ ...s, preview: undefined as string | undefined }));
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
       <View className="flex-row flex-wrap -m-1">
@@ -138,7 +140,11 @@ function StreamsGrid() {
           <View key={s.id} className="w-1/2 p-1">
             <Pressable className="rounded-xl overflow-hidden" onPress={() => router.push(`/live/${s.id}`)}>
               <View className="aspect-[4/5] items-center justify-center" style={{ backgroundColor: colorFromId(s.id) + "33" }}>
-                <AppIcon name="live" size={32} color={colorFromId(s.id)} />
+                {s.preview ? (
+                  <Image source={{ uri: s.preview }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                ) : (
+                  <AppIcon name="live" size={32} color={colorFromId(s.id)} />
+                )}
                 <View className="absolute top-2 left-2 flex-row items-center bg-danger px-2 py-0.5 rounded-full gap-1">
                   <View className="w-1.5 h-1.5 rounded-full bg-white" />
                   <Text className="text-white text-[10px] font-bold">LIVE</Text>
@@ -191,7 +197,7 @@ function SearchResults({ query }: { query: string }) {
       ) : null}
       {results.charities.map((c) => (
         <Pressable key={c.id} className="flex-row items-center gap-3 px-4 py-2.5" onPress={() => router.push(`/charity/${c.id}`)}>
-          <Avatar author={{ id: c.id, name: c.name, handle: c.id }} size={44} />
+          <Avatar author={{ id: c.id, name: c.name, handle: c.id, avatarUrl: c.logoUrl ?? undefined }} size={44} shape="square" />
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-foreground" numberOfLines={1}>{c.name}</Text>

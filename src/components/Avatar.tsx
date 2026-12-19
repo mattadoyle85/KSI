@@ -1,16 +1,19 @@
 import { View, Text } from "react-native";
 import { Image } from "expo-image";
-import Svg, { Defs, LinearGradient, Stop, Circle } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Stop, Circle, Rect } from "react-native-svg";
 import { colorFromId, initials } from "@/lib/format";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import type { Author } from "@/features/feed/types";
 
 export type AvatarRing = "story" | "seen" | "live" | "brand" | "gold" | "none";
+export type AvatarShape = "circle" | "square";
 
 /**
- * Round avatar. Uses the author's image when present, otherwise a deterministic
- * brand-tinted placeholder with initials. `ring` draws a ring around it:
+ * Avatar. Uses the author's image when present, otherwise a deterministic
+ * brand-tinted placeholder with initials. People are circular; organizations
+ * and charities pass `shape="square"` to render as a rounded-corner square (the
+ * convention for brand/org logos). `ring` draws a ring around it:
  * - "story": Instagram-style gradient ring (unseen stories) — brand gold→green→mint.
  * - "seen":  a flat muted ring (already-watched stories).
  * - "live":  a solid red ring (live broadcasts).
@@ -20,13 +23,18 @@ export function Avatar({
   author,
   size = 44,
   ring,
+  shape = "circle",
 }: {
   author: Author;
   size?: number;
   ring?: AvatarRing;
+  shape?: AvatarShape;
 }) {
   const tc = useThemeColors();
   const hasRing = !!ring && ring !== "none";
+  const square = shape === "square";
+  // Corner radius: a circle is half the dimension; a rounded square uses ~24%.
+  const radiusFor = (dim: number) => (square ? Math.round(dim * 0.24) : dim / 2);
   // Instagram leaves a thin gap between the ring and the photo; the photo
   // shrinks to make room (gap + ring stroke).
   const gap = hasRing ? 6 : 0;
@@ -35,7 +43,7 @@ export function Avatar({
   const body = author.avatarUrl ? (
     <Image
       source={{ uri: author.avatarUrl }}
-      style={{ width: inner, height: inner, borderRadius: inner / 2 }}
+      style={{ width: inner, height: inner, borderRadius: radiusFor(inner) }}
       contentFit="cover"
     />
   ) : (
@@ -43,7 +51,7 @@ export function Avatar({
       style={{
         width: inner,
         height: inner,
-        borderRadius: inner / 2,
+        borderRadius: radiusFor(inner),
         backgroundColor: colorFromId(author.id),
         alignItems: "center",
         justifyContent: "center",
@@ -72,10 +80,23 @@ export function Avatar({
               ))}
             </LinearGradient>
           </Defs>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke="url(#ksi-story-ring)" strokeWidth={stroke} fill="none" />
+          {square ? (
+            <Rect
+              x={stroke / 2}
+              y={stroke / 2}
+              width={size - stroke}
+              height={size - stroke}
+              rx={radiusFor(size)}
+              stroke="url(#ksi-story-ring)"
+              strokeWidth={stroke}
+              fill="none"
+            />
+          ) : (
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke="url(#ksi-story-ring)" strokeWidth={stroke} fill="none" />
+          )}
         </Svg>
         {/* Thin background-coloured gap between ring and photo. */}
-        <View style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: tc.background, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: inner, height: inner, borderRadius: radiusFor(inner), backgroundColor: tc.background, alignItems: "center", justifyContent: "center" }}>
           {body}
         </View>
       </View>
@@ -91,7 +112,7 @@ export function Avatar({
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2,
+        borderRadius: radiusFor(size),
         borderWidth: ring === "seen" ? 1.5 : 2,
         borderColor: ringColor,
         alignItems: "center",
