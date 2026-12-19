@@ -7,6 +7,7 @@ import { UsersPage } from "@/pages/Users";
 import { OrganizationsPage } from "@/pages/Organizations";
 import { CampaignsPage } from "@/pages/Campaigns";
 import { PostsPage } from "@/pages/Posts";
+import { LivePage } from "@/pages/Live";
 import { AdminsPage } from "@/pages/Admins";
 
 function DataBanner() {
@@ -65,6 +66,7 @@ const TITLES: Record<PageKey, { title: string; subtitle: string }> = {
   organizations: { title: "Organizations", subtitle: "Charities and their Stripe Connect status" },
   campaigns: { title: "Campaigns", subtitle: "Fundraising campaigns across organizations" },
   posts: { title: "Posts", subtitle: "Review and moderate reported content" },
+  streams: { title: "Live", subtitle: "Live streams happening now" },
   admins: { title: "Admins", subtitle: "Who can access this console" },
 };
 
@@ -98,6 +100,7 @@ export default function App() {
           {page === "organizations" && <OrganizationsPage />}
           {page === "campaigns" && <CampaignsPage />}
           {page === "posts" && <PostsPage />}
+          {page === "streams" && <LivePage />}
           {page === "admins" && <AdminsPage />}
         </main>
       </div>

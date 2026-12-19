@@ -276,6 +276,29 @@ adminRouter.post(
   })
 );
 
+// GET /admin/streams — live monitoring. Currently-live (and starting) streams
+// first with their live viewer count, then recently-ended ones for context.
+adminRouter.get(
+  "/admin/streams",
+  asyncHandler(async (_req, res) => {
+    const r = await query<{
+      id: string; title: string; status: string; startedAt: string; endedAt: string | null;
+      hostName: string | null; hostHandle: string | null; viewers: number;
+    }>(
+      `select s.id, s.title, s.status,
+              s.started_at as "startedAt", s.ended_at as "endedAt",
+              u.name as "hostName", u.handle as "hostHandle",
+              (select count(*) from stream_viewers v
+                 where v.stream_id = s.id and v.last_seen > now() - interval '20 seconds')::int as viewers
+         from streams s join users u on u.id = s.host_id
+        where s.status in ('starting','live') or s.started_at > now() - interval '7 days'
+        order by (s.status = 'live') desc, (s.status = 'starting') desc, s.started_at desc
+        limit 200`
+    );
+    res.json({ streams: r.rows });
+  })
+);
+
 // GET /admin/campaigns — every campaign with its charity, newest first. Amounts
 // stay in cents (bigint → string over the wire; the console converts). This is
 // the campaign visibility the admin console was missing.

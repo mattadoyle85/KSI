@@ -76,3 +76,15 @@ export type Post = {
   status: PostStatus;
   createdAt: string;
 };
+
+export type StreamStatus = "starting" | "live" | "ended";
+export type Stream = {
+  id: string;
+  title: string;
+  status: StreamStatus;
+  host: string;
+  hostHandle: string;
+  viewers: number;
+  startedAt: string;
+  endedAt: string | null;
+};

@@ -4,6 +4,7 @@ import {
   Building2,
   Megaphone,
   ImageIcon,
+  Radio,
   ShieldCheck,
   RefreshCw,
   ExternalLink,
@@ -15,7 +16,7 @@ import { Avatar } from "@/components/ui/bits";
 import { useAuth } from "@/lib/auth";
 import { useAdminData } from "@/data/store";
 
-export type PageKey = "overview" | "users" | "organizations" | "campaigns" | "posts" | "admins";
+export type PageKey = "overview" | "users" | "organizations" | "campaigns" | "posts" | "streams" | "admins";
 
 /** The live KSI app (GitHub Pages) — opened from the sidebar "Open app" button. */
 const APP_URL = "https://mattadoyle85.github.io/KSI/";
@@ -26,6 +27,7 @@ const NAV: { key: PageKey; label: string; icon: typeof Users }[] = [
   { key: "organizations", label: "Organizations", icon: Building2 },
   { key: "campaigns", label: "Campaigns", icon: Megaphone },
   { key: "posts", label: "Posts", icon: ImageIcon },
+  { key: "streams", label: "Live", icon: Radio },
   { key: "admins", label: "Admins", icon: ShieldCheck },
 ];
 

@@ -9,6 +9,8 @@ import {
   type Organization,
   type Post,
   type Campaign,
+  type Stream,
+  type StreamStatus,
   type OrgStatus,
   type StripeStatus,
 } from "@/data/sample";
@@ -35,6 +37,11 @@ type ApiPost = {
   author: string | null; handle: string | null; reports: number;
   imageUrl: string | null; mediaType: "image" | "video" | null;
   boosted?: boolean;
+};
+type ApiStream = {
+  id: string; title: string; status: StreamStatus;
+  hostName: string | null; hostHandle: string | null;
+  viewers: number | string; startedAt: string; endedAt: string | null;
 };
 
 // ---- mappers (backend row -> console type) ----
@@ -94,6 +101,18 @@ function mapCampaign(c: ApiCampaign): Campaign {
     createdAt: dateOnly(c.createdAt),
   };
 }
+function mapStream(s: ApiStream): Stream {
+  return {
+    id: s.id,
+    title: s.title,
+    status: s.status,
+    host: s.hostName ?? "—",
+    hostHandle: s.hostHandle ?? "",
+    viewers: Number(s.viewers ?? 0),
+    startedAt: s.startedAt,
+    endedAt: s.endedAt,
+  };
+}
 function mapPost(p: ApiPost): Post {
   return {
     id: p.id,
@@ -144,6 +163,7 @@ type AdminData = {
   organizations: Organization[];
   campaigns: Campaign[];
   posts: Post[];
+  streams: Stream[];
   loading: boolean;
   /** A fetch failed (e.g. backend unreachable / unauthorized); data is unreliable. */
   error: string | null;
@@ -176,6 +196,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [streams, setStreams] = useState<Stream[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,16 +206,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      const [u, o, c, p] = await Promise.all([
+      const [u, o, c, p, s] = await Promise.all([
         api.get<{ users: ApiUser[] }>("/admin/users"),
         api.get<{ organizations: ApiOrg[] }>("/admin/organizations"),
         api.get<{ campaigns: ApiCampaign[] }>("/admin/campaigns"),
         api.get<{ posts: ApiPost[] }>("/admin/posts"),
+        api.get<{ streams: ApiStream[] }>("/admin/streams"),
       ]);
       setUsers(u.users.map(mapUser));
       setOrganizations(o.organizations.map(mapOrg));
       setCampaigns(c.campaigns.map(mapCampaign));
       setPosts(p.posts.map(mapPost));
+      setStreams(s.streams.map(mapStream));
       setLoaded(true);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not load data from the backend.");
@@ -288,6 +311,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       organizations: byApplied,
       campaigns: byCreatedC,
       posts: byCreatedP,
+      streams,
       loading,
       error,
       empty,
@@ -305,7 +329,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createCampaign,
       updateCampaign,
     };
-  }, [users, organizations, campaigns, posts, loading, error, refreshing, loaded, load]);
+  }, [users, organizations, campaigns, posts, streams, loading, error, refreshing, loaded, load]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
