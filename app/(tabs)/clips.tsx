@@ -11,6 +11,8 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { ShareButton } from "@/components/ShareButton";
 import { HeartButton } from "@/features/feed/HeartButton";
 import { SaveButton } from "@/features/feed/SaveButton";
+import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
+import { useCollectionsState, postCollectionCount } from "@/features/collections/store";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useClips } from "@/features/feed/useClips";
 import { useFollow } from "@/features/social/useFollow";
@@ -46,6 +48,9 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
   const [liked, setLiked] = useState(!!item.prayed);
   const [likeCount, setLikeCount] = useState(item.prayerCount);
   const [saved, setSaved] = useState(!!item.saved);
+  const [saveSheet, setSaveSheet] = useState(false);
+  const collections = useCollectionsState();
+  const showSaved = saved || postCollectionCount(collections, item.id) > 0;
 
   const toggleLike = async () => {
     const next = !liked;
@@ -127,10 +132,18 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
                 />
               ),
             },
-            { key: "save", node: <SaveButton saved={saved} onPress={toggleSave} size={30} color="#ffffff" label /> },
+            { key: "save", node: <SaveButton saved={showSaved} onPress={() => setSaveSheet(true)} size={30} color="#ffffff" label /> },
           ]}
         />
       </View>
+
+      <AddToCollectionSheet
+        visible={saveSheet}
+        onClose={() => setSaveSheet(false)}
+        postId={item.id}
+        saved={saved}
+        onToggleSaved={toggleSave}
+      />
 
       {/* Author + caption */}
       <View className="absolute left-4 right-20" style={{ bottom: insets.bottom + 110 }}>
