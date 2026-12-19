@@ -1,18 +1,90 @@
 /**
  * "Learn more about Kingdom Seed" — a rounded video card on the welcome screen.
  * Plays a muted, looping preview inline; tap to open fullscreen with sound.
- * Cross-platform via expo-video (renders an HTML <video> on web).
+ *
+ * Web uses a native <video> (reliable muted autoplay + Fullscreen API); native
+ * platforms use expo-video (useVideoPlayer / VideoView).
  */
-import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { createElement, useEffect, useRef, useState } from "react";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { FontAwesome } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { colors } from "@/theme/colors";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const source = require("../../assets/why-ksi.mp4");
+const uri: string | undefined = Image.resolveAssetSource(source)?.uri;
 
-export function IntroVideoCard() {
+function Caption() {
+  return (
+    <View style={styles.overlay} pointerEvents="none">
+      <View style={styles.playBadge}>
+        <FontAwesome name="play" size={11} color={colors.warm.ink} style={{ marginLeft: 2 }} />
+      </View>
+      <Text style={styles.label} numberOfLines={1}>
+        Learn more about Kingdom Seed
+      </Text>
+    </View>
+  );
+}
+
+/** Web: autoplaying muted <video>, tap → Fullscreen API with sound. */
+function WebIntro() {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.muted = true;
+    el.play().catch(() => {});
+    const onFs = () => {
+      const active = document.fullscreenElement === el;
+      setFullscreen(active);
+      el.controls = active;
+      if (!active) {
+        el.muted = true;
+        el.play().catch(() => {});
+      }
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const openFullscreen = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.muted = false;
+    const req =
+      el.requestFullscreen?.() ??
+      (el as unknown as { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen?.();
+    Promise.resolve(req).catch(() => {});
+  };
+
+  return (
+    <Pressable
+      onPress={openFullscreen}
+      accessibilityRole="button"
+      accessibilityLabel="Learn more about Kingdom Seed"
+      style={styles.card}
+    >
+      {createElement("video", {
+        ref,
+        src: uri,
+        muted: true,
+        loop: true,
+        autoPlay: true,
+        playsInline: true,
+        preload: "auto",
+        style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
+      })}
+      {!fullscreen ? <Caption /> : null}
+    </Pressable>
+  );
+}
+
+/** Native: expo-video muted autoplay preview, tap → fullscreen with sound. */
+function NativeIntro() {
   const ref = useRef<VideoView>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -51,19 +123,13 @@ export function IntroVideoCard() {
           } catch {}
         }}
       />
-      {/* Caption bar — hidden while fullscreen. */}
-      {!fullscreen ? (
-        <View style={styles.overlay} pointerEvents="none">
-          <View style={styles.playBadge}>
-            <FontAwesome name="play" size={11} color={colors.warm.ink} style={{ marginLeft: 2 }} />
-          </View>
-          <Text style={styles.label} numberOfLines={1}>
-            Learn more about Kingdom Seed
-          </Text>
-        </View>
-      ) : null}
+      {!fullscreen ? <Caption /> : null}
     </Pressable>
   );
+}
+
+export function IntroVideoCard() {
+  return Platform.OS === "web" ? <WebIntro /> : <NativeIntro />;
 }
 
 const styles = StyleSheet.create({
