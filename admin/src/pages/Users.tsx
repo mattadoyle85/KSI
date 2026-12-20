@@ -37,7 +37,7 @@ const columns: TableColumn<User>[] = [
     width: "32%",
     cell: (u) => (
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar name={u.name} size={32} />
+        <Avatar name={u.name} src={u.avatarUrl} size={32} />
         <div className="min-w-0">
           <div className="flex items-center gap-1 truncate font-medium">
             {u.name}

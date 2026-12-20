@@ -1,12 +1,14 @@
-// Stripe Connect onboarding for charities. A charity admin (or platform admin)
-// starts onboarding; we create an Express connected account, remember its id,
-// and hand back a one-time account link the app opens in a browser.
+// Stripe Connect onboarding for charities. The organization's owner (or a
+// platform admin) starts onboarding; we create an Express connected account,
+// remember its id, and hand back a one-time account link the app opens in a
+// browser. Onboarding is the money path, so only owners (not members) may run
+// it — membership is checked against charity_members.
 import { Router } from "express";
 import { query } from "../db.js";
 import { stripe } from "../stripe.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
-import { charityForUser } from "../lib/charityForUser.js";
+import { membershipRole, primaryCharityForUser } from "../lib/charityMembership.js";
 import { syncCharityAccount } from "../lib/syncCharityAccount.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
 
@@ -32,22 +34,21 @@ async function loadCharity(id: string): Promise<CharityRow> {
   return r.rows[0]!;
 }
 
-// Only a platform admin or an admin OF that charity may onboard it. For the
-// scaffold we accept platform admins and charity_admin role holders; a full
-// build would join a charity_members table.
-function canManageCharity(role: string): boolean {
-  return role === "admin" || role === "moderator" || role === "charity_admin";
-}
-
 // POST /stripe-connect  { charityId } -> { url, accountId }
 connectRouter.post(
   "/stripe-connect",
   requireAuth,
   asyncHandler(async (req, res) => {
     // The org dashboard omits charityId — fall back to the charity this user runs.
-    const charityId = String(req.body?.charityId ?? "") || (await charityForUser(req.user!.id)) || "";
+    const charityId = String(req.body?.charityId ?? "") || (await primaryCharityForUser(req.user!.id))?.charityId || "";
     if (!charityId) throw new HttpError(400, "no charity to onboard");
-    if (!canManageCharity(req.user!.role)) throw new HttpError(403, "not allowed to onboard this charity");
+
+    // Onboarding moves money, so only the org's owner may start it. Platform
+    // admins keep full access.
+    const isPlatformAdmin = req.user!.role === "admin" || req.user!.role === "moderator";
+    if (!isPlatformAdmin && (await membershipRole(req.user!.id, charityId)) !== "owner") {
+      throw new HttpError(403, "only the organization's owner can set up Stripe payouts");
+    }
 
     const charity = await loadCharity(charityId);
 
@@ -69,8 +70,16 @@ connectRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     // Like the POST above: the app doesn't know its charity id.
-    const charityId = String(req.query.charityId ?? "") || (await charityForUser(req.user!.id)) || "";
+    const charityId = String(req.query.charityId ?? "") || (await primaryCharityForUser(req.user!.id))?.charityId || "";
     if (!charityId) throw new HttpError(400, "charityId required");
+
+    // Reading status is allowed for any linked user (owner OR member). Platform
+    // admins keep full access.
+    const isPlatformAdmin = req.user!.role === "admin" || req.user!.role === "moderator";
+    if (!isPlatformAdmin && (await membershipRole(req.user!.id, charityId)) === null) {
+      throw new HttpError(403, "not allowed to view this organization");
+    }
+
     const charity = await loadCharity(charityId);
     if (!charity.stripe_account_id) {
       return res.json({ onboarded: false, chargesEnabled: false, payoutsEnabled: false });

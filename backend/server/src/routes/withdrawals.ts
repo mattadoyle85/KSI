@@ -10,9 +10,21 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
-import { charityForUser } from "../lib/charityForUser.js";
+import { primaryCharityForUser } from "../lib/charityMembership.js";
 
 export const withdrawalsRouter = Router();
+
+// Resolve the charity the caller OWNS, for the money-path (payout) routes.
+// Returns null when the user runs no charity (soft empty state); throws 403
+// when the user is linked but only as a member.
+async function ownerCharity(userId: string): Promise<string | null> {
+  const primary = await primaryCharityForUser(userId);
+  if (!primary) return null;
+  if (primary.role !== "owner") {
+    throw new HttpError(403, "only the organization's owner can manage payouts");
+  }
+  return primary.charityId;
+}
 
 // Floor so a request is worth an admin's time / a real payout.
 const MIN_WITHDRAWAL_CENTS = 100;
@@ -39,7 +51,7 @@ withdrawalsRouter.get(
   "/withdrawals/balance",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = await charityForUser(req.user!.id);
+    const charityId = await ownerCharity(req.user!.id);
     if (!charityId) {
       res.json({ balance: 0, currency: "USD" });
       return;
@@ -54,7 +66,7 @@ withdrawalsRouter.get(
   "/withdrawals",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = await charityForUser(req.user!.id);
+    const charityId = await ownerCharity(req.user!.id);
     if (!charityId) {
       res.json([]);
       return;
@@ -81,7 +93,7 @@ withdrawalsRouter.post(
   "/withdrawals/request",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = await charityForUser(req.user!.id);
+    const charityId = await ownerCharity(req.user!.id);
     if (!charityId) throw new HttpError(403, "no charity to withdraw from");
 
     const amountCents = Math.round(Number((req.body ?? {}).amountCents));

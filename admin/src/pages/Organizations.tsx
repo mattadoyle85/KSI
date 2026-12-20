@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, X, ChevronRight, CreditCard, Link2, AlertTriangle, CheckCircle2, Circle, Plus, Loader2, FileText, Image as ImageIcon, Upload, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, X, ChevronRight, CreditCard, Link2, AlertTriangle, CheckCircle2, Circle, Plus, Loader2, FileText, Image as ImageIcon, Upload, Trash2, Users, Search, Crown, UserPlus } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Avatar, Badge, money } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
 import { useAdminData, type OrgApplication } from "@/data/store";
+import type { OrgMember } from "@/lib/api";
 import {
   type Organization,
   type OrgStatus,
@@ -85,7 +86,7 @@ export function OrganizationsPage() {
         width: "24%",
         cell: (o) => (
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={o.name} size={32} />
+            <Avatar name={o.name} src={o.logoUrl} size={32} />
             <div className="min-w-0">
               <div className="truncate font-medium">{o.name}</div>
               <div className="truncate text-xs text-muted-foreground">{o.country}</div>
@@ -389,6 +390,177 @@ function ImageControls({
   );
 }
 
+function OrgMembers({ orgId }: { orgId: string }) {
+  const { users, listMembers, addMember, removeMember } = useAdminData();
+  const [members, setMembers] = useState<OrgMember[] | null>(null); // null = loading
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null); // userId being mutated
+
+  const reload = useCallback(async () => {
+    try {
+      setMembers(await listMembers(orgId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load members.");
+    }
+  }, [orgId, listMembers]);
+
+  useEffect(() => {
+    setMembers(null);
+    setError(null);
+    setQ("");
+    void reload();
+  }, [orgId, reload]);
+
+  const linkedIds = new Set((members ?? []).map((m) => m.id));
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    return users
+      .filter((u) => !linkedIds.has(u.id))
+      .filter(
+        (u) =>
+          u.name.toLowerCase().includes(t) ||
+          u.handle.toLowerCase().includes(t) ||
+          u.email.toLowerCase().includes(t),
+      )
+      .slice(0, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, users, members]);
+
+  const add = async (userId: string, role: "owner" | "member") => {
+    setBusy(userId);
+    setError(null);
+    try {
+      await addMember(orgId, userId, role);
+      setQ("");
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not add the user.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (userId: string) => {
+    setBusy(userId);
+    setError(null);
+    try {
+      await removeMember(orgId, userId);
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove the user.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <Users className="size-4 text-primary" /> Members
+      </div>
+      {members === null ? (
+        <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-4 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Loading members…
+        </div>
+      ) : members.length === 0 ? (
+        <div className="rounded-xl border border-border px-3 py-3 text-sm text-muted-foreground">
+          No one is linked yet — add the organization's owner below.
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {members.map((m) => (
+            <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+              <Avatar name={m.name ?? m.email ?? "?"} size={28} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{m.name ?? "—"}</div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {m.handle ? `@${m.handle}` : ""}{m.handle && m.email ? " · " : ""}{m.email ?? ""}
+                </div>
+              </div>
+              <Badge tone={m.membershipRole === "owner" ? "blue" : "neutral"} icon={m.membershipRole === "owner" ? <Crown /> : undefined}>
+                {m.membershipRole}
+              </Badge>
+              <button
+                type="button"
+                onClick={() => void add(m.id, m.membershipRole === "owner" ? "member" : "owner")}
+                disabled={busy === m.id}
+                title={m.membershipRole === "owner" ? "Demote to member (content only)" : "Promote to owner (controls payouts)"}
+                className="rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-60"
+              >
+                {m.membershipRole === "owner" ? "Make member" : "Make owner"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void remove(m.id)}
+                disabled={busy === m.id}
+                aria-label={`Remove ${m.name ?? "member"}`}
+                className="rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {busy === m.id ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Add a user */}
+      <div className="mt-3">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3">
+          <Search className="size-4 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Add a user by name, handle or email…"
+            className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        {matches.length > 0 ? (
+          <ul className="mt-1 flex flex-col gap-1 rounded-lg border border-border p-1">
+            {matches.map((u) => (
+              <li key={u.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
+                <Avatar name={u.name} src={u.avatarUrl} size={24} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm">{u.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">@{u.handle}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void add(u.id, "owner")}
+                  disabled={busy === u.id}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
+                >
+                  <Crown className="size-3" /> Owner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void add(u.id, "member")}
+                  disabled={busy === u.id}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
+                >
+                  <UserPlus className="size-3" /> Member
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : q.trim() ? (
+          <p className="mt-1 text-xs text-muted-foreground">No matching users.</p>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="mt-2 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <AlertTriangle className="size-3.5 shrink-0" /> {error}
+        </div>
+      ) : null}
+
+      <p className="mt-2 text-xs text-muted-foreground">
+        Owners control Stripe setup and payouts. Members manage campaigns and content only.
+      </p>
+    </section>
+  );
+}
+
 function OrgDrawer({
   org,
   onClose,
@@ -471,6 +643,7 @@ function OrgDrawer({
 
           {/* Logo + hero imagery */}
           <OrgImagery org={org} setOrgImage={setOrgImage} />
+          <OrgMembers orgId={org.id} />
 
           {/* Submitted application (for review) */}
           <section>

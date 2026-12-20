@@ -6,9 +6,9 @@ import { Router } from "express";
 import type Stripe from "stripe";
 import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
-import { asyncHandler } from "../http.js";
+import { asyncHandler, HttpError } from "../http.js";
 import { stripe } from "../stripe.js";
-import { charityForUser } from "../lib/charityForUser.js";
+import { primaryCharityForUser } from "../lib/charityMembership.js";
 
 export const payoutsRouter = Router();
 
@@ -17,11 +17,15 @@ payoutsRouter.get(
   "/payouts/methods",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const charityId = await charityForUser(req.user!.id);
-    if (!charityId) {
+    const primary = await primaryCharityForUser(req.user!.id);
+    if (!primary) {
       res.json([]);
       return;
     }
+    if (primary.role !== "owner") {
+      throw new HttpError(403, "only the organization's owner can view payout methods");
+    }
+    const charityId = primary.charityId;
     const c = await query<{ stripe_account_id: string | null }>(
       `select stripe_account_id from charities where id = $1`,
       [charityId]
