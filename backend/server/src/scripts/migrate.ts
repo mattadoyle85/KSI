@@ -59,6 +59,27 @@ async function main() {
   await pool.query(`alter table campaigns add column if not exists tags text[] not null default '{}'::text[]`);
   await pool.query(`create index if not exists posts_tags_gin on posts using gin (tags)`);
   await pool.query(`create index if not exists campaigns_tags_gin on campaigns using gin (tags)`);
+
+  // Reshares: a user reposts another member's post. Toggled by POST /posts/:id/share
+  // and read back as the profile "Reshares" grid. Idempotent across redeploys.
+  await pool.query(`create table if not exists reshares (
+    user_id    uuid not null references users(id) on delete cascade,
+    post_id    uuid not null references posts(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, post_id)
+  )`);
+  await pool.query(`create index if not exists reshares_user_created on reshares (user_id, created_at desc)`);
+  await pool.query(`create index if not exists reshares_post on reshares (post_id)`);
+
+  // Post tags: members tagged in a post (set at create time). Powers the profile
+  // "Tagged" grid and a mention notification per tagged user. Idempotent.
+  await pool.query(`create table if not exists post_tags (
+    post_id    uuid not null references posts(id) on delete cascade,
+    user_id    uuid not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (post_id, user_id)
+  )`);
+  await pool.query(`create index if not exists post_tags_user_created on post_tags (user_id, created_at desc)`);
 }
 
 main()
