@@ -17,6 +17,8 @@ import { compact, colorFromId } from "@/lib/format";
 import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
 import { useSaved } from "@/features/profile/useSaved";
+import { useReshares } from "@/features/profile/useReshares";
+import { useTagged } from "@/features/profile/useTagged";
 import { startConversation } from "@/features/messages/useMessages";
 
 
@@ -34,10 +36,15 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
   const { profile: p, loading, following, toggleFollow } = useProfile(profileId, isOwn);
-  const [tab, setTab] = useState<"grid" | "clips" | "saved">("grid");
+  const [tab, setTab] = useState<"grid" | "clips" | "reshares" | "tagged" | "saved">("grid");
   const [menuOpen, setMenuOpen] = useState(false);
   const savedPosts = useSaved(isOwn);
-  const tabs: ("grid" | "clips" | "saved")[] = isOwn ? ["grid", "clips", "saved"] : ["grid", "clips"];
+  const reshares = useReshares(profileId);
+  const tagged = useTagged(profileId);
+  // Reshares + Tagged show for everyone (own and others); Saved is own-only and last.
+  const tabs: ("grid" | "clips" | "reshares" | "tagged" | "saved")[] = isOwn
+    ? ["grid", "clips", "reshares", "tagged", "saved"]
+    : ["grid", "clips", "reshares", "tagged"];
 
   // react-native-web's Alert.alert buttons are a no-op, so confirm via the DOM
   // on web; native keeps the action sheet.
@@ -104,7 +111,14 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
   // the clips tab shows video posts, filtered by each post's media type.
   const videoPosts = p.grid.filter((g) => g.kind === "video");
   const photoPosts = p.grid.filter((g) => g.kind !== "video");
-  const gridPosts = tab === "clips" ? videoPosts : photoPosts;
+  const gridPosts =
+    tab === "clips"
+      ? videoPosts
+      : tab === "reshares"
+      ? reshares
+      : tab === "tagged"
+      ? tagged
+      : photoPosts;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -234,11 +248,11 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 className="flex-1 items-center pb-3"
                 onPress={() => setTab(t)}
                 accessibilityRole="button"
-                accessibilityLabel={t === "grid" ? "Photos" : t === "clips" ? "Videos" : "Saved"}
+                accessibilityLabel={t === "grid" ? "Photos" : t === "clips" ? "Videos" : t === "reshares" ? "Reshares" : t === "tagged" ? "Tagged" : "Saved"}
                 accessibilityState={{ selected: active }}
               >
                 <AppIcon
-                  name={t === "grid" ? "grid" : t === "clips" ? "clips" : "bookmark"}
+                  name={t === "grid" ? "grid" : t === "clips" ? "clips" : t === "reshares" ? "repeat" : t === "tagged" ? "usertag" : "bookmark"}
                   size={24}
                   color={active ? tc.foreground : tc.muted}
                   strokeWidth={active ? 2.4 : 2}
@@ -289,7 +303,13 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
           ))}
           {gridPosts.length === 0 ? (
             <Text className="text-center w-full text-muted py-16">
-              {tab === "clips" ? "No videos yet" : "No photos yet"}
+              {tab === "clips"
+                ? "No videos yet"
+                : tab === "reshares"
+                ? "No reshares yet"
+                : tab === "tagged"
+                ? "Not tagged in any posts yet"
+                : "No photos yet"}
             </Text>
           ) : null}
         </View>

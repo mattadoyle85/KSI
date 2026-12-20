@@ -359,6 +359,21 @@ postsRouter.post(
         ).slice(0, 8)
       : [];
 
+    // People tags: ids of members tagged in the post (distinct from the topic
+    // `tags` slugs above). Sanitise to unique id strings, cap at 20, then keep
+    // only real users the author may see (exists + neither side blocked).
+    const requestedTagIds = Array.isArray(body.taggedUserIds)
+      ? Array.from(new Set(body.taggedUserIds.filter((x): x is string => typeof x === "string"))).slice(0, 20)
+      : [];
+    let taggedUserIds: string[] = [];
+    if (requestedTagIds.length) {
+      const visible = await query<{ id: string }>(
+        `select u.id from users u where u.id = any($2) and ${USER_VISIBLE}`,
+        [req.user!.id, requestedTagIds]
+      );
+      taggedUserIds = visible.rows.map((row) => row.id);
+    }
+
     if (mediaIds.length) {
       const owned = await query<{ id: string }>(
         `select id from media where id = any($1) and owner_id = $2 and status = 'ready'`,
@@ -378,6 +393,19 @@ postsRouter.post(
           `insert into post_media (post_id, ordinal, media_id) values ($1, $2, $3)`,
           [id, i, mediaIds[i]]
         );
+      }
+      for (const taggedId of taggedUserIds) {
+        await client.query(`insert into post_tags (post_id, user_id) values ($1, $2) on conflict do nothing`, [
+          id,
+          taggedId,
+        ]);
+        // Mirror the seed's notification insert; skip tagging yourself.
+        if (taggedId !== req.user!.id) {
+          await client.query(
+            `insert into notifications (user_id, type, actor_id, target) values ($1, 'mention', $2, $3)`,
+            [taggedId, req.user!.id, `post:${id}`]
+          );
+        }
       }
       return id;
     });
@@ -487,7 +515,9 @@ postsRouter.get(
   })
 );
 
-// POST /posts/:id/share — bump the share counter.
+// POST /posts/:id/share — bump the external-share counter (copy link, email,
+// native share sheet). Reposting a post onto your own profile is a SEPARATE
+// action — see /posts/:id/reshare — so an external share never reposts.
 postsRouter.post(
   "/posts/:id/share",
   requireAuth,
@@ -499,6 +529,40 @@ postsRouter.post(
     );
     if (!r.rowCount) throw new HttpError(404, "post not found");
     res.json({ ok: true, shareCount: r.rows[0].share_count });
+  })
+);
+
+// POST /posts/:id/reshare — toggle a repost onto the caller's profile (shows in
+// their Reshares tab), mirroring the like toggle. Kept separate from /share and
+// from share_count: a repost is a deliberate act, not an external share. Returns
+// { reshared, reshareCount }. (The one-tap repost button that calls this is Round 2.)
+postsRouter.post(
+  "/posts/:id/reshare",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await assertPostVisible(req.user!.id, req.params.id);
+    const out = await tx(async (client) => {
+      const existing = await client.query(`select 1 from reshares where user_id = $1 and post_id = $2`, [
+        req.user!.id,
+        req.params.id,
+      ]);
+      let reshared: boolean;
+      if (existing.rowCount) {
+        await client.query(`delete from reshares where user_id = $1 and post_id = $2`, [req.user!.id, req.params.id]);
+        reshared = false;
+      } else {
+        await client.query(`insert into reshares (user_id, post_id) values ($1, $2) on conflict do nothing`, [
+          req.user!.id,
+          req.params.id,
+        ]);
+        reshared = true;
+      }
+      const cnt = await client.query<{ n: number }>(`select count(*)::int as n from reshares where post_id = $1`, [
+        req.params.id,
+      ]);
+      return { reshared, reshareCount: cnt.rows[0].n };
+    });
+    res.json(out);
   })
 );
 
@@ -624,6 +688,59 @@ postsRouter.get(
         id: p.id,
         // Keep the image cover and the video URL distinct: a video's cover is a
         // first frame of the clip, not an <img> of the mp4 (which renders blank).
+        imageUrl: p.imageUrl ?? null,
+        videoUrl: p.videoUrl ?? null,
+        mediaType: p.videoUrl ? "video" : "image",
+      }))
+    );
+  })
+);
+
+// GET /users/:id/reshares — grid of posts this user has reshared, newest reshare
+// first, each still visible to the viewer. Same shape as GET /users/:id/posts;
+// `id` is the ORIGINAL post id.
+postsRouter.get(
+  "/users/:id/reshares",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<PostRow>(
+      `${POST_SELECT}
+         join reshares rs on rs.post_id = p.id and rs.user_id = $2
+        where ${POST_VISIBLE}
+        order by rs.created_at desc
+        limit 60`,
+      [req.user!.id, req.params.id]
+    );
+    const items = await assemble(r.rows);
+    res.json(
+      items.map((p) => ({
+        id: p.id,
+        imageUrl: p.imageUrl ?? null,
+        videoUrl: p.videoUrl ?? null,
+        mediaType: p.videoUrl ? "video" : "image",
+      }))
+    );
+  })
+);
+
+// GET /users/:id/tagged — grid of posts this user is tagged in, newest first,
+// each visible to the viewer. Same shape as GET /users/:id/posts.
+postsRouter.get(
+  "/users/:id/tagged",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const r = await query<PostRow>(
+      `${POST_SELECT}
+         join post_tags pt on pt.post_id = p.id and pt.user_id = $2
+        where ${POST_VISIBLE}
+        order by pt.created_at desc
+        limit 60`,
+      [req.user!.id, req.params.id]
+    );
+    const items = await assemble(r.rows);
+    res.json(
+      items.map((p) => ({
+        id: p.id,
         imageUrl: p.imageUrl ?? null,
         videoUrl: p.videoUrl ?? null,
         mediaType: p.videoUrl ? "video" : "image",

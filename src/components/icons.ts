@@ -45,6 +45,7 @@ import {
   Play,
   Plus,
   Radio,
+  Repeat2,
   Search,
   Send,
   Settings,
@@ -53,6 +54,7 @@ import {
   Sparkles,
   Trash2,
   User,
+  UserSquare,
   VolumeX,
   X,
   type LucideIcon,
@@ -109,7 +111,9 @@ export type IconName =
   | "food"
   | "book"
   | "church"
-  | "pin";
+  | "pin"
+  | "repeat"
+  | "usertag";
 
 export const LUCIDE: Record<IconName, LucideIcon> = {
   home: Home,
@@ -163,4 +167,6 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   book: BookOpen,
   church: Church,
   pin: MapPin,
+  repeat: Repeat2,
+  usertag: UserSquare,
 };

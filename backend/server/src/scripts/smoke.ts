@@ -135,6 +135,24 @@ async function main(): Promise<void> {
     r = await req("POST", `/posts/${state.post}/comments`, { text: "verifying ✔" });
     if ([200, 201].includes(r.status) && r.data?.id) ok("comment on post", r.status);
     else bad("comment on post", r.status, r.data);
+
+    // Reshare is a toggle on its own route: first call reposts (reshared=true),
+    // second undoes it. /share stays a plain external-share counter.
+    r = await req("POST", `/posts/${state.post}/reshare`);
+    if (r.status === 200 && r.data?.reshared === true && typeof r.data?.reshareCount === "number") {
+      ok("reshare post (on)", r.status, `count=${r.data.reshareCount}`);
+      r = await req("POST", `/posts/${state.post}/reshare`);
+      if (r.status === 200 && r.data?.reshared === false) ok("reshare post (toggle off)", r.status, `count=${r.data.reshareCount}`);
+      else bad("reshare post (toggle off)", r.status, r.data);
+    } else bad("reshare post (on)", r.status, r.data);
+
+    // Reshare again so it shows up in the viewer's own reshares grid below.
+    await req("POST", `/posts/${state.post}/reshare`);
+    r = await req("GET", `/users/${state.me}/reshares`);
+    const reshareIds = asList(r.data).map((i: any) => i?.id);
+    if (r.status === 200 && reshareIds.includes(state.post)) ok("reshares grid shows reshared post", r.status, `${reshareIds.length} items`);
+    else if (r.status === 200) warn("reshares grid shows reshared post", r.status, "not in grid");
+    else bad("GET /users/:id/reshares", r.status, r.data);
   }
 
   r = await req("PATCH", "/users/me", { bio: `verified ${TS}` });
@@ -154,6 +172,21 @@ async function main(): Promise<void> {
   }
   if (!other) warn("user search", lastSearchCode, "no other users found (seed may not have run) — skipping DM");
   else state.other = other;
+
+  // Tagging: create a post tagging another member, then confirm it lands in that
+  // member's Tagged grid (visible to the viewer who authored it).
+  if (state.other) {
+    r = await req("POST", "/posts", { caption: `KSI smoke tag ✅ ${TS}`, taggedUserIds: [state.other] });
+    if ([200, 201].includes(r.status) && r.data?.id) {
+      const taggedPost = r.data.id;
+      ok("create post with tag", r.status, taggedPost);
+      r = await req("GET", `/users/${state.other}/tagged`);
+      const taggedIds = asList(r.data).map((i: any) => i?.id);
+      if (r.status === 200 && taggedIds.includes(taggedPost)) ok("tagged grid shows tagged post", r.status, `${taggedIds.length} items`);
+      else if (r.status === 200) warn("tagged grid shows tagged post", r.status, "not in grid");
+      else bad("GET /users/:id/tagged", r.status, r.data);
+    } else bad("create post with tag", r.status, r.data);
+  }
 
   if (state.other) {
     r = await req("POST", "/conversations", { userId: state.other });
