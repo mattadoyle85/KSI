@@ -57,6 +57,10 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
   const [page, setPage] = useState(0);
   const isVideoish = item.kind === "live" || !!videoUrl;
   const onPress = item.kind === "live" ? () => router.push(`/live/${item.streamId}`) : item.kind === "campaign" ? () => router.push(`/campaign/${item.campaignId}`) : undefined;
+  // Per-post dominant colour shown behind media WHILE IT LOADS, so a loading
+  // photo shows a calm on-brand tint instead of the card's near-black bg. The
+  // image fades in over it (transition), matching the no-media fallback hue.
+  const mediaTint = colorFromId(item.id);
 
   // Heart burst overlay (double-tap feedback).
   const lastTap = useRef(0);
@@ -77,7 +81,7 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
   const inner = (
     <>
       {videoUrl ? (
-        <VideoPlayer url={videoUrl} poster={(item.kind === "post" ? item.thumbnailUrl : undefined) ?? uri} muted={muted} tapTogglesPlayback onTap={onDoubleLike ? () => handleTap() : undefined} style={{ width: "100%", height: "100%" }} />
+        <VideoPlayer url={videoUrl} poster={(item.kind === "post" ? item.thumbnailUrl : undefined) ?? uri} muted={muted} tapTogglesPlayback onTap={onDoubleLike ? () => handleTap() : undefined} style={{ width: "100%", height: "100%", backgroundColor: mediaTint }} />
       ) : images ? (
         <ScrollView
           horizontal
@@ -93,8 +97,9 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
             <Image
               key={i}
               source={{ uri: u }}
-              style={{ width: cw || 1, height: "100%" }}
+              style={{ width: cw || 1, height: "100%", backgroundColor: mediaTint }}
               contentFit="cover"
+              transition={250}
               onLoad={i === 0 ? (e) => e.source.height && onRatio?.(e.source.width / e.source.height) : undefined}
             />
           ))}
@@ -102,8 +107,9 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
       ) : uri ? (
         <Image
           source={{ uri }}
-          style={{ width: "100%", height: "100%" }}
+          style={{ width: "100%", height: "100%", backgroundColor: mediaTint }}
           contentFit="cover"
+          transition={250}
           onLoad={(e) => e.source.height && onRatio?.(e.source.width / e.source.height)}
         />
       ) : (
