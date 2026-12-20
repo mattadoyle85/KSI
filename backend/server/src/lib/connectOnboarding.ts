@@ -7,6 +7,9 @@ import { query } from "../db.js";
 import { stripe } from "../stripe.js";
 import { env } from "../env.js";
 
+// Stripe API version that exposes the Accounts v2 endpoint (/v2/core/accounts).
+const STRIPE_V2_VERSION = "2026-12-16.endive";
+
 export type OnboardingCharity = {
   id: string;
   name: string;
@@ -42,17 +45,39 @@ export async function startCharityOnboarding(
     if (!contactEmail) {
       throw new Error("A contact email is required to create the organisation's Stripe account.");
     }
-    const account = await stripe.accounts.create({
-      type: "express",
-      country: (charity.country || "US").toUpperCase(),
-      email: contactEmail,
-      business_type: "non_profit",
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
+    // Stripe requires the Accounts v2 API (POST /v2/core/accounts) for new Connect
+    // integrations on this platform — the legacy v1 stripe.accounts.create is
+    // rejected. We call v2 directly because the installed SDK predates its account
+    // methods; the resulting acct_… id still works with the v1 endpoints below
+    // (account links, the account.updated webhook, and donation destination
+    // charges), so only account creation changes. v2's `recipient` configuration
+    // requires contact_email, which we guard for above.
+    const resp = await fetch("https://api.stripe.com/v2/core/accounts", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.stripeSecretKey}`,
+        "Stripe-Version": STRIPE_V2_VERSION,
+        "Content-Type": "application/json",
       },
-      metadata: { charityId: charity.id, charityName: charity.name },
+      body: JSON.stringify({
+        contact_email: contactEmail,
+        identity: { country: (charity.country || "US").toUpperCase() },
+        dashboard: "express",
+        defaults: {
+          responsibilities: { fees_collector: "application", losses_collector: "application" },
+        },
+        configuration: {
+          merchant: { capabilities: { card_payments: { requested: true } } },
+          recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+        },
+        metadata: { charityId: charity.id, charityName: charity.name },
+      }),
     });
+    if (!resp.ok) {
+      const detail = await resp.text().catch(() => "");
+      throw new Error(`Stripe account creation failed (${resp.status}): ${detail.slice(0, 600)}`);
+    }
+    const account = (await resp.json()) as { id: string };
     accountId = account.id;
     created = true;
     await query(`update charities set stripe_account_id = $1 where id = $2`, [accountId, charity.id]);
