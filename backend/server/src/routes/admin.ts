@@ -481,18 +481,22 @@ adminRouter.post(
     if (!r.rowCount) throw new HttpError(404, "charity not found");
     const charity = r.rows[0]!;
 
-    // Prefill the Stripe account with the contact email from the application.
+    // Prefill the Stripe account with a contact email. Use the application's email
+    // when the org applied through the app; fall back to the approving admin's email
+    // for console-created orgs that have no application on file. Stripe refuses to
+    // create a transfers-capable connected account without a contact email.
     const appEmail = await query<{ email: string | null }>(
       `select payload->>'email' as email from charity_applications
         where charity_id = $1 order by created_at desc limit 1`,
       [charity.id]
     );
+    const contactEmail = appEmail.rows[0]?.email || req.user?.email || null;
 
     let onboardingUrl: string | null = null;
     let stripeAccountId: string | null = charity.stripe_account_id;
     let onboardingError: string | null = null;
     try {
-      const result = await startCharityOnboarding(charity, appEmail.rows[0]?.email);
+      const result = await startCharityOnboarding(charity, contactEmail);
       onboardingUrl = result.url;
       stripeAccountId = result.accountId;
     } catch (e: any) {
