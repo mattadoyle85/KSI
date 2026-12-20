@@ -26,9 +26,11 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
   Extrapolation,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -43,6 +45,7 @@ import { useThemeColors, type ThemeColors } from "@/theme/useTheme";
 import { relativeTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useComments } from "@/features/comments/useComments";
+import { FullScreenMedia } from "./FullScreenMedia";
 import type { Comment } from "@/features/comments/sample";
 import type { Author, FeedItem } from "./types";
 
@@ -178,8 +181,10 @@ export function CommentsExperience({ postId }: { postId: string }) {
   const MINI_H = hasMedia ? THUMB_H + 18 : 0;
 
   const progress = useSharedValue(0); // 0 = media normal, 1 = media mini
+  const dragY = useSharedValue(0); // downward drag offset for drag-to-dismiss
   const [focused, setFocused] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   const openComposer = () => {
@@ -210,12 +215,33 @@ export function CommentsExperience({ postId }: { postId: string }) {
   });
   // Author badge over a video fades out as the media collapses to a thumbnail.
   const overlayStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.4], [1, 0], Extrapolation.CLAMP) }));
+  // The whole column follows a downward drag for feedback (drag-to-dismiss).
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
 
   // --- composer / actions -----------------------------------------------------
   const [text, setText] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const shareLink = Linking.createURL(`p/${postId}`);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+
+  // Drag-to-dismiss (item 2 regression fix). A downward Pan on the grab-handle /
+  // "Comments" header drags the whole column down; past ~120px or a fast flick
+  // we close() back to the feed, otherwise it springs back to rest. This lives
+  // on the header only (not the list or composer) so it never fights scrolling
+  // or typing, and it stays active regardless of composer focus / keyboard
+  // state — nothing here is gated on `focused`. Works on react-native-web via
+  // gesture-handler (GestureHandlerRootView wraps the app in app/_layout.tsx).
+  const dismissGesture = Gesture.Pan()
+    .onUpdate((e) => {
+      dragY.value = Math.max(0, e.translationY);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 120 || e.velocityY > 900) {
+        runOnJS(close)();
+      } else {
+        dragY.value = withSpring(0, SPRING);
+      }
+    });
 
   const send = () => {
     const body = text.trim();
@@ -245,12 +271,13 @@ export function CommentsExperience({ postId }: { postId: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tc.background }}>
-      <View style={{ flex: 1, width: colW, alignSelf: "center" }}>
-        {/* Media band — sits above the comments. Shrinks to a mini thumbnail when
-            the composer is focused; tapping it (or blurring) grows it back. */}
+      <Animated.View style={[{ flex: 1, width: colW, alignSelf: "center" }, sheetStyle]}>
+        {/* Media band — sits above the comments. Tapping it (normal OR mini)
+            opens the full-screen viewer. Shrinks to a mini thumbnail when the
+            composer is focused; tapping the header grows it back. */}
         {hasMedia ? (
           <Animated.View style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle]}>
-            <Pressable onPress={focused ? () => inputRef.current?.blur() : undefined} style={StyleSheet.absoluteFill}>
+            <Pressable onPress={() => setFullscreen(true)} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="View media full screen">
               <Animated.View style={mediaStyle}>
                 {post ? <Media item={post} muted={muted} onToggleMute={() => setMuted((m) => !m)} showMute={isVideo && !focused} /> : null}
                 {post?.kind === "post" && post.imageUrl && !isVideo && providedRatio == null ? (
@@ -287,39 +314,21 @@ export function CommentsExperience({ postId }: { postId: string }) {
             overflow: "hidden",
           }}
         >
-          {/* Grab handle + "Comments" title. */}
-          <View style={{ alignItems: "center", paddingTop: hasMedia ? 8 : insets.top + 8, paddingBottom: 8 }}>
-            {hasMedia ? <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "55", marginBottom: 8 }} /> : null}
-            <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Comments</Text>
-          </View>
-          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tc.border }} />
-
-          <FlatList
-            data={comments}
-            keyExtractor={(c) => c.id}
-            renderItem={({ item: c }) => <CommentItem c={c} tc={tc} onReply={reply} />}
-            ListHeaderComponent={header}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
-                <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
-              </View>
-            }
-          />
-
-          {/* Pinned emoji reaction row. */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 8, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border }}>
-            {REACTIONS.map((e) => (
-              <Pressable key={e} hitSlop={6} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`React ${e}`}>
-                <Text style={{ fontSize: 27 }}>{e}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Pinned composer — avatar + input + Post (no image/GIF/gift). */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 4, paddingBottom: insets.bottom + 8 }}>
+          {/* COMPOSER PLACEMENT — item 3.
+              Matt: "move the comment input/send box ... to the top of the media
+              so it's obvious it's there." Interpreted here as: pin the composer at
+              the TOP of the comments sheet, directly beneath the media band and
+              ABOVE the grab handle / "Comments" title and the list — so it's the
+              first thing visible when comments open. If Matt actually meant it
+              overlaid on the media itself, or somewhere else, relocate this single
+              block. The input-pill styling is unchanged; only the container's
+              vertical padding was adjusted now that it sits at the top rather than
+              above the home indicator. Focusing it still shrinks the media to the
+              mini thumbnail (onFocus -> openComposer) and blur grows it back.
+              When the post has NO media the sheet is flush to the top of the
+              screen, so the composer takes the top safe-area inset plus clearance
+              for the absolutely-positioned back button (top: insets.top+6, 36px). */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: hasMedia ? 10 : insets.top + 52, paddingBottom: 8 }}>
             <Avatar author={me} size={34} />
             <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: tc.foreground + "0d", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.border, borderRadius: 24, paddingLeft: 16, paddingRight: 12, minHeight: 46 }}>
               <TextInput
@@ -340,6 +349,47 @@ export function CommentsExperience({ postId }: { postId: string }) {
                 </Pressable>
               ) : null}
             </View>
+          </View>
+
+          {/* Grab handle + "Comments" title — also the drag-to-dismiss target
+              (item 2). A plain tap on it (when the composer is focused) blurs the
+              input and grows the mini media back. */}
+          <GestureDetector gesture={dismissGesture}>
+            <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }}>
+              <Pressable
+                onPress={focused ? () => inputRef.current?.blur() : undefined}
+                style={{ alignSelf: "stretch", alignItems: "center" }}
+              >
+                {hasMedia ? <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "55", marginBottom: 8 }} /> : null}
+                <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Comments</Text>
+              </Pressable>
+            </View>
+          </GestureDetector>
+          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tc.border }} />
+
+          <FlatList
+            data={comments}
+            keyExtractor={(c) => c.id}
+            renderItem={({ item: c }) => <CommentItem c={c} tc={tc} onReply={reply} />}
+            ListHeaderComponent={header}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
+                <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
+              </View>
+            }
+          />
+
+          {/* Pinned emoji reaction row — now the bottom-most pinned element, so
+              it carries the home-indicator inset the composer used to hold. */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 8, paddingBottom: insets.bottom + 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border }}>
+            {REACTIONS.map((e) => (
+              <Pressable key={e} hitSlop={6} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`React ${e}`}>
+                <Text style={{ fontSize: 27 }}>{e}</Text>
+              </Pressable>
+            ))}
           </View>
         </View>
 
@@ -378,7 +428,11 @@ export function CommentsExperience({ postId }: { postId: string }) {
             </Pressable>
           </View>
         )}
-      </View>
+      </Animated.View>
+
+      {/* Full-screen media viewer (item 1) — opened by tapping the media in
+          either its normal or mini state; dismiss returns here. */}
+      <FullScreenMedia visible={fullscreen} onClose={() => setFullscreen(false)} item={post} />
 
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} link={shareLink} title={caption ?? "A post on Kingdom Seed"} />
     </View>

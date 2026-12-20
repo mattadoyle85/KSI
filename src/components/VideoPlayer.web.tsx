@@ -25,14 +25,52 @@ type Props = {
   active?: boolean;
   contentFit?: "cover" | "contain";
   style?: object;
+  /**
+   * Opt-in: tapping the video toggles play/pause and flashes a centre
+   * play/pause indicator. Defaults to false so existing usages (e.g. the
+   * comments screen) are unaffected.
+   */
+  tapTogglesPlayback?: boolean;
+  /**
+   * Parity with the native player's prop. On web the tap is a DOM click that
+   * bubbles to any parent handler (e.g. PostCard's double-tap-to-like) on its
+   * own, so this build does not need to call it — it's accepted only so callers
+   * can pass the same props to both platforms.
+   */
+  onTap?: () => void;
 };
 
 /** Treat the source as HLS when it points at an `.m3u8` manifest. */
 const isHls = (u: string) => /\.m3u8(\?|#|$)/i.test(u);
 
-export function VideoPlayer({ url, poster, muted = true, active = true, contentFit = "cover", style }: Props) {
+export function VideoPlayer({ url, poster, muted = true, active = true, contentFit = "cover", style, tapTogglesPlayback = false }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [showPoster, setShowPoster] = useState(true);
+  // Brief centre glyph shown after a manual play/pause tap (opt-in only).
+  const [tapGlyph, setTapGlyph] = useState<"play" | "pause" | null>(null);
+  const glyphTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashGlyph = (g: "play" | "pause") => {
+    setTapGlyph(g);
+    if (glyphTimer.current) clearTimeout(glyphTimer.current);
+    glyphTimer.current = setTimeout(() => setTapGlyph(null), 650);
+  };
+
+  const onTapToggle = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      flashGlyph("play");
+    } else {
+      video.pause();
+      flashGlyph("pause");
+    }
+  };
+
+  // Clear any pending glyph timer on unmount.
+  useEffect(() => () => { if (glyphTimer.current) clearTimeout(glyphTimer.current); }, []);
 
   // Attach the source. HLS gets an hls.js fallback on Chrome / Firefox; every
   // other case uses the element's own `src`. Re-runs only when the URL changes.
@@ -131,7 +169,10 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
   }, [active]);
 
   return (
-    <div style={{ position: "relative", backgroundColor: "#000", overflow: "hidden", ...style }}>
+    <div
+      style={{ position: "relative", backgroundColor: "#000", overflow: "hidden", ...(tapTogglesPlayback ? { cursor: "pointer" } : null), ...style }}
+      onClick={tapTogglesPlayback ? onTapToggle : undefined}
+    >
       <video
         ref={videoRef}
         autoPlay={active}
@@ -147,6 +188,42 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
           alt=""
           style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: contentFit, pointerEvents: "none" }}
         />
+      ) : null}
+      {tapTogglesPlayback && tapGlyph ? (
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              backgroundColor: "rgba(0,0,0,0.5)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg width={28} height={28} viewBox="0 0 24 24" fill="#fff" aria-hidden>
+              {tapGlyph === "play" ? (
+                <path d="M8 5v14l11-7z" />
+              ) : (
+                <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+              )}
+            </svg>
+          </div>
+        </div>
       ) : null}
     </div>
   );

@@ -10,7 +10,8 @@ import { View, Text, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { FadeIn, useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
@@ -36,6 +37,32 @@ export default function CreateStory() {
   const [sharing, setSharing] = useState(false);
   const [camOpen, setCamOpen] = useState(false);
   const inputRef = useRef<TextInput>(null);
+
+  // Draggable text overlay (Instagram-style): pan to reposition the text within
+  // the canvas. Translation is clamped to roughly the canvas bounds.
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const maxX = useSharedValue(0);
+  const maxY = useSharedValue(0);
+  const pan = Gesture.Pan()
+    .onStart(() => {
+      startX.value = tx.value;
+      startY.value = ty.value;
+    })
+    .onUpdate((e) => {
+      const nx = startX.value + e.translationX;
+      const ny = startY.value + e.translationY;
+      tx.value = Math.min(maxX.value, Math.max(-maxX.value, nx));
+      ty.value = Math.min(maxY.value, Math.max(-maxY.value, ny));
+    });
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }, { translateY: ty.value }] }));
+  const onCanvasLayout = (e: { nativeEvent: { layout: { width: number; height: number } } }) => {
+    const { width, height } = e.nativeEvent.layout;
+    maxX.value = Math.max(0, width / 2 - 32);
+    maxY.value = Math.max(0, height / 2 - 48);
+  };
 
   const textColor = STORY_TEXT_COLORS[color];
   const canShare = (!!media || text.trim().length > 0) && !sharing;
@@ -130,35 +157,46 @@ export default function CreateStory() {
           </View>
         </View>
 
-        {/* Centre: the editable story text */}
-        <Pressable className="flex-1 items-center justify-center px-8" onPress={focusText}>
-          {editing || text.length > 0 ? (
-            <TextInput
-              ref={inputRef}
-              value={text}
-              onChangeText={setText}
-              onBlur={() => setEditing(false)}
-              placeholder={media ? "Add a caption…" : "Type something…"}
-              placeholderTextColor={media ? "rgba(255,255,255,0.7)" : textColor + "99"}
-              multiline
-              style={{
-                color: textColor,
-                fontSize: 30,
-                lineHeight: 38,
-                fontWeight: "800",
-                textAlign: "center",
-                textShadowColor: "rgba(0,0,0,0.35)",
-                textShadowRadius: 10,
-                width: "100%",
-              }}
-            />
-          ) : (
-            <Animated.View entering={FadeIn} className="items-center gap-2">
-              <AppIcon name={media ? "smile" : "create"} size={30} color="rgba(255,255,255,0.85)" />
-              <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{media ? "Tap to add text" : "Tap to type, or add a photo"}</Text>
-            </Animated.View>
-          )}
-        </Pressable>
+        {/* Centre: the editable story text. A full-area Pressable behind lets you
+            tap anywhere to start typing; the text itself sits in a horizontally
+            centred layer that can be dragged around the canvas once you've typed. */}
+        <View className="flex-1" onLayout={onCanvasLayout}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={focusText} accessibilityRole="button" accessibilityLabel="Add text" />
+
+          <View pointerEvents="box-none" className="flex-1 items-center justify-center px-8">
+            {editing || text.length > 0 ? (
+              <GestureDetector gesture={pan}>
+                <Animated.View style={[dragStyle, { width: "100%" }]}>
+                  <TextInput
+                    ref={inputRef}
+                    value={text}
+                    onChangeText={setText}
+                    onBlur={() => setEditing(false)}
+                    placeholder={media ? "Add a caption…" : "Type something…"}
+                    placeholderTextColor={media ? "rgba(255,255,255,0.7)" : textColor + "99"}
+                    multiline
+                    style={{
+                      color: textColor,
+                      fontSize: 30,
+                      lineHeight: 38,
+                      fontWeight: "800",
+                      textAlign: "center",
+                      textShadowColor: "rgba(0,0,0,0.35)",
+                      textShadowRadius: 10,
+                      width: "100%",
+                      alignSelf: "center",
+                    }}
+                  />
+                </Animated.View>
+              </GestureDetector>
+            ) : (
+              <Animated.View entering={FadeIn} pointerEvents="none" className="items-center gap-2">
+                <AppIcon name={media ? "smile" : "create"} size={30} color="rgba(255,255,255,0.85)" />
+                <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{media ? "Tap to add text" : "Tap to type, or add a photo"}</Text>
+              </Animated.View>
+            )}
+          </View>
+        </View>
 
         {/* Tool rows */}
         <View style={{ paddingBottom: insets.bottom + 10, gap: 14 }}>

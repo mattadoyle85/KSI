@@ -42,9 +42,11 @@ import {
   Mail,
   MessageCircle,
   MoreHorizontal,
+  Pause,
   Play,
   Plus,
   Radio,
+  RefreshCw,
   Repeat2,
   Search,
   Send,
@@ -84,6 +86,8 @@ export type IconName =
   | "flag"
   | "grid"
   | "play"
+  | "pause"
+  | "refresh"
   | "settings"
   | "image"
   | "camera"
@@ -139,6 +143,8 @@ export const LUCIDE: Record<IconName, LucideIcon> = {
   flag: Flag,
   grid: Grid3x3,
   play: Play,
+  pause: Pause,
+  refresh: RefreshCw,
   settings: Settings,
   image: Image,
   camera: Camera,

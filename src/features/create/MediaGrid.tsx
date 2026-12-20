@@ -17,7 +17,7 @@ import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { WebCamera } from "@/components/WebCamera";
-import { pickImages, pickMedia, pickFromCamera, type PickedMedia } from "./upload";
+import { pickImages, pickMedia, pickMediaMulti, pickFromCamera, type PickedMedia } from "./upload";
 
 export type MediaGridKind = "images" | "videos" | "all";
 
@@ -75,13 +75,19 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
 
   const add = (items: PickedMedia[]) => {
     if (!items.length) return;
-    if (!multiple || wantsVideo) {
-      onChange([items[0]]);
+    // A post is either a single video OR a photo carousel. A chosen video always
+    // collapses the selection to just that video; single-select / video-only
+    // grids likewise keep one item.
+    const video = items.find((m) => m.type === "video");
+    if (!multiple || wantsVideo || video) {
+      onChange([video ?? items[0]]);
       return;
     }
-    // Append, de-duped by uri, capped at 10 (carousel limit).
-    const seen = new Set(selected.map((m) => m.uri));
-    const merged = [...selected, ...items.filter((m) => !seen.has(m.uri))].slice(0, 10);
+    // Photos: if the current selection is a video, start a fresh carousel.
+    const base = selected.some((m) => m.type === "video") ? [] : selected;
+    const seen = new Set(base.map((m) => m.uri));
+    const photos = items.filter((m) => m.type !== "video");
+    const merged = [...base, ...photos.filter((m) => !seen.has(m.uri))].slice(0, 10);
     onChange(merged);
   };
 
@@ -92,8 +98,9 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
         if (v) add([v]);
         return;
       }
-      if (multiple && kind !== "all") {
-        add(await pickImages(10));
+      if (multiple) {
+        // "all" offers photos + a video in one picker; "images" is photos-only.
+        add(await (kind === "all" ? pickMediaMulti("all", 10) : pickImages(10)));
         return;
       }
       const m = await pickMedia(kind === "all" ? "all" : "images");
@@ -142,7 +149,7 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
         <ActionTile
           icon={wantsVideo ? "clips" : "image"}
           label="Library"
-          sub={wantsVideo ? "Pick a video" : multiple ? "Pick photos" : "Pick a photo"}
+          sub={wantsVideo ? "Pick a video" : kind === "all" ? "Photos or video" : multiple ? "Pick photos" : "Pick a photo"}
           onPress={chooseFromLibrary}
         />
 
@@ -158,7 +165,7 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
             ) : (
               <Image source={{ uri: m.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
             )}
-            {multiple && !wantsVideo ? (
+            {multiple && !wantsVideo && m.type !== "video" ? (
               <View style={{ position: "absolute", top: 5, left: 5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ color: colors.brand.deep, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
               </View>

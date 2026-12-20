@@ -118,7 +118,6 @@ export default function CreatePost() {
   const { width } = useWindowDimensions();
   const [step, setStep] = useState<Step>("pick");
   const [media, setMedia] = useState<PickedMedia[]>([]);
-  const [mediaKind, setMediaKind] = useState<"images" | "videos">("images");
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<string>("none");
   const [caption, setCaption] = useState("");
@@ -189,15 +188,11 @@ export default function CreatePost() {
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 32 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: colors.brand.bright + "1f" }}>
-            <AppIcon name={mediaKind === "videos" ? "clips" : "image"} size={30} color={colors.brand.bright} />
+            <AppIcon name="image" size={30} color={colors.brand.bright} />
           </View>
-          <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>
-            {mediaKind === "videos" ? "Add a video" : "Add photos"}
-          </Text>
+          <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Add photos or a video</Text>
           <Text style={{ color: tc.muted, fontSize: 13, textAlign: "center" }}>
-            {mediaKind === "videos"
-              ? "Pick a video below to get started."
-              : "Pick from your library below to get started."}
+            Pick from your library below — up to 10 photos, or a single video.
           </Text>
         </View>
       )}
@@ -229,38 +224,15 @@ export default function CreatePost() {
         {renderPreview(false)}
 
         <View className="px-4 py-2 flex-row items-center justify-between">
-          {/* Photos / Video picker toggle */}
-          <View className="flex-row rounded-full overflow-hidden border border-border">
-            {(["images", "videos"] as const).map((k) => {
-              const on = mediaKind === k;
-              return (
-                <Pressable
-                  key={k}
-                  onPress={() => {
-                    if (!on) {
-                      setMediaKind(k);
-                      setMedia([]);
-                      setPage(0);
-                    }
-                  }}
-                  className="px-4 py-1.5"
-                  style={{ backgroundColor: on ? tc.foreground : "transparent" }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                >
-                  <Text style={{ color: on ? tc.background : tc.muted, fontWeight: "600", fontSize: 13 }}>
-                    {k === "images" ? "Photos" : "Video"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {hasMedia ? <Text className="text-xs text-muted">{media.length} selected</Text> : null}
+          <Text className="text-xs text-muted">Up to 10 photos, or one video</Text>
+          {hasMedia ? (
+            <Text className="text-xs text-muted">{isVideo ? "1 video" : `${media.length} selected`}</Text>
+          ) : null}
         </View>
 
-        {/* The gallery grid (native) / library picker (web) */}
+        {/* The gallery grid (native) / library picker (web) — photos or a video */}
         <View style={{ flex: 1 }}>
-          <MediaGrid kind={mediaKind} multiple={mediaKind === "images"} selected={media} onChange={setMedia} />
+          <MediaGrid kind="all" multiple selected={media} onChange={setMedia} />
         </View>
 
         {/* Mode switcher — static footer, so it never paints over the grid/toggle */}

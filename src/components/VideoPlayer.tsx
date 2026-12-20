@@ -3,10 +3,11 @@
  * looping and muted by default (feed/clips autoplay), with a poster image shown
  * until the first frame. `active` lets a list pause off-screen players.
  */
-import { useEffect, useRef } from "react";
-import { View, Platform } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { View, Platform, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
+import { AppIcon } from "./AppIcon";
 
 type Props = {
   url: string;
@@ -16,14 +17,47 @@ type Props = {
   active?: boolean;
   contentFit?: "cover" | "contain";
   style?: object;
+  /**
+   * Opt-in: tapping the video toggles play/pause and flashes a centre
+   * play/pause indicator. Defaults to false so existing usages (e.g. the
+   * comments screen) are unaffected.
+   */
+  tapTogglesPlayback?: boolean;
+  /**
+   * Called on each tap when `tapTogglesPlayback` is set, AFTER the play/pause
+   * toggle. On native the inner tap Pressable would otherwise swallow the touch
+   * before it reached a parent Pressable (e.g. PostCard's double-tap-to-like),
+   * so the parent passes its tap handler here to keep that working. On web the
+   * click bubbles to the parent on its own, so the web build ignores this.
+   */
+  onTap?: () => void;
 };
 
-export function VideoPlayer({ url, poster, muted = true, active = true, contentFit = "cover", style }: Props) {
+export function VideoPlayer({ url, poster, muted = true, active = true, contentFit = "cover", style, tapTogglesPlayback = false, onTap }: Props) {
   const player = useVideoPlayer(url, (p) => {
     p.loop = true;
     p.muted = muted;
     if (active) p.play();
   });
+
+  // Brief centre glyph shown after a manual play/pause tap (opt-in only).
+  const [tapGlyph, setTapGlyph] = useState<"play" | "pause" | null>(null);
+  const glyphTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashGlyph = (g: "play" | "pause") => {
+    setTapGlyph(g);
+    if (glyphTimer.current) clearTimeout(glyphTimer.current);
+    glyphTimer.current = setTimeout(() => setTapGlyph(null), 650);
+  };
+  const onTapToggle = () => {
+    if (player.playing) {
+      player.pause();
+      flashGlyph("pause");
+    } else {
+      player.play();
+      flashGlyph("play");
+    }
+  };
+  useEffect(() => () => { if (glyphTimer.current) clearTimeout(glyphTimer.current); }, []);
 
   useEffect(() => {
     player.muted = muted;
@@ -73,6 +107,27 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
         nativeControls={false}
         allowsFullscreen={false}
       />
+      {tapTogglesPlayback ? (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => { onTapToggle(); onTap?.(); }}
+          accessibilityRole="button"
+          accessibilityLabel="Play or pause video"
+        >
+          {tapGlyph ? (
+            <View style={styles.tapGlyphWrap} pointerEvents="none">
+              <View style={styles.tapGlyphCircle}>
+                <AppIcon name={tapGlyph} size={28} color="#fff" filled />
+              </View>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  tapGlyphWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
+  tapGlyphCircle: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.5)" },
+});
