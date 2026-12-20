@@ -16,6 +16,13 @@ export type ConnectStatus = {
   payoutsEnabled: boolean;
   /** Present once onboarding has been started. */
   accountId?: string;
+  /**
+   * The viewer's relationship to this organisation, when the backend reports
+   * it. `owner` controls the money path (Stripe onboarding, payouts, bank
+   * details); `member` manages content only. Absent on older backends — the
+   * dashboard then infers a member from a 403 on the owner-only money routes.
+   */
+  role?: "owner" | "member";
 };
 
 export const isConnectReady = (s: ConnectStatus | null) => !!s?.chargesEnabled && !!s.payoutsEnabled;
