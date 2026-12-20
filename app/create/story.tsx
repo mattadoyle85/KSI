@@ -6,7 +6,7 @@
  * away; a real backend upload can slot in where noted.
  */
 import { useRef, useState } from "react";
-import { View, Text, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { View, Text, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform, StyleSheet, type PointerEvent as RNPointerEvent } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,30 +38,69 @@ export default function CreateStory() {
   const [camOpen, setCamOpen] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
-  // Draggable text overlay (Instagram-style): pan to reposition the text within
-  // the canvas. Translation is clamped to roughly the canvas bounds.
+  // Draggable text overlay (Instagram-style): the committed text is a free-
+  // floating block you drag to reposition within the canvas. Translation is
+  // clamped to roughly the canvas bounds (via the onLayout-measured maxima).
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const maxX = useSharedValue(0);
   const maxY = useSharedValue(0);
+  // Tagged 'worklet' so the native Pan.onUpdate worklet can call these directly
+  // (they also run fine from the web pointer handlers on the JS thread).
+  const clampX = (v: number) => { "worklet"; return Math.min(maxX.value, Math.max(-maxX.value, v)); };
+  const clampY = (v: number) => { "worklet"; return Math.min(maxY.value, Math.max(-maxY.value, v)); };
   const pan = Gesture.Pan()
     .onStart(() => {
       startX.value = tx.value;
       startY.value = ty.value;
     })
     .onUpdate((e) => {
-      const nx = startX.value + e.translationX;
-      const ny = startY.value + e.translationY;
-      tx.value = Math.min(maxX.value, Math.max(-maxX.value, nx));
-      ty.value = Math.min(maxY.value, Math.max(-maxY.value, ny));
+      tx.value = clampX(startX.value + e.translationX);
+      ty.value = clampY(startY.value + e.translationY);
     });
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }, { translateY: ty.value }] }));
   const onCanvasLayout = (e: { nativeEvent: { layout: { width: number; height: number } } }) => {
     const { width, height } = e.nativeEvent.layout;
     maxX.value = Math.max(0, width / 2 - 32);
     maxY.value = Math.max(0, height / 2 - 48);
+  };
+
+  // DESKTOP-WEB FIX (same pattern as the comments sheet). RNGH's web Pan is
+  // pointer-based but, wrapping a focusable/selectable <textarea>, the browser's
+  // own mouse defaults (caret placement + text selection) pre-empt the pointer
+  // stream, so a mouse drag selects the text instead of moving the block. On web
+  // we drive the SAME tx/ty shared values from DOM pointer events (which RNW
+  // maps from real PointerEvents that fire for mouse AND touch), and set
+  // userSelect:none on the block so dragging never highlights the text. We only
+  // treat it as a drag once the pointer moves past a small threshold, so a plain
+  // click still falls through to focus the input for typing. Native keeps the
+  // Gesture.Pan path above.
+  const isWeb = Platform.OS === "web";
+  const webDrag = useRef({ active: false, moved: false, sx: 0, sy: 0, baseX: 0, baseY: 0 });
+  const onTextPointerDown = (e: RNPointerEvent) => {
+    webDrag.current = { active: true, moved: false, sx: e.nativeEvent.clientX, sy: e.nativeEvent.clientY, baseX: tx.value, baseY: ty.value };
+  };
+  const onTextPointerMove = (e: RNPointerEvent) => {
+    const d = webDrag.current;
+    if (!d.active) return;
+    const dx = e.nativeEvent.clientX - d.sx;
+    const dy = e.nativeEvent.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return; // let a plain click focus the input
+    if (!d.moved) {
+      d.moved = true;
+      try {
+        (e.currentTarget as unknown as Element).setPointerCapture?.(e.nativeEvent.pointerId);
+      } catch {
+        // setPointerCapture can fail silently — drag still tracks over the view.
+      }
+    }
+    tx.value = clampX(d.baseX + dx);
+    ty.value = clampY(d.baseY + dy);
+  };
+  const onTextPointerUp = () => {
+    webDrag.current.active = false;
   };
 
   const textColor = STORY_TEXT_COLORS[color];
@@ -165,8 +204,8 @@ export default function CreateStory() {
 
           <View pointerEvents="box-none" className="flex-1 items-center justify-center px-8">
             {editing || text.length > 0 ? (
-              <GestureDetector gesture={pan}>
-                <Animated.View style={[dragStyle, { width: "100%" }]}>
+              (() => {
+                const textInput = (
                   <TextInput
                     ref={inputRef}
                     value={text}
@@ -183,12 +222,29 @@ export default function CreateStory() {
                       textAlign: "center",
                       textShadowColor: "rgba(0,0,0,0.35)",
                       textShadowRadius: 10,
-                      width: "100%",
-                      alignSelf: "center",
+                      minWidth: 160,
                     }}
                   />
-                </Animated.View>
-              </GestureDetector>
+                );
+                // The draggable block wraps the text (alignSelf:center + maxWidth,
+                // no width:100%) so it reads as a free-floating movable object
+                // rather than a full-width centred bar.
+                return isWeb ? (
+                  <Animated.View
+                    onPointerDown={onTextPointerDown}
+                    onPointerMove={onTextPointerMove}
+                    onPointerUp={onTextPointerUp}
+                    onPointerCancel={onTextPointerUp}
+                    style={[dragStyle, { alignSelf: "center", maxWidth: "100%" }, { userSelect: "none", cursor: "grab" } as object]}
+                  >
+                    {textInput}
+                  </Animated.View>
+                ) : (
+                  <GestureDetector gesture={pan}>
+                    <Animated.View style={[dragStyle, { alignSelf: "center", maxWidth: "100%" }]}>{textInput}</Animated.View>
+                  </GestureDetector>
+                );
+              })()
             ) : (
               <Animated.View entering={FadeIn} pointerEvents="none" className="items-center gap-2">
                 <AppIcon name={media ? "smile" : "create"} size={30} color="rgba(255,255,255,0.85)" />

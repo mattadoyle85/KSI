@@ -21,6 +21,7 @@ import {
   StyleSheet,
   Platform,
   useWindowDimensions,
+  type PointerEvent as RNPointerEvent,
 } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -224,13 +225,30 @@ export function CommentsExperience({ postId }: { postId: string }) {
   const shareLink = Linking.createURL(`p/${postId}`);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
 
-  // Drag-to-dismiss (item 2 regression fix). A downward Pan on the grab-handle /
-  // "Comments" header drags the whole column down; past ~120px or a fast flick
-  // we close() back to the feed, otherwise it springs back to rest. This lives
-  // on the header only (not the list or composer) so it never fights scrolling
-  // or typing, and it stays active regardless of composer focus / keyboard
-  // state — nothing here is gated on `focused`. Works on react-native-web via
-  // gesture-handler (GestureHandlerRootView wraps the app in app/_layout.tsx).
+  // Drag-to-dismiss (item 2). A downward drag on the grab-handle / "Comments"
+  // header drags the whole column down; past ~120px or a fast flick we close()
+  // back to the feed, otherwise it springs back to rest. This lives on the
+  // header only (not the list or composer) so it never fights scrolling or
+  // typing, and it stays active regardless of composer focus / keyboard state.
+  //
+  // DESKTOP-WEB FIX: RNGH's web build IS pointer-based and *should* drive this
+  // Pan with a mouse, but on this build the Pan doesn't activate for a mouse —
+  // the header wraps selectable/focusable DOM nodes (the "Comments" label +
+  // Pressable) and the browser's own mouse defaults (text selection, plus
+  // setPointerCapture silently failing — RNGH's own source notes this) pre-empt
+  // the pointer stream, so touch works but a mouse drag doesn't. Rather than
+  // fight that, on web we drive the SAME `dragY` shared value from DOM pointer
+  // events (onPointerDown/Move/Up), which react-native-web maps from real
+  // PointerEvents that fire for a mouse AND touch. Native keeps the Gesture.Pan
+  // path below untouched. `endDismiss` is the shared threshold logic.
+  const isWeb = Platform.OS === "web";
+  const endDismiss = (translationY: number, velocityY: number) => {
+    if (translationY > 120 || velocityY > 900) {
+      close();
+    } else {
+      dragY.value = withSpring(0, SPRING);
+    }
+  };
   const dismissGesture = Gesture.Pan()
     .onUpdate((e) => {
       dragY.value = Math.max(0, e.translationY);
@@ -242,6 +260,38 @@ export function CommentsExperience({ postId }: { postId: string }) {
         dragY.value = withSpring(0, SPRING);
       }
     });
+  // Web mouse/pointer drag state (translationY + a running velocity estimate).
+  const webDrag = useRef({ active: false, startY: 0, lastY: 0, lastT: 0, vy: 0 });
+  const onHeaderPointerDown = (e: RNPointerEvent) => {
+    const y = e.nativeEvent.clientY;
+    webDrag.current = { active: true, startY: y, lastY: y, lastT: e.timeStamp, vy: 0 };
+    try {
+      (e.currentTarget as unknown as Element).setPointerCapture?.(e.nativeEvent.pointerId);
+    } catch {
+      // setPointerCapture can fail silently on some targets — drag still works.
+    }
+  };
+  const onHeaderPointerMove = (e: RNPointerEvent) => {
+    const d = webDrag.current;
+    if (!d.active) return;
+    const y = e.nativeEvent.clientY;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.vy = ((y - d.lastY) / dt) * 1000; // px per second
+    d.lastY = y;
+    d.lastT = e.timeStamp;
+    dragY.value = Math.max(0, y - d.startY);
+  };
+  const onHeaderPointerUp = (e: RNPointerEvent) => {
+    const d = webDrag.current;
+    if (!d.active) return;
+    d.active = false;
+    const translationY = Math.max(0, e.nativeEvent.clientY - d.startY);
+    endDismiss(translationY, d.vy);
+    // A plain tap (no real drag) on the header while the composer is focused
+    // blurs the input (grows the mini media back) — pointer-capture can swallow
+    // the inner Pressable's press on web, so mirror it here.
+    if (translationY < 6 && focused) inputRef.current?.blur();
+  };
 
   const send = () => {
     const body = text.trim();
@@ -353,9 +403,10 @@ export function CommentsExperience({ postId }: { postId: string }) {
 
           {/* Grab handle + "Comments" title — also the drag-to-dismiss target
               (item 2). A plain tap on it (when the composer is focused) blurs the
-              input and grows the mini media back. */}
-          <GestureDetector gesture={dismissGesture}>
-            <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }}>
+              input and grows the mini media back. On web the drag is driven by
+              DOM pointer events so a mouse works; native keeps the Gesture.Pan. */}
+          {(() => {
+            const grab = (
               <Pressable
                 onPress={focused ? () => inputRef.current?.blur() : undefined}
                 style={{ alignSelf: "stretch", alignItems: "center" }}
@@ -363,8 +414,26 @@ export function CommentsExperience({ postId }: { postId: string }) {
                 {hasMedia ? <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "55", marginBottom: 8 }} /> : null}
                 <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Comments</Text>
               </Pressable>
-            </View>
-          </GestureDetector>
+            );
+            return isWeb ? (
+              <View
+                onPointerDown={onHeaderPointerDown}
+                onPointerMove={onHeaderPointerMove}
+                onPointerUp={onHeaderPointerUp}
+                onPointerCancel={onHeaderPointerUp}
+                // userSelect:none stops the mouse selecting the label mid-drag;
+                // cursor hints that the header is grabbable. (cast: RN's
+                // CursorValue type doesn't include "grab", but web honours it.)
+                style={[{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }, { userSelect: "none", cursor: "grab" } as object]}
+              >
+                {grab}
+              </View>
+            ) : (
+              <GestureDetector gesture={dismissGesture}>
+                <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }}>{grab}</View>
+              </GestureDetector>
+            );
+          })()}
           <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tc.border }} />
 
           <FlatList
