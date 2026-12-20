@@ -67,12 +67,13 @@ discoverRouter.get(
   })
 );
 
-// GET /feed/topics?cursor= — the Home "Topics" feed. Public posts by authors
-// who share at least one interest/topic with the viewer (array overlap on
-// users.interests). Follows the viewer's chosen Topics: change them in Settings
-// → Your topics and this feed changes with them. Empty when the viewer has
-// picked no topics yet (the client then prompts them to choose). Same cursor
-// shape and page size as /explore.
+// GET /feed/topics?cursor= — the Home "Topics" feed. Public posts whose own
+// topic TAGS overlap the viewer's chosen topics (array overlap on posts.tags vs
+// users.interests). Posts carry no tags yet fall back to the author sharing a
+// topic, so existing content still surfaces. Follows the viewer's chosen Topics:
+// change them in Settings → Your topics and this feed changes with them. Empty
+// when the viewer has picked no topics yet (the client then prompts them to
+// choose). Same cursor shape and page size as /explore.
 discoverRouter.get(
   "/feed/topics",
   requireAuth,
@@ -80,7 +81,10 @@ discoverRouter.get(
     const cursor = parseCursor(req.query.cursor);
     const params: unknown[] = [req.user!.id, EXPLORE_PAGE + 1];
     let where = `where ${PUBLIC_POST}
-      and u.interests && (select interests from users where id = $1)
+      and (
+        p.tags && (select interests from users where id = $1)
+        or (cardinality(p.tags) = 0 and u.interests && (select interests from users where id = $1))
+      )
       and exists (select 1 from post_media pm join media m on m.id = pm.media_id
                    where pm.post_id = p.id and m.status = 'ready')`;
     if (cursor) {

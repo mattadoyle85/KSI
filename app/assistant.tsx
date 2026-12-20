@@ -32,6 +32,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
@@ -210,7 +211,7 @@ function CampaignCard({ id, reason, tc }: { id: string; reason: string; tc: Retu
           <Text style={{ color: tc.muted, fontSize: 12 }} numberOfLines={1}>
             {c.charity.name}
           </Text>
-          {c.charity.verified ? <AppIcon name="verified" size={12} color="#5b7cf0" filled /> : null}
+          {c.charity.verified ? <VerifiedBadge size={12} /> : null}
         </View>
         <Text style={{ color: tc.muted, fontSize: 13, lineHeight: 19 }}>{reason}</Text>
         {/* Progress */}

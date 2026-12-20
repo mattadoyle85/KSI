@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ActionRail, type RailAction } from "@/components/ActionRail";
 import { colors } from "@/theme/colors";
 import { relativeTime, money, compact, colorFromId } from "@/lib/format";
@@ -47,7 +48,7 @@ export function FeedPost({ item, height }: { item: FeedItem; height: number }) {
           <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
             <View className="flex-row items-center gap-1">
               <Text className="text-white font-semibold">{a.name}</Text>
-              {a.verified ? <AppIcon name="verified" size={14} color="#5b7cf0" filled /> : null}
+              {a.verified ? <VerifiedBadge size={14} /> : null}
             </View>
             <Text className="text-white/70 text-xs">@{a.handle} · {relativeTime(item.createdAt)}</Text>
           </Pressable>

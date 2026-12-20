@@ -155,6 +155,8 @@ type CreatePostBody = {
   mediaIds?: string[];
   mediaType?: "image" | "video";
   visibility?: string;
+  /** Topic slugs the Home "Topics" feed filters on. */
+  tags?: string[];
 };
 
 export function createPost(body: CreatePostBody) {

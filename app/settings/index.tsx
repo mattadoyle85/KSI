@@ -5,12 +5,13 @@
  * session; the root navigator's auth guard then swaps to the (auth) flow.
  */
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Alert, Platform, Switch, ActivityIndicator, Linking } from "react-native";
+import { View, Text, Pressable, ScrollView, Alert, Platform, ActivityIndicator, Linking } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import type { IconName } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { GlassSwitch } from "@/components/GlassSwitch";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { useAuth } from "@/lib/auth";
@@ -87,13 +88,7 @@ function ToggleRow({ label, hint, value, onValueChange }: { label: string; hint:
         <Text className="text-foreground text-base">{label}</Text>
         <Text className="text-sm text-muted">{hint}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ true: colors.brand.bright, false: "#555" }}
-        thumbColor="#ffffff"
-        accessibilityLabel={label}
-      />
+      <GlassSwitch value={value} onValueChange={onValueChange} label={label} />
     </View>
   );
 }
@@ -194,7 +189,7 @@ export default function Settings() {
 
         <SectionLabel>Appearance</SectionLabel>
         <View className="px-4 py-1">
-          <ThemeToggle />
+          <ThemeToggle showLabel={false} />
         </View>
 
         <SectionLabel>Legal</SectionLabel>

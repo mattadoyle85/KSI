@@ -10,6 +10,8 @@ export type Author = {
   avatarUrl?: string;
   verified?: boolean;
   isLive?: boolean;
+  /** Whether the viewer already follows this author (feed drives the Follow pill). */
+  isFollowing?: boolean;
 };
 
 export type FeedItemBase = {
@@ -42,6 +44,14 @@ export type PostItem = FeedItemBase & {
   videoUrl?: string;
   thumbnailUrl?: string;
   mediaStatus?: string;
+  /**
+   * A campaign this post is raising for, when attached. Drives the donation
+   * action in the action rail (tapping opens the in-app give flow) — a post can
+   * carry a campaign/org without being a standalone campaign card.
+   */
+  campaignId?: string;
+  /** Topic slugs (see TOPICS) this post is tagged with; drives the Topics feed. */
+  tags?: string[];
   /**
    * Intrinsic media pixel dimensions, when the backend knows them. The feed uses
    * these to pick the layout (portrait → Reels-style right rail, square/landscape

@@ -23,7 +23,7 @@ type ApiProfile = {
   verified: boolean;
 };
 
-type ApiPost = { id: string; imageUrl: string | null; mediaType?: "image" | "video" };
+type ApiPost = { id: string; imageUrl: string | null; videoUrl?: string | null; mediaType?: "image" | "video" };
 
 export function useProfile(profileId: string, isOwn: boolean) {
   const [profile, setProfile] = useState<Profile | null>(() => (env.sampleContent ? sampleProfile(profileId, isOwn) : null));
@@ -47,6 +47,7 @@ export function useProfile(profileId: string, isOwn: boolean) {
             id: post.id,
             kind: post.mediaType === "video" ? "video" : "image",
             imageUrl: post.imageUrl ?? undefined,
+            videoUrl: post.videoUrl ?? undefined,
           }));
           setProfile({
             id: p.id,

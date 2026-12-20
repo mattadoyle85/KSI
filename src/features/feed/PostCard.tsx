@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ShareButton } from "@/components/ShareButton";
 import { PostMenuSheet } from "@/components/PostMenuSheet";
 import { VideoPlayer } from "@/components/VideoPlayer";
@@ -18,6 +19,7 @@ import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
+import { useFollow } from "@/features/social/useFollow";
 import { HeartButton } from "./HeartButton";
 import { SaveButton } from "./SaveButton";
 import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
@@ -25,7 +27,7 @@ import { useCollectionsState, postCollectionCount } from "@/features/collections
 import { showSaveToast } from "@/features/collections/saveToast";
 import { ReshareBubbles } from "./ReshareBubbles";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
-import type { FeedItem } from "./types";
+import type { Author, FeedItem } from "./types";
 
 /**
  * Pick the card layout from the media's aspect ratio (width / height):
@@ -37,7 +39,6 @@ const TALL_MAX_RATIO = 0.85;
 const MIN_RATIO = 4 / 5;
 const MAX_RATIO = 1.91;
 
-const VERIFIED_BLUE = colors.verified;
 
 /**
  * The media block (contained portrait, rounded) with sound toggle + overlays.
@@ -216,6 +217,23 @@ function Action({ icon, count, active, activeColor, onPress }: { icon: IconName;
   );
 }
 
+/** A compact "Follow" pill for a post header; vanishes once the viewer follows. */
+function FollowPill({ author }: { author: Author }) {
+  const { following, toggle } = useFollow(author.id, author.isFollowing ?? false);
+  if (following) return null;
+  return (
+    <Pressable
+      hitSlop={6}
+      onPress={toggle}
+      accessibilityRole="button"
+      accessibilityLabel={`Follow ${author.name}`}
+      style={{ borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: colors.brand.bright }}
+    >
+      <Text style={{ color: colors.brand.deep, fontWeight: "800", fontSize: 13 }}>Follow</Text>
+    </Pressable>
+  );
+}
+
 export function PostCard({ item }: { item: FeedItem }) {
   const tc = useThemeColors();
   const give = useGiveSwoop();
@@ -232,21 +250,24 @@ export function PostCard({ item }: { item: FeedItem }) {
   const isOwn = item.kind === "post" && !!user && item.author.id === user.id;
 
   const likers = item.likedBy ?? [];
-  const showGive = !!campaignId || env.sampleContent;
+  // A post that's raising for a campaign/org shows the donation action; campaign
+  // cards always do. Demo content shows it so the give flow is reachable offline.
+  const postCampaignId = item.kind === "post" ? item.campaignId : undefined;
+  const showGive = !!campaignId || !!postCampaignId || env.sampleContent;
+  const giveTarget = campaignId ?? postCampaignId ?? item.id;
 
-  // --- Aspect-ratio-aware layout ---------------------------------------------
-  // Portrait/tall media (incl. video) → actions down the right (Reels-style);
-  // square/landscape → actions along the bottom. Ratio comes from the backing
-  // dimensions when known, otherwise measured from the image's onLoad.
+  // --- Media-type-aware layout -----------------------------------------------
+  // Only VIDEOS overlay a Reels-style action rail on the media. IMAGES (any
+  // aspect ratio), campaigns and live keep their actions BELOW the media in a
+  // bottom row — so the picture is never covered by the like/comment/share rail.
   const isPost = item.kind === "post";
   const hasVideo = isPost && !!item.videoUrl;
   const providedRatio = isPost && item.mediaWidth && item.mediaHeight ? item.mediaWidth / item.mediaHeight : undefined;
   const [ratio, setRatio] = useState<number | undefined>(providedRatio);
   const videoish = hasVideo || (isPost && item.mediaType === "video");
   const effectiveRatio = ratio ?? (videoish ? MIN_RATIO : 1);
-  // Only posts adopt the ratio-driven layout; live/campaign keep their original
-  // portrait frame + bottom actions (their overlays assume the bottom edge).
-  const isTall = isPost && effectiveRatio <= TALL_MAX_RATIO;
+  // Videos overlay the action rail; everything else uses the bottom row.
+  const overlayActions = isPost && videoish;
   const displayRatio = isPost ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, effectiveRatio)) : MIN_RATIO;
 
   // Opening comments pushes a full-screen view where the media shrinks to a top
@@ -352,10 +373,13 @@ export function PostCard({ item }: { item: FeedItem }) {
         <Pressable className="flex-1" onPress={() => router.push(`/u/${a.id}`)}>
           <View className="flex-row items-center gap-1">
             <Text className="font-semibold text-foreground">{a.name}</Text>
-            {a.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+            {a.verified ? <VerifiedBadge size={14} /> : null}
           </View>
           <Text className="text-xs text-muted">{relativeTime(item.createdAt)}</Text>
         </Pressable>
+        {/* Follow affordance — shown next to the name for any poster the viewer
+            isn't already following (hidden once following / on your own posts). */}
+        {user && user.id !== "guest" && a.id !== user.id ? <FollowPill author={a} /> : null}
         <Pressable hitSlop={8} onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel="More options">
           <AppIcon name="more" size={22} color={tc.foreground} />
         </Pressable>
@@ -370,13 +394,14 @@ export function PostCard({ item }: { item: FeedItem }) {
           onRatio={item.kind === "post" && providedRatio == null ? setRatio : undefined}
         />
 
-        {/* Tall / portrait → Reels-style vertical action rail over the media. */}
-        {isTall ? (
+        {/* Video → Reels-style vertical action rail over the media (images use
+            the bottom row so the picture is never covered). */}
+        {overlayActions ? (
           <View pointerEvents="box-none" style={{ position: "absolute", right: 10, bottom: 14 }}>
             <ActionRail
               actions={[
                 ...(showGive
-                  ? ([{ key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY) }] as RailAction[])
+                  ? ([{ key: "give", icon: "give", label: "Give", gold: true, onPress: (e) => give(`/give/${giveTarget}`, e.nativeEvent.pageX, e.nativeEvent.pageY) }] as RailAction[])
                   : []),
                 { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} vertical color="#fff" /> },
                 { key: "comment", icon: "comment", count: item.commentCount, onPress: openComments },
@@ -388,8 +413,8 @@ export function PostCard({ item }: { item: FeedItem }) {
         ) : null}
       </View>
 
-      {/* Square / landscape → action row along the bottom … Give */}
-      {!isTall ? (
+      {/* Image / campaign / live → action row BELOW the media. */}
+      {!overlayActions ? (
         <View className="flex-row items-center px-4 py-3 gap-5">
           <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
           <Action icon="comment" onPress={openComments} />
@@ -398,7 +423,9 @@ export function PostCard({ item }: { item: FeedItem }) {
           {showGive ? (
             <Pressable
               className="flex-row items-center gap-1.5 bg-gold rounded-full pl-3 pr-4 py-2"
-              onPress={(e) => give(`/give/${campaignId ?? item.id}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
+              accessibilityRole="button"
+              accessibilityLabel="Give to this campaign"
+              onPress={(e) => give(`/give/${giveTarget}`, e.nativeEvent.pageX, e.nativeEvent.pageY)}
             >
               <AppIcon name="heart" size={16} color="#0a1410" filled />
               <Text className="text-brand-deep font-bold">Give</Text>

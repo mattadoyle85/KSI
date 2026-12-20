@@ -58,8 +58,12 @@ givingRouter.post(
     // Donor can optionally gross up to cover Stripe's processing fee.
     const coverCents = feeCovered ? estimatedStripeFeeCents(amountCents) : 0;
     const chargedCents = amountCents + coverCents;
-    // KSI's platform fee + any fee-cover routed back so the charity nets the gift.
-    const applicationFee = platformFeeCents(amountCents) + coverCents;
+    // Application fee (what Stripe routes back to the platform out of the charge):
+    // KSI's 1% platform fee PLUS the card processing fee. Stripe deducts its real
+    // fee from the platform's settlement, so the platform nets ~1% and the charity
+    // receives the gift minus the card fee (or the full gift minus 1% when the
+    // donor covers fees, since they add coverCents on top).
+    const applicationFee = platformFeeCents(amountCents) + estimatedStripeFeeCents(amountCents);
 
     // Attach the donor's platform Customer + an ephemeral key so the native
     // PaymentSheet can show saved cards and offer to save this one. Whether the

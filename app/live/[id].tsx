@@ -87,7 +87,11 @@ export default function LiveRoom() {
       <View className="absolute right-3" style={{ bottom: insets.bottom + 180 }}>
         <ActionRail
           actions={[
-            { key: "give", icon: "give", label: "Give", gold: true, onPress: onGive },
+            // Give appears whenever this stream is raising for a campaign — tapping
+            // opens the in-app give flow (with a swoop from the button).
+            ...(stream.campaignId
+              ? [{ key: "give", icon: "give" as const, label: "Give", gold: true, onPress: onGive }]
+              : []),
             { key: "like", node: <HeartButton liked={liked} count={reactions} onPress={react} size={30} vertical color="#ffffff" /> },
             { key: "comment", icon: "comment", count: messages.length },
             {

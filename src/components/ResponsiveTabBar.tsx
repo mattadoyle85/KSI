@@ -90,7 +90,16 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const wide = width >= WIDE_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
-  const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
+  // Carry the real profile photo so the nav shows the user's avatar (sidebar +
+  // profile tab) instead of falling back to "MD" initials; initials only when
+  // there genuinely is no photo.
+  const me = {
+    id: user?.id ?? "demo",
+    name: user?.name ?? "Demo User",
+    handle: user?.handle ?? "you",
+    avatarUrl: user?.avatarUrl,
+    verified: user?.verified,
+  };
 
   // The profile tab shows the account's avatar (like Instagram), everything else
   // an icon. Icons stay as outlines (filling some Lucide glyphs — e.g. Film —
