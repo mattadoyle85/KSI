@@ -48,6 +48,17 @@ async function main() {
   // bag of boolean toggles (went_live, gifts, new_followers, ksi_news); absent
   // keys fall back to on in the client. Idempotent across redeploys.
   await pool.query(`alter table users add column if not exists notif_prefs jsonb not null default '{}'::jsonb`);
+
+  // A post can be attached to a campaign (shows the donation action in the feed).
+  await pool.query(`alter table posts add column if not exists campaign_id uuid`);
+
+  // Topic tags on posts and campaigns, so the Home "Topics" feed can filter to
+  // the viewer's chosen topics (users.interests) via array overlap. GIN indexes
+  // make the `&&` overlap lookups fast. Idempotent across redeploys.
+  await pool.query(`alter table posts add column if not exists tags text[] not null default '{}'::text[]`);
+  await pool.query(`alter table campaigns add column if not exists tags text[] not null default '{}'::text[]`);
+  await pool.query(`create index if not exists posts_tags_gin on posts using gin (tags)`);
+  await pool.query(`create index if not exists campaigns_tags_gin on campaigns using gin (tags)`);
 }
 
 main()

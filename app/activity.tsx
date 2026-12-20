@@ -106,8 +106,8 @@ function EmptyState({
       <Text className="font-semibold text-lg text-foreground">{title}</Text>
       <Text className="text-center text-muted">{subtitle}</Text>
       {cta ? (
-        <Pressable className="bg-gold rounded-full px-6 py-3 mt-2" onPress={onCta}>
-          <Text className="text-brand-deep font-bold">{cta}</Text>
+        <Pressable className="rounded-full px-6 py-3 mt-2 active:opacity-90" style={{ backgroundColor: colors.brand.bright }} onPress={onCta}>
+          <Text className="font-bold" style={{ color: colors.brand.deep }}>{cta}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -198,7 +198,7 @@ export default function Activity() {
             title="Your first gift awaits"
             subtitle="Your gifts and receipts show here."
             cta="Find a cause"
-            onCta={() => router.replace("/(tabs)/search")}
+            onCta={() => router.push("/(tabs)/search?seg=Campaigns")}
           />
         )}
       </ScrollView>

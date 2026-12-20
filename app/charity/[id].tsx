@@ -4,12 +4,12 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { money, colorFromId } from "@/lib/format";
 import { useThemeColors } from "@/theme/useTheme";
 import { useCharity } from "@/features/give/useCharities";
 
-const VERIFIED_BLUE = "#5b7cf0";
 
 export default function Charity() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,7 +45,7 @@ export default function Charity() {
                 <Text className="font-bold text-lg text-foreground" numberOfLines={1}>
                   {charity?.name ?? "Charity"}
                 </Text>
-                {charity?.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
+                {charity?.verified ? <VerifiedBadge size={16} /> : null}
               </View>
               {charity?.country ? <Text className="text-sm text-muted">{charity.country}</Text> : null}
             </View>
@@ -53,7 +53,7 @@ export default function Charity() {
 
           {charity?.verified ? (
             <View className="self-start flex-row items-center gap-1.5 bg-foreground/5 border border-border px-3 py-1 rounded-full">
-              <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled />
+              <VerifiedBadge size={14} />
               <Text className="text-xs font-semibold text-muted">Reviewed and approved by KSI</Text>
             </View>
           ) : null}

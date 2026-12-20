@@ -17,6 +17,7 @@ type Author = {
   handle: string;
   avatarUrl?: string;
   verified: boolean;
+  isFollowing?: boolean;
 };
 
 function authorFrom(row: {
@@ -25,6 +26,7 @@ function authorFrom(row: {
   author_handle: string;
   author_avatar_key: string | null;
   author_verified: boolean;
+  author_is_following?: boolean;
 }): Author {
   return {
     id: row.author_id,
@@ -32,6 +34,7 @@ function authorFrom(row: {
     handle: row.author_handle,
     avatarUrl: row.author_avatar_key ? mediaUrl(row.author_avatar_key) : undefined,
     verified: row.author_verified,
+    isFollowing: row.author_is_following ?? undefined,
   };
 }
 
@@ -60,15 +63,19 @@ export type PostRow = {
   author_handle: string;
   author_avatar_key: string | null;
   author_verified: boolean;
+  author_is_following: boolean;
   prayed: boolean;
   saved: boolean;
   boosted_at: Date | null;
+  campaign_id: string | null;
+  tags: string[] | null;
 };
 
 export const POST_SELECT = `
-  select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at, p.boosted_at,
+  select p.id, p.caption, p.like_count, p.comment_count, p.share_count, p.created_at, p.boosted_at, p.campaign_id, p.tags,
          u.id as author_id, u.name as author_name, u.handle as author_handle,
          u.avatar_key as author_avatar_key, u.verified as author_verified,
+         exists(select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id) as author_is_following,
          exists(select 1 from reactions r where r.post_id = p.id and r.user_id = $1 and r.comment_id is null) as prayed,
          exists(select 1 from saves s where s.post_id = p.id and s.user_id = $1) as saved
     from posts p
@@ -136,6 +143,8 @@ function toFeedItem(p: PostRow, media: { type: string; url: string; status: stri
     videoUrl: video?.url,
     mediaType: video ? ("video" as const) : images.length ? ("image" as const) : undefined,
     mediaStatus: media[0]?.status,
+    campaignId: p.campaign_id ?? undefined,
+    tags: p.tags && p.tags.length ? p.tags : undefined,
   };
 }
 
@@ -337,6 +346,19 @@ postsRouter.post(
     const mediaIds = Array.isArray(body.mediaIds) ? body.mediaIds.filter((x): x is string => typeof x === "string") : [];
     if (!caption && mediaIds.length === 0) throw new HttpError(400, "a post needs a caption or media");
 
+    // Topic tags: slugs the Home "Topics" feed filters on. Sanitise to kebab-case
+    // slugs, de-duplicate and cap at 8 so a post can't carry arbitrary payloads.
+    const tags = Array.isArray(body.tags)
+      ? Array.from(
+          new Set(
+            body.tags
+              .filter((x): x is string => typeof x === "string")
+              .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40))
+              .filter(Boolean)
+          )
+        ).slice(0, 8)
+      : [];
+
     if (mediaIds.length) {
       const owned = await query<{ id: string }>(
         `select id from media where id = any($1) and owner_id = $2 and status = 'ready'`,
@@ -347,8 +369,8 @@ postsRouter.post(
 
     const postId = await tx(async (client) => {
       const ins = await client.query<{ id: string }>(
-        `insert into posts (author_id, caption, visibility) values ($1, $2, $3) returning id`,
-        [req.user!.id, caption, visibility]
+        `insert into posts (author_id, caption, visibility, tags) values ($1, $2, $3, $4) returning id`,
+        [req.user!.id, caption, visibility, tags]
       );
       const id = ins.rows[0].id;
       for (let i = 0; i < mediaIds.length; i++) {
@@ -525,6 +547,9 @@ postsRouter.post(
       await client.query(`update posts set comment_count = comment_count + 1 where id = $1`, [req.params.id]);
       return ins.rows[0];
     });
+    // Include the author's avatar so the posted comment keeps the user's profile
+    // picture (req.user has no avatar_key, so read it alongside).
+    const av = await query<{ avatar_key: string | null }>(`select avatar_key from users where id = $1`, [req.user!.id]);
     res.status(201).json({
       id: created.id,
       author: {
@@ -532,6 +557,7 @@ postsRouter.post(
         name: req.user!.name,
         handle: req.user!.handle,
         verified: req.user!.verified,
+        avatarUrl: av.rows[0]?.avatar_key ? mediaUrl(av.rows[0].avatar_key) : undefined,
       },
       text,
       time: relativeTime(created.created_at),
@@ -596,7 +622,10 @@ postsRouter.get(
     res.json(
       items.map((p) => ({
         id: p.id,
-        imageUrl: p.imageUrl ?? p.videoUrl ?? null,
+        // Keep the image cover and the video URL distinct: a video's cover is a
+        // first frame of the clip, not an <img> of the mp4 (which renders blank).
+        imageUrl: p.imageUrl ?? null,
+        videoUrl: p.videoUrl ?? null,
         mediaType: p.videoUrl ? "video" : "image",
       }))
     );

@@ -3,6 +3,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money, compact, colorFromId } from "@/lib/format";
@@ -11,7 +12,6 @@ import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { GoalLiquid } from "@/features/give/GoalLiquid";
 import { confirmReport } from "@/features/social/report";
 
-const VERIFIED_BLUE = "#5b7cf0";
 
 export default function CampaignDetail() {
   const tc = useThemeColors();
@@ -54,7 +54,7 @@ export default function CampaignDetail() {
             <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
               {c.charity.name}
             </Text>
-            {c.charity.verified ? <AppIcon name="verified" size={18} color={VERIFIED_BLUE} filled /> : null}
+            {c.charity.verified ? <VerifiedBadge size={18} /> : null}
           </Pressable>
 
           {/* Days left pill */}

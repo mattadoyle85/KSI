@@ -8,6 +8,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -74,10 +75,12 @@ export default function TrustScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
-        {/* Hero */}
-        <Animated.View entering={FadeInDown.duration(400)} className="items-center px-6 pt-6 pb-1">
+        {/* Hero — centre the badge + intro explicitly (items-center from the
+            className isn't reliably applied to Animated.View on web, which left
+            the hero badge and intro flush-left while the title looked centred). */}
+        <Animated.View entering={FadeInDown.duration(400)} className="px-6 pt-6 pb-1" style={{ alignItems: "center" }}>
           <View className="w-16 h-16 rounded-2xl items-center justify-center mb-3" style={{ backgroundColor: colors.verified + "1f" }}>
-            <AppIcon name="verified" size={34} color={colors.verified} filled />
+            <VerifiedBadge size={34} />
           </View>
           <Text className="font-display text-3xl text-foreground text-center">Every badge is earned</Text>
           <Text className="text-muted text-center text-[14px] leading-5 mt-2 max-w-[340px]">
@@ -97,11 +100,11 @@ export default function TrustScreen() {
         <View className="bg-foreground/5 border border-border rounded-2xl px-4 py-1 mx-5">
           <GiftRow label="Your gift" value="$25.00" strong />
           <GiftRow label="Card processing (2.9% + 30¢)" value="−$1.03" />
-          <GiftRow label="KSI keeps" value="$0.00" />
-          <GiftRow label="Charity receives" value="≈ $23.97" strong accent />
+          <GiftRow label="KSI platform fee (1%)" value="−$0.25" />
+          <GiftRow label="Charity receives" value="≈ $23.72" strong accent />
         </View>
         <Text className="text-muted text-[13px] leading-5 px-5 pt-3">
-          KSI takes no cut of your gift. The only deduction is the card processor's fee — and if you tick “Cover processing fees” at checkout, the charity receives your full $25.00.
+          KSI keeps a 1% platform fee to run the platform; the rest of the deduction is the card processor's fee. If you tick “Cover processing fees” at checkout, the charity receives your full gift minus KSI's 1%.
         </Text>
 
         {/* How moderation works */}

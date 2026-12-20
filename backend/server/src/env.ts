@@ -52,7 +52,8 @@ export const env = {
   // Signing secret of the second Stripe endpoint, the one that listens to
   // connected accounts (account.updated). Optional so the server boots without it.
   stripeConnectWebhookSecret: optional("STRIPE_CONNECT_WEBHOOK_SECRET", ""),
-  platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "500")),
+  // KSI keeps a 1% platform fee (100 bps). Overridable via PLATFORM_FEE_BPS.
+  platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "100")),
   connectReturnUrl: optional("STRIPE_CONNECT_RETURN_URL", "https://ksi-app-6ed14.web.app/connect/return"),
   connectRefreshUrl: optional("STRIPE_CONNECT_REFRESH_URL", "https://ksi-app-6ed14.web.app/connect/refresh"),
 

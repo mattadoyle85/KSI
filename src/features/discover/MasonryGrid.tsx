@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect } from "react";
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { Image } from "expo-image";
+import { MediaThumb } from "@/components/MediaThumb";
 import Animated, {
   Easing,
   FadeInDown,
@@ -25,7 +25,7 @@ import Animated, {
 import { AppIcon } from "@/components/AppIcon";
 import { colorFromId } from "@/lib/format";
 
-export type MasonryTile = { key: string; ratio: number; uri?: string; isVideo?: boolean; onPress?: () => void };
+export type MasonryTile = { key: string; ratio: number; uri?: string; videoUrl?: string; isVideo?: boolean; onPress?: () => void };
 
 const GAP = 8;
 const STAGGER = 8; // tiles per cascade window
@@ -46,8 +46,8 @@ function Tile({ tile, delay, reduce }: { tile: MasonryTile; delay: number; reduc
       <View
         style={{ aspectRatio: 1 / tile.ratio, borderRadius: 14, overflow: "hidden", backgroundColor: colorFromId(tile.key) + "30" }}
       >
-        {tile.uri ? (
-          <Image source={{ uri: tile.uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" transition={200} />
+        {tile.uri || (tile.isVideo && tile.videoUrl) ? (
+          <MediaThumb imageUrl={tile.uri} videoUrl={tile.videoUrl} isVideo={tile.isVideo} />
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
             <AppIcon name={tile.isVideo ? "clips" : "image"} size={26} color={colorFromId(tile.key)} filled={tile.isVideo} />

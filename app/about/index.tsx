@@ -99,8 +99,11 @@ export default function AboutScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
-        {/* Crown header */}
-        <Animated.View entering={FadeInDown.duration(400)} className="items-center px-6 pt-6 pb-2">
+        {/* Crown header — centre the logo + tagline explicitly. `items-center`
+            from the className isn't reliably applied to Animated.View on web, so
+            RN's default alignItems:stretch left the fixed-width logo and the
+            max-width tagline flush-left while the full-width title looked centred. */}
+        <Animated.View entering={FadeInDown.duration(400)} className="px-6 pt-6 pb-2" style={{ alignItems: "center" }}>
           <View className="w-16 h-16 rounded-2xl items-center justify-center mb-3" style={{ backgroundColor: colors.warm.periwinkle + "22" }}>
             <KsIcon height={40} color={colors.warm.periwinkle} />
           </View>

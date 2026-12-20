@@ -21,6 +21,12 @@ export function sampleStream(id: string): StreamInfo {
     host: people[0],
     viewers: 842,
     startedAt: new Date(Date.now() - 23 * 60_000).toISOString(),
+    // A public HLS test manifest so the no-backend demo plays real video (the
+    // live deploy uses the backend's Cloudflare Stream URL instead), and a
+    // campaign so the Give button appears and works in the demo room.
+    playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    status: "live",
+    campaignId: "camp-6",
   };
 }
 

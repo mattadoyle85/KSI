@@ -41,6 +41,7 @@ import { type PickedMedia } from "@/features/create/upload";
 import { startUpload } from "@/features/create/uploadQueue";
 import { MediaGrid } from "@/features/create/MediaGrid";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
+import { TOPICS } from "@/features/topics/topics";
 
 type Step = "pick" | "edit" | "compose";
 
@@ -124,6 +125,7 @@ export default function CreatePost() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState("");
   const [showTags, setShowTags] = useState(false);
+  const [topics, setTopics] = useState<string[]>([]);
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
   const [showEmoji, setShowEmoji] = useState(false);
@@ -159,6 +161,7 @@ export default function CreatePost() {
       mediaType: isVideo ? "video" : media.length ? "image" : undefined,
       caption: finalCaption,
       visibility,
+      tags: topics.length ? topics : undefined,
     });
     router.replace("/(tabs)");
   };
@@ -412,6 +415,50 @@ export default function CreatePost() {
               <GlossyButton size="sm" label="Add" disabled={!tagDraft.trim()} onPress={addTag} />
             </View>
           ) : null}
+        </View>
+
+        {/* Topics — real tags that drive the Home "Topics" feed. */}
+        <View className="border-b border-border pb-4 gap-3">
+          <View className="flex-row items-center gap-3">
+            <AppIcon name="sparkles" size={22} color={colors.brand.bright} />
+            <View className="flex-1">
+              <Text className="font-semibold text-foreground">Topics</Text>
+              <Text className="text-sm text-muted">
+                {topics.length ? `${topics.length} chosen` : "Help people find this in their topics feed"}
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            {TOPICS.map((t) => {
+              const on = topics.includes(t.id);
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() =>
+                    setTopics((cur) => (on ? cur.filter((x) => x !== t.id) : [...cur, t.id]))
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    borderRadius: 999,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    backgroundColor: on ? colors.brand.bright : tc.foreground + "0d",
+                    borderWidth: 1,
+                    borderColor: on ? colors.brand.bright : tc.border,
+                  }}
+                >
+                  <AppIcon name={t.icon} size={14} color={on ? colors.brand.deep : tc.muted} />
+                  <Text style={{ fontSize: 13, fontWeight: on ? "700" : "500", color: on ? colors.brand.deep : tc.foreground }}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Attach campaign */}

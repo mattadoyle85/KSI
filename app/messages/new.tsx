@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useThemeColors } from "@/theme/useTheme";
 import { env } from "@/lib/env";
 import { CONVERSATIONS } from "@/features/messages/sample";
@@ -88,7 +89,7 @@ export default function NewMessage() {
             <View className="flex-1">
               <View className="flex-row items-center gap-1">
                 <Text style={{ color: tc.foreground, fontSize: 15, fontWeight: "600" }}>{p.name}</Text>
-                {p.verified ? <AppIcon name="verified" size={13} color="#5b7cf0" filled /> : null}
+                {p.verified ? <VerifiedBadge size={13} /> : null}
               </View>
               <Text style={{ color: tc.muted, fontSize: 13 }}>{p.handle}</Text>
             </View>

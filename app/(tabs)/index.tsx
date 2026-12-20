@@ -70,7 +70,7 @@ export default function Home() {
   const unread = useUnreadCount();
   const dmUnread = useUnreadDMs();
   const { user } = useAuth();
-  const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: "you" };
+  const me = { id: user?.id ?? "demo", name: user?.name ?? "Demo User", handle: user?.handle ?? "you", avatarUrl: user?.avatarUrl };
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <PostCard item={item} />, []);
 

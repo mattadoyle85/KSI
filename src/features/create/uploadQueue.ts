@@ -24,6 +24,8 @@ export type UploadInput = {
   mediaType?: "image" | "video";
   caption?: string;
   visibility?: string;
+  /** Topic slugs the Home "Topics" feed filters on. */
+  tags?: string[];
 };
 
 export type UploadJob = {
@@ -86,6 +88,7 @@ async function run(entry: Entry) {
       mediaIds: mediaIds.length ? mediaIds : undefined,
       mediaType: input.mediaType,
       visibility: input.visibility,
+      tags: input.tags?.length ? input.tags : undefined,
     });
 
     patch(id, { status: "done", progress: 1 });

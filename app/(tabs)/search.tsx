@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList, StyleSheet } from "react-native";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import type { LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -23,7 +24,6 @@ import { useExplore } from "@/features/discover/useExplore";
 import { MasonryGrid, type MasonryTile } from "@/features/discover/MasonryGrid";
 
 const SEGMENTS = ["Posts", "Campaigns", "Charities", "Streams"] as const;
-const VERIFIED_BLUE = colors.verified;
 
 const TILE_RATIOS = [1, 1.3, 0.82, 1.15, 1.45, 0.92];
 function ratioFor(id: string): number {
@@ -49,6 +49,7 @@ function PostsGrid() {
         key: p.id,
         ratio: ratioFor(p.id),
         uri: p.thumbnailUrl ?? p.imageUrl ?? undefined,
+        videoUrl: p.videoUrl,
         isVideo: p.mediaType === "video",
         onPress: () => router.push(`/p/${p.id}`),
       }))
@@ -106,7 +107,7 @@ function CharitiesList() {
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-foreground" numberOfLines={1}>{item.name}</Text>
-              {item.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+              {item.verified ? <VerifiedBadge size={14} /> : null}
             </View>
             <Text className="text-sm text-muted" numberOfLines={1}>{item.subtitle}</Text>
           </View>
@@ -185,7 +186,7 @@ function SearchResults({ query }: { query: string }) {
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-foreground" numberOfLines={1}>{p.name}</Text>
-              {p.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+              {p.verified ? <VerifiedBadge size={14} /> : null}
             </View>
             <Text className="text-sm text-muted">@{p.handle}</Text>
           </View>
@@ -201,7 +202,7 @@ function SearchResults({ query }: { query: string }) {
           <View className="flex-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-semibold text-foreground" numberOfLines={1}>{c.name}</Text>
-              {c.verified ? <AppIcon name="verified" size={14} color={VERIFIED_BLUE} filled /> : null}
+              {c.verified ? <VerifiedBadge size={14} /> : null}
             </View>
             <Text className="text-sm text-muted" numberOfLines={1}>{c.mission ?? "Verified charity"}</Text>
           </View>
@@ -227,7 +228,13 @@ function SearchResults({ query }: { query: string }) {
 export default function Search() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const [seg, setSeg] = useState<(typeof SEGMENTS)[number]>("Posts");
+  // An optional ?seg=Campaigns deep-link (e.g. from Activity → "Find a cause")
+  // opens straight to that segment instead of the default Posts tab.
+  const { seg: segParam } = useLocalSearchParams<{ seg?: string }>();
+  const initialSeg = (SEGMENTS as readonly string[]).includes(segParam ?? "")
+    ? (segParam as (typeof SEGMENTS)[number])
+    : "Posts";
+  const [seg, setSeg] = useState<(typeof SEGMENTS)[number]>(initialSeg);
   const [q, setQ] = useState("");
   const searching = q.trim().length > 0;
 

@@ -1,6 +1,6 @@
 import type { Author } from "@/features/feed/types";
 
-export type GridPost = { id: string; kind: "image" | "video"; imageUrl?: string };
+export type GridPost = { id: string; kind: "image" | "video"; imageUrl?: string; videoUrl?: string };
 
 export type Profile = {
   id: string;

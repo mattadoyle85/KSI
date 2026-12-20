@@ -9,6 +9,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { useAuth } from "@/lib/auth";
@@ -42,7 +43,7 @@ export default function Inbox() {
         <View className="flex-1">
           <View className="flex-row items-center gap-1">
             <Text style={{ color: tc.foreground, fontSize: 15, fontWeight: c.unread ? "700" : "600" }} numberOfLines={1}>{c.user.name}</Text>
-            {c.user.verified ? <AppIcon name="verified" size={13} color="#5b7cf0" filled /> : null}
+            {c.user.verified ? <VerifiedBadge size={13} /> : null}
           </View>
           <Text style={{ color: c.unread ? tc.foreground : tc.muted, fontSize: 13.5, fontWeight: c.unread ? "600" : "400" }} numberOfLines={1}>
             {preview}{last ? `  ·  ${last.time}` : ""}

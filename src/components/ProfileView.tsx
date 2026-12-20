@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ActivityIndicator, View, Text, Pressable, ScrollView, Share, Platform, Alert } from "react-native";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { MediaThumb } from "@/components/MediaThumb";
 import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ProfileMenuSheet } from "@/components/ProfileMenuSheet";
@@ -16,8 +17,8 @@ import { compact, colorFromId } from "@/lib/format";
 import { authorOf } from "@/features/profile/sample";
 import { useProfile } from "@/features/profile/useProfile";
 import { useSaved } from "@/features/profile/useSaved";
+import { startConversation } from "@/features/messages/useMessages";
 
-const VERIFIED_BLUE = colors.verified;
 
 function Stat({ n, label }: { n: number; label: string }) {
   return (
@@ -84,6 +85,21 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
     Share.share({ message: `${p.name} (@${p.handle}) on ${env.appName}\n${url}`, url }).catch(() => {});
   };
 
+  // Open (or start) a 1:1 conversation with this person. Offline there's no
+  // conversation to create, so fall back to the inbox.
+  const onMessage = async () => {
+    if (!env.hasBackend) {
+      router.push("/messages" as never);
+      return;
+    }
+    try {
+      const id = await startConversation(p.id);
+      router.push(`/messages/${id}` as never);
+    } catch {
+      router.push("/messages" as never);
+    }
+  };
+
   // Photos and videos live in separate tabs: the grid tab shows photo posts,
   // the clips tab shows video posts, filtered by each post's media type.
   const videoPosts = p.grid.filter((g) => g.kind === "video");
@@ -142,7 +158,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
           <View className="items-center gap-1">
             <View className="flex-row items-center gap-1">
               <Text className="font-bold text-foreground text-lg" numberOfLines={1}>{p.name}</Text>
-              {p.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
+              {p.verified ? <VerifiedBadge size={16} /> : null}
             </View>
             {p.bio ? <Text className="text-[15px] leading-5 text-foreground text-center">{p.bio}</Text> : null}
           </View>
@@ -196,11 +212,11 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
               </Pressable>
               <Pressable
                 className="flex-1 border border-border rounded-full py-2.5 items-center"
-                onPress={onShare}
+                onPress={onMessage}
                 accessibilityRole="button"
-                accessibilityLabel="Share profile"
+                accessibilityLabel="Message"
               >
-                <Text className="font-semibold text-foreground">Share profile</Text>
+                <Text className="font-semibold text-foreground">Message</Text>
               </Pressable>
             </View>
           )}
@@ -241,19 +257,18 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         {/* Saved grid */}
         {tab === "saved" ? (
           <View className="flex-row flex-wrap">
-            {savedPosts.map((s) => {
-              const uri = s.thumbnailUrl ?? s.imageUrl;
-              return (
-                <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${s.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
-                  <View className="aspect-square overflow-hidden items-end p-1.5" style={{ backgroundColor: colorFromId(s.id) + "30" }}>
-                    {uri ? (
-                      <Image source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
-                    ) : null}
-                    {s.mediaType === "video" ? <AppIcon name="play" size={16} color="#fff" filled /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
+            {savedPosts.map((s) => (
+              <Pressable key={s.id} className="w-1/3 p-0.5" onPress={() => router.push(`/p/${s.id}`)} accessibilityRole="button" accessibilityLabel="Open post">
+                <View className="aspect-square overflow-hidden items-end p-1.5" style={{ backgroundColor: colorFromId(s.id) + "30" }}>
+                  <MediaThumb
+                    imageUrl={s.imageUrl ?? s.thumbnailUrl}
+                    videoUrl={s.videoUrl}
+                    isVideo={s.mediaType === "video"}
+                  />
+                  {s.mediaType === "video" ? <AppIcon name="play" size={16} color="#fff" filled /> : null}
+                </View>
+              </Pressable>
+            ))}
             {savedPosts.length === 0 ? (
               <Text className="text-center w-full text-muted py-16">No saved posts yet</Text>
             ) : null}
@@ -267,13 +282,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
                 className="aspect-square items-end justify-start p-1.5 overflow-hidden"
                 style={{ backgroundColor: colorFromId(p.id + g.id) + "40" }}
               >
-                {g.imageUrl ? (
-                  <Image
-                    source={{ uri: g.imageUrl }}
-                    style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-                    contentFit="cover"
-                  />
-                ) : null}
+                <MediaThumb imageUrl={g.imageUrl} videoUrl={g.videoUrl} isVideo={g.kind === "video"} />
                 {g.kind === "video" ? <AppIcon name="play" size={16} color="#fff" filled /> : null}
               </View>
             </Pressable>

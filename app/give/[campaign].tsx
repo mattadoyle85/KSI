@@ -4,17 +4,17 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
-import { processingFee } from "@/features/give/types";
+import { platformFee, cardFee } from "@/features/give/types";
 import { useCampaign, donate } from "@/features/give/useCampaigns";
 import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { confirmDonation } from "@/features/give/payments";
 
-const VERIFIED_BLUE = "#5b7cf0";
 
 export default function GiveSheet() {
   const tc = useThemeColors();
@@ -34,11 +34,15 @@ export default function GiveSheet() {
   const [submitting, setSubmitting] = useState(false);
 
   const gift = custom ? Math.max(0, parseFloat(customText) || 0) : amount;
-  const fee = coverFees ? processingFee(gift) : 0;
+  // Card processing (≈2.9%+30¢) and KSI's 1% platform fee — same model as the
+  // Trust Center worked example and the backend charge.
+  const processing = cardFee(gift);
+  const ksiFee = platformFee(gift);
+  const fee = coverFees ? processing : 0; // what the donor adds to cover the card fee
   const total = gift + fee;
-  // What the charity nets: the full gift when the donor covers the fee, else the
-  // gift less the processing fee.
-  const charityReceives = coverFees ? gift : Math.max(0, gift - processingFee(gift));
+  // What the charity nets: the gift minus KSI's 1%, and minus the card fee unless
+  // the donor covers it.
+  const charityReceives = Math.max(0, gift - ksiFee - (coverFees ? 0 : processing));
 
   if (!c) return <CampaignMissing loading={loading} />;
 
@@ -128,7 +132,7 @@ export default function GiveSheet() {
               <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
                 {c.charity.name}
               </Text>
-              {c.charity.verified ? <AppIcon name="verified" size={16} color={VERIFIED_BLUE} filled /> : null}
+              {c.charity.verified ? <VerifiedBadge size={16} /> : null}
             </View>
             <Text className="text-xs text-muted">Reviewed and approved by KSI</Text>
           </View>
@@ -247,7 +251,7 @@ export default function GiveSheet() {
             <Text className="font-semibold text-foreground">
               Cover processing fees {fee > 0 ? `(+${money(fee, c.currency, { cents: true })})` : ""}
             </Text>
-            <Text className="text-sm text-muted">{charityShort} receives your full gift</Text>
+            <Text className="text-sm text-muted">{charityShort} receives your full gift, minus KSI's 1%</Text>
           </View>
         </Pressable>
 
@@ -258,10 +262,14 @@ export default function GiveSheet() {
             <Text className="text-foreground font-semibold">{money(gift, c.currency, { cents: true })}</Text>
           </View>
           <View className="flex-row items-center justify-between py-2.5 border-b border-border">
-            <Text className="text-sm text-muted">{coverFees ? "Processing (you cover it)" : "Processing fee"}</Text>
+            <Text className="text-sm text-muted">{coverFees ? "Card processing (you cover it)" : "Card processing (2.9% + 30¢)"}</Text>
             <Text className="text-foreground font-semibold">
-              {coverFees ? `+${money(fee, c.currency, { cents: true })}` : `−${money(processingFee(gift), c.currency, { cents: true })}`}
+              {coverFees ? `+${money(processing, c.currency, { cents: true })}` : `−${money(processing, c.currency, { cents: true })}`}
             </Text>
+          </View>
+          <View className="flex-row items-center justify-between py-2.5 border-b border-border">
+            <Text className="text-sm text-muted">KSI platform fee (1%)</Text>
+            <Text className="text-foreground font-semibold">−{money(ksiFee, c.currency, { cents: true })}</Text>
           </View>
           <View className="flex-row items-center justify-between py-2.5">
             <Text className="text-sm font-semibold text-foreground">{charityShort} receives ≈</Text>

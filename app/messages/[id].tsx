@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { useThread } from "@/features/messages/useMessages";
@@ -97,7 +98,7 @@ export default function DMThread() {
           <View>
             <View className="flex-row items-center gap-1">
               <Text style={{ color: tc.foreground, fontSize: 15, fontWeight: "700" }} numberOfLines={1}>{convo.user.name}</Text>
-              {convo.user.verified ? <AppIcon name="verified" size={13} color="#5b7cf0" filled /> : null}
+              {convo.user.verified ? <VerifiedBadge size={13} /> : null}
             </View>
             {convo.online ? <Text style={{ color: tc.muted, fontSize: 12 }}>Active now</Text> : null}
           </View>

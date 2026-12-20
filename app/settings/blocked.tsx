@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -44,7 +45,7 @@ export default function BlockedAccounts() {
               <View className="flex-1">
                 <View className="flex-row items-center gap-1">
                   <Text className="text-foreground font-semibold" numberOfLines={1}>{u.name}</Text>
-                  {u.verified ? <AppIcon name="verified" size={14} color={colors.verified} filled /> : null}
+                  {u.verified ? <VerifiedBadge size={14} /> : null}
                 </View>
                 <Text className="text-sm text-muted" numberOfLines={1}>@{u.handle}</Text>
               </View>
