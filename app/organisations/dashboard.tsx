@@ -6,7 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
 import { money } from "@/lib/format";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { env } from "@/lib/env";
 import {
   fetchConnectStatus,
@@ -34,6 +34,8 @@ const LINK_EXPIRED = "That Stripe link expired. Tap above to get a new one.";
 const STATUS_FAILED = "Couldn't check your payout status with Stripe. Please try again in a moment.";
 const DEMO_NOTICE = "This is a demo. In the live app, this opens Stripe to verify your organisation and bank account.";
 
+const is403 = (e: unknown) => e instanceof ApiError && e.status === 403;
+
 export default function OrgDashboard() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -46,6 +48,10 @@ export default function OrgDashboard() {
   const { connect } = useLocalSearchParams<{ connect?: string }>();
   const [status, setStatus] = useState<ConnectStatus | null>(null);
   const [statusFailed, setStatusFailed] = useState(false);
+  // A member (not the owner) manages content only — the money path is the
+  // owner's. The owner-only routes 403 for them; we show a clean content view
+  // instead of the payout UI, and never surface those 403s as errors.
+  const [isMember, setIsMember] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [notice, setNotice] = useState<string | null>(connect === "expired" ? LINK_EXPIRED : null);
 
@@ -54,17 +60,31 @@ export default function OrgDashboard() {
       setLoading(false);
       return Promise.resolve();
     }
+    // The owner-only money routes 403 for a member; note that and fall back to
+    // an empty value so the rest of the load still settles.
+    let denied = false;
+    const ownerOnly = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
+      p.catch((e) => {
+        if (is403(e)) denied = true;
+        return fallback;
+      });
     return Promise.all([
-      api.get<Balance>("/withdrawals/balance").catch(() => ({ balance: 0, currency: "USD" })),
-      api.get<PayoutMethod[]>("/payouts/methods").catch(() => []),
-      api.get<Withdrawal[]>("/withdrawals").catch(() => []),
+      ownerOnly(api.get<Balance>("/withdrawals/balance"), { balance: 0, currency: "USD" }),
+      ownerOnly(api.get<PayoutMethod[]>("/payouts/methods"), []),
+      ownerOnly(api.get<Withdrawal[]>("/withdrawals"), []),
+      // Status reads for owner AND member, so it won't 403 for a member; it's
+      // only how we learn the role when the backend reports one.
       fetchConnectStatus().then((s) => ({ s, failed: false }), () => ({ s: null, failed: true })),
     ]).then(([b, m, w, { s, failed }]) => {
+      const member = s?.role === "member" || denied;
+      setIsMember(member);
       setBalance(b);
       setMethods(m);
       setWithdrawals(w);
       setStatus(s);
-      setStatusFailed(failed);
+      // A member's money routes are meant to 403 — that isn't a Stripe outage,
+      // so don't show them the status-failed error.
+      setStatusFailed(member ? false : failed);
       setLoading(false);
     });
   }, []);
@@ -134,6 +154,40 @@ export default function OrgDashboard() {
 
       {loading ? (
         <View className="flex-1 items-center justify-center"><ActivityIndicator color={colors.brand.bright} /></View>
+      ) : isMember ? (
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-foreground/5 border border-border rounded-2xl p-5 gap-3">
+            <View className="w-11 h-11 rounded-full items-center justify-center" style={{ backgroundColor: "rgba(52,211,153,0.12)" }}>
+              <AppIcon name="create" size={22} color={colors.brand.bright} />
+            </View>
+            <Text className="font-display text-2xl text-foreground">You help run this organisation</Text>
+            <Text className="text-[15px] leading-6 text-muted">
+              You're a member, so you manage its content — write campaigns, post updates from the field and go
+              live. Donations, bank details and payouts are handled by the organisation's owner.
+            </Text>
+          </View>
+
+          <View className="gap-2">
+            <Text className="font-semibold text-foreground">What you can do</Text>
+            <Text className="text-[15px] leading-6 text-muted">
+              Create posts, campaigns and live streams from the{" "}
+              <Text className="text-foreground font-semibold">+</Text> button. They appear on the organisation's
+              page once reviewed.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              className="self-start rounded-full px-7 py-3.5 mt-1"
+              style={{ backgroundColor: colors.brand.bright }}
+              onPress={() => router.replace("/(tabs)")}
+            >
+              <Text className="font-bold" style={{ color: colors.brand.deep }}>Back to the app</Text>
+            </Pressable>
+          </View>
+
+          <Text className="text-sm leading-5 text-muted">
+            Need to manage payouts or bank details? Ask the organisation's owner — they set those up.
+          </Text>
+        </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
           {/* Balance */}
