@@ -315,7 +315,7 @@ adminRouter.get(
     const r = await query(
       `select c.id, c.title, c.charity_id as "charityId", ch.name as "charityName",
               c.goal_cents as "goalCents", c.raised_cents as "raisedCents",
-              c.currency, c.status, c.created_at as "createdAt"
+              c.currency, c.status, c.is_primary as "isPrimary", c.created_at as "createdAt"
          from campaigns c join charities ch on ch.id = c.charity_id
         order by c.created_at desc limit 500`
     );
@@ -371,7 +371,7 @@ adminRouter.post(
            values ($1, $2, $3, $4, $5, 'active')
          returning id, charity_id as "charityId", title,
                    goal_cents as "goalCents", raised_cents as "raisedCents",
-                   currency, status, created_at as "createdAt"`,
+                   currency, status, is_primary as "isPrimary", created_at as "createdAt"`,
         [charityId, title, story, Math.round(goalCents), currency]
       );
       res.status(201).json(r.rows[0]);
@@ -433,11 +433,45 @@ adminRouter.post(
       `update campaigns set ${sets.join(", ")} where id = $${i}
        returning id, charity_id as "charityId", title,
                  goal_cents as "goalCents", raised_cents as "raisedCents",
-                 currency, status, created_at as "createdAt"`,
+                 currency, status, is_primary as "isPrimary", created_at as "createdAt"`,
       vals
     );
     if (!r.rowCount) throw new HttpError(404, "campaign not found");
     res.json(r.rows[0]);
+  })
+);
+
+// POST /admin/campaigns/:id/primary — mark this campaign as its charity's MAIN
+// campaign (the default Give target). One primary per charity, so clear the flag
+// on the charity's other campaigns first, in a single transaction. Returns the
+// updated campaign in the same shape as the edit endpoint (plus isPrimary).
+adminRouter.post(
+  "/admin/campaigns/:id/primary",
+  asyncHandler(async (req, res) => {
+    const row = await tx(async (client) => {
+      const found = await client.query<{ charity_id: string }>(
+        `select charity_id from campaigns where id = $1`,
+        [req.params.id]
+      );
+      if (!found.rowCount) return null;
+      const charityId = found.rows[0]!.charity_id;
+      // Clear any existing primary for this charity, then set the new one. Doing
+      // the clear first keeps the campaigns_one_primary partial unique index happy.
+      await client.query(
+        `update campaigns set is_primary = false where charity_id = $1 and is_primary`,
+        [charityId]
+      );
+      const updated = await client.query(
+        `update campaigns set is_primary = true where id = $1
+         returning id, charity_id as "charityId", title,
+                   goal_cents as "goalCents", raised_cents as "raisedCents",
+                   currency, status, is_primary as "isPrimary", created_at as "createdAt"`,
+        [req.params.id]
+      );
+      return updated.rows[0];
+    });
+    if (!row) throw new HttpError(404, "campaign not found");
+    res.json(row);
   })
 );
 
@@ -543,7 +577,7 @@ adminRouter.get(
               m.role as "membershipRole", m.created_at as "linkedAt"
          from charity_members m
          join users u on u.id = m.user_id
-        where m.charity_id = $1
+        where m.charity_id = $1 and m.scope = 'charity'
         order by (m.role = 'owner') desc, m.created_at asc`,
       [req.params.id]
     );
@@ -552,7 +586,8 @@ adminRouter.get(
 );
 
 // POST /admin/organizations/:id/members  { userId, role } — link a user to the
-// org or change their role (owner = money path, member = content). Upserts.
+// org or change their role (owner = money path, admin = content, supporter =
+// connected only). Upserts the charity-scope membership.
 adminRouter.post(
   "/admin/organizations/:id/members",
   asyncHandler(async (req, res) => {
@@ -560,8 +595,8 @@ adminRouter.post(
     const userId = String(req.body?.userId ?? "").trim();
     const role = String(req.body?.role ?? "").trim();
     if (!userId) throw new HttpError(400, "userId required");
-    if (role !== "owner" && role !== "member") {
-      throw new HttpError(400, "role must be 'owner' or 'member'");
+    if (role !== "owner" && role !== "admin" && role !== "supporter") {
+      throw new HttpError(400, "role must be 'owner', 'admin' or 'supporter'");
     }
     const [org, usr] = await Promise.all([
       query(`select 1 from charities where id = $1`, [charityId]),
@@ -570,16 +605,16 @@ adminRouter.post(
     if (!org.rowCount) throw new HttpError(404, "organization not found");
     if (!usr.rowCount) throw new HttpError(404, "user not found");
 
-    // Demoting the org's sole owner to member would strand its money path, so
-    // refuse it — the symmetric guard to the last-owner check on DELETE below.
-    if (role === "member") {
+    // Demoting the org's sole owner to admin or supporter would strand its money
+    // path, so refuse it — the symmetric guard to the last-owner check on DELETE.
+    if (role !== "owner") {
       const cur = await query<{ role: string }>(
-        `select role from charity_members where charity_id = $1 and user_id = $2`,
+        `select role from charity_members where charity_id = $1 and user_id = $2 and scope = 'charity'`,
         [charityId, userId]
       );
       if (cur.rows[0]?.role === "owner") {
         const owners = await query<{ n: string }>(
-          `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner'`,
+          `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner' and scope = 'charity'`,
           [charityId]
         );
         if (Number(owners.rows[0]!.n) <= 1) {
@@ -591,7 +626,7 @@ adminRouter.post(
     await query(
       `insert into charity_members (charity_id, user_id, role)
          values ($1, $2, $3)
-       on conflict (charity_id, user_id) do update set role = excluded.role`,
+       on conflict (charity_id, user_id) where scope = 'charity' do update set role = excluded.role`,
       [charityId, userId, role]
     );
     const m = await query(
@@ -599,7 +634,7 @@ adminRouter.post(
               u.role as "userRole", u.status,
               cm.role as "membershipRole", cm.created_at as "linkedAt"
          from charity_members cm join users u on u.id = cm.user_id
-        where cm.charity_id = $1 and cm.user_id = $2`,
+        where cm.charity_id = $1 and cm.user_id = $2 and cm.scope = 'charity'`,
       [charityId, userId]
     );
     res.status(201).json({ member: m.rows[0] });
@@ -614,20 +649,20 @@ adminRouter.delete(
   asyncHandler(async (req, res) => {
     const { id: charityId, userId } = req.params;
     const target = await query<{ role: string }>(
-      `select role from charity_members where charity_id = $1 and user_id = $2`,
+      `select role from charity_members where charity_id = $1 and user_id = $2 and scope = 'charity'`,
       [charityId, userId]
     );
     if (!target.rowCount) throw new HttpError(404, "this user isn't linked to the organization");
     if (target.rows[0]!.role === "owner") {
       const owners = await query<{ n: string }>(
-        `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner'`,
+        `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner' and scope = 'charity'`,
         [charityId]
       );
       if (Number(owners.rows[0]!.n) <= 1) {
         throw new HttpError(400, "an organization must keep at least one owner — assign another owner first");
       }
     }
-    await query(`delete from charity_members where charity_id = $1 and user_id = $2`, [charityId, userId]);
+    await query(`delete from charity_members where charity_id = $1 and user_id = $2 and scope = 'charity'`, [charityId, userId]);
     res.json({ id: userId, removed: true });
   })
 );

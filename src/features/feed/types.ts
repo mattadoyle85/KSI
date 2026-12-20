@@ -12,6 +12,8 @@ export type Author = {
   isLive?: boolean;
   /** Whether the viewer already follows this author (feed drives the Follow pill). */
   isFollowing?: boolean;
+  /** When the author is connected to a charity, the campaign a "Give" button for their posts sends to (their charity's main campaign). */
+  giveCampaignId?: string;
 };
 
 export type FeedItemBase = {
