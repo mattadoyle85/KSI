@@ -76,7 +76,7 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
   const inner = (
     <>
       {videoUrl ? (
-        <VideoPlayer url={videoUrl} poster={(item.kind === "post" ? item.thumbnailUrl : undefined) ?? uri} muted={muted} style={{ width: "100%", height: "100%" }} />
+        <VideoPlayer url={videoUrl} poster={(item.kind === "post" ? item.thumbnailUrl : undefined) ?? uri} muted={muted} tapTogglesPlayback onTap={onDoubleLike ? () => handleTap() : undefined} style={{ width: "100%", height: "100%" }} />
       ) : images ? (
         <ScrollView
           horizontal

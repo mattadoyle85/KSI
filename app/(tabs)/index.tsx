@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { View, Text, FlatList, RefreshControl, Pressable, useWindowDimensions } from "react-native";
+import { View, Text, FlatList, RefreshControl, Pressable, ActivityIndicator, Platform, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -58,6 +58,40 @@ function FeedModeTabs({ mode, onChange }: { mode: FeedMode; onChange: (m: FeedMo
   );
 }
 
+/**
+ * Web-only refresh affordance. react-native-web's RefreshControl renders nothing
+ * and never fires onRefresh (no pull gesture on the web), so the pull-to-refresh
+ * wired on the FlatList is a no-op there. This gives the web a visible way to
+ * reload the feed and shows a spinner while it's refreshing. Native keeps the
+ * platform pull-to-refresh and never renders this.
+ */
+function WebRefreshBar({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
+  const tc = useThemeColors();
+  if (Platform.OS !== "web") return null;
+  return (
+    <View className="items-center py-2">
+      <Pressable
+        onPress={onRefresh}
+        disabled={refreshing}
+        accessibilityRole="button"
+        accessibilityLabel="Refresh feed"
+        accessibilityState={{ busy: refreshing }}
+        className="flex-row items-center gap-2 rounded-full px-3.5 py-1.5"
+        style={{ borderWidth: 1, borderColor: tc.border, backgroundColor: tc.foreground + "0a" }}
+      >
+        {refreshing ? (
+          <ActivityIndicator size="small" color={colors.brand.bright} />
+        ) : (
+          <AppIcon name="refresh" size={15} color={colors.brand.bright} />
+        )}
+        <Text className="text-[13px] font-semibold" style={{ color: tc.foreground }}>
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function Home() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -99,7 +133,9 @@ export default function Home() {
   const feed = src.loading ? (
     <FeedSkeleton />
   ) : (
-    <FlatList
+    <>
+      <WebRefreshBar refreshing={src.refreshing} onRefresh={src.refresh} />
+      <FlatList
       data={src.items}
       keyExtractor={(it) => it.id}
       renderItem={renderItem}
@@ -112,7 +148,8 @@ export default function Home() {
       onEndReached={src.loadMore}
       contentContainerStyle={{ paddingBottom: 110 }}
       style={{ flex: 1, width: "100%", maxWidth: FEED_MAX, alignSelf: "center" }}
-    />
+      />
+    </>
   );
 
   // Wide web: Instagram-style centered feed with a right suggestions column.

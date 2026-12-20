@@ -70,6 +70,28 @@ export async function pickImages(limit = 10): Promise<PickedMedia[]> {
   return res.assets.map(toPicked);
 }
 
+/**
+ * Pick photos and/or a video in one go (for the post composer's unified
+ * gallery). The caller decides how to reconcile a mixed selection — a post is
+ * either a photo carousel OR a single video, so a chosen video collapses the
+ * selection to just that video (see MediaGrid).
+ */
+export async function pickMediaMulti(
+  kind: "all" | "images" | "videos" = "all",
+  limit = 10,
+): Promise<PickedMedia[]> {
+  const res = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes:
+      kind === "images" ? ["images"] : kind === "videos" ? ["videos"] : ["images", "videos"],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    quality: 1,
+    videoMaxDuration: 90,
+  });
+  if (res.canceled || !res.assets?.length) return [];
+  return res.assets.map(toPicked);
+}
+
 type UploadTarget = {
   mediaId: string;
   type: "image" | "video";
