@@ -78,6 +78,14 @@ charitiesRouter.post(
       req.user!.id,
     ]);
 
+    // Link the applicant as the organization's owner (the money-path role).
+    await query(
+      `insert into charity_members (charity_id, user_id, role)
+         values ($1, $2, 'owner')
+       on conflict (charity_id, user_id) do nothing`,
+      [charityId, req.user!.id]
+    );
+
     res.status(201).json({ charityId, status: "pending" });
   })
 );

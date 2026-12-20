@@ -13,6 +13,7 @@ export type User = {
   role: Role;
   status: AccountStatus;
   verified: boolean;
+  avatarUrl: string | null;
   posts: number;
   joined: string; // ISO date (YYYY-MM-DD)
 };

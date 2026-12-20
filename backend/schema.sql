@@ -203,6 +203,18 @@ create table charity_applications (
   created_at    timestamptz not null default now()
 );
 
+-- Users linked to a charity, with their role. `owner` controls the money path
+-- (Stripe onboarding, payouts, bank details); `member` manages campaigns and
+-- content only. An org can have many members; a user can be linked to many orgs.
+create table charity_members (
+  charity_id uuid not null references charities(id) on delete cascade,
+  user_id    uuid not null references users(id) on delete cascade,
+  role       text not null check (role in ('owner','member')),
+  created_at timestamptz not null default now(),
+  primary key (charity_id, user_id)
+);
+create index on charity_members (user_id);
+
 create table campaigns (
   id          uuid primary key default gen_random_uuid(),
   charity_id  uuid not null references charities(id) on delete cascade,

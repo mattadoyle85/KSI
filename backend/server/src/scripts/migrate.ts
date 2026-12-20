@@ -80,6 +80,39 @@ async function main() {
     primary key (post_id, user_id)
   )`);
   await pool.query(`create index if not exists post_tags_user_created on post_tags (user_id, created_at desc)`);
+
+  // Link users to a charity with a role (owner controls the money path; member
+  // manages content only). Added 2026-12-20; retires the submittedBy-inference-only link.
+  await pool.query(`
+    create table if not exists charity_members (
+      charity_id uuid not null references charities(id) on delete cascade,
+      user_id    uuid not null references users(id) on delete cascade,
+      role       text not null check (role in ('owner','member')),
+      created_at timestamptz not null default now(),
+      primary key (charity_id, user_id)
+    )
+  `);
+  await pool.query(`create index if not exists charity_members_user_idx on charity_members (user_id)`);
+
+  // Backfill owners from the legacy link: the applicant who submitted each
+  // charity's most recent application (payload.submittedBy) becomes its owner.
+  // Idempotent; the regex guards the ::uuid cast against a malformed value.
+  // Console-created orgs have no application, so they get no owner here — an
+  // admin assigns one from the new Members UI.
+  await pool.query(`
+    with latest as (
+      select distinct on (ca.charity_id)
+             ca.charity_id, ca.payload->>'submittedBy' as uid
+        from charity_applications ca
+       where ca.charity_id is not null
+         and ca.payload->>'submittedBy' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+       order by ca.charity_id, ca.created_at desc
+    )
+    insert into charity_members (charity_id, user_id, role)
+    select l.charity_id, u.id, 'owner'
+      from latest l join users u on u.id = l.uid::uuid
+    on conflict (charity_id, user_id) do nothing
+  `);
 }
 
 main()

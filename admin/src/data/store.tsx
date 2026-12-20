@@ -3,7 +3,7 @@
 // admin mutation endpoints. There's no realtime channel, so the console fetches
 // on mount and refetches after each mutation (and via the header Refresh button).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiError, uploadOrgImage } from "@/lib/api";
+import { api, ApiError, uploadOrgImage, listMembers, addMember, removeMember, type OrgMember } from "@/lib/api";
 import {
   type User,
   type Organization,
@@ -19,6 +19,7 @@ import {
 type ApiUser = {
   id: string; name: string | null; handle: string | null; email: string | null;
   role: User["role"]; status: User["status"]; verified: boolean;
+  avatarUrl: string | null;
   joined: string; posts: number;
 };
 type ApiOrg = {
@@ -64,6 +65,7 @@ function mapUser(u: ApiUser): User {
     role: u.role,
     status: u.status,
     verified: !!u.verified,
+    avatarUrl: u.avatarUrl ?? null,
     posts: Number(u.posts ?? 0),
     joined: dateOnly(u.joined),
   };
@@ -130,6 +132,8 @@ function mapPost(p: ApiPost): Post {
   };
 }
 
+export type { OrgMember } from "@/lib/api";
+
 export type CreateOrgInput = { name: string; country?: string; type?: string; status?: OrgStatus };
 export type CreateUserInput = { email: string; password: string; name: string; role?: User["role"] };
 export type CreateCampaignInput = {
@@ -187,6 +191,9 @@ type AdminData = {
   setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
   updateCampaign: (id: string, patch: UpdateCampaignInput) => Promise<void>;
+  listMembers: (orgId: string) => Promise<OrgMember[]>;
+  addMember: (orgId: string, userId: string, role: "owner" | "member") => Promise<void>;
+  removeMember: (orgId: string, userId: string) => Promise<void>;
 };
 
 const Ctx = createContext<AdminData | null>(null);
@@ -297,6 +304,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const listMembersFn = async (orgId: string) => (await listMembers(orgId)).members;
+    const addMemberFn = async (orgId: string, userId: string, role: "owner" | "member") => {
+      await addMember(orgId, userId, role);
+    };
+    const removeMemberFn = async (orgId: string, userId: string) => {
+      await removeMember(orgId, userId);
+    };
+
     const empty =
       loaded && !error && users.length === 0 && organizations.length === 0 && campaigns.length === 0 && posts.length === 0;
 
@@ -328,6 +343,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setUserStatus,
       createCampaign,
       updateCampaign,
+      listMembers: listMembersFn,
+      addMember: addMemberFn,
+      removeMember: removeMemberFn,
     };
   }, [users, organizations, campaigns, posts, streams, loading, error, refreshing, loaded, load]);
 

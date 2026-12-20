@@ -103,3 +103,27 @@ export async function uploadOrgImage(
   if (!put.ok) throw new ApiError(put.status, "Image upload to storage failed.");
   return api.post(`/admin/organizations/${orgId}/image`, { kind, storageKey: up.storageKey });
 }
+
+export type OrgMember = {
+  id: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  userRole: string;
+  status: string;
+  membershipRole: "owner" | "member";
+  linkedAt: string;
+};
+
+/** Users linked to an organization (owners first). */
+export function listMembers(orgId: string) {
+  return api.get<{ members: OrgMember[] }>(`/admin/organizations/${orgId}/members`);
+}
+/** Link a user to an organization, or change their role. owner = money path, member = content. */
+export function addMember(orgId: string, userId: string, role: "owner" | "member") {
+  return api.post<{ member: OrgMember }>(`/admin/organizations/${orgId}/members`, { userId, role });
+}
+/** Unlink a user from an organization. */
+export function removeMember(orgId: string, userId: string) {
+  return api.del<{ id: string; removed: boolean }>(`/admin/organizations/${orgId}/members/${userId}`);
+}

@@ -43,13 +43,20 @@ adminRouter.get(
 adminRouter.get(
   "/admin/users",
   asyncHandler(async (_req, res) => {
-    const r = await query(
+    const r = await query<{ avatar_key: string | null } & Record<string, unknown>>(
       `select u.id, u.name, u.handle, u.email, u.role, u.status, u.verified,
-              u.created_at as joined,
+              u.avatar_key, u.created_at as joined,
               (select count(*) from posts p where p.author_id = u.id)::int as posts
          from users u order by u.created_at desc limit 500`
     );
-    res.json({ users: r.rows });
+    // Expose a resolved avatar URL (never the raw storage key), matching how
+    // posts/orgs return media. The console falls back to initials when null.
+    res.json({
+      users: r.rows.map((row) => {
+        const { avatar_key, ...rest } = row;
+        return { ...rest, avatarUrl: avatar_key ? mediaUrl(avatar_key) : null };
+      }),
+    });
   })
 );
 
@@ -522,6 +529,106 @@ adminRouter.post(
     ]);
     if (!r.rowCount) throw new HttpError(404, "charity not found");
     res.json(r.rows[0]);
+  })
+);
+
+// GET /admin/organizations/:id/members — users linked to this org and their
+// role (owner controls the money path; member manages content only). Owners first.
+adminRouter.get(
+  "/admin/organizations/:id/members",
+  asyncHandler(async (req, res) => {
+    const r = await query(
+      `select u.id, u.name, u.handle, u.email,
+              u.role as "userRole", u.status,
+              m.role as "membershipRole", m.created_at as "linkedAt"
+         from charity_members m
+         join users u on u.id = m.user_id
+        where m.charity_id = $1
+        order by (m.role = 'owner') desc, m.created_at asc`,
+      [req.params.id]
+    );
+    res.json({ members: r.rows });
+  })
+);
+
+// POST /admin/organizations/:id/members  { userId, role } — link a user to the
+// org or change their role (owner = money path, member = content). Upserts.
+adminRouter.post(
+  "/admin/organizations/:id/members",
+  asyncHandler(async (req, res) => {
+    const charityId = req.params.id;
+    const userId = String(req.body?.userId ?? "").trim();
+    const role = String(req.body?.role ?? "").trim();
+    if (!userId) throw new HttpError(400, "userId required");
+    if (role !== "owner" && role !== "member") {
+      throw new HttpError(400, "role must be 'owner' or 'member'");
+    }
+    const [org, usr] = await Promise.all([
+      query(`select 1 from charities where id = $1`, [charityId]),
+      query(`select 1 from users where id = $1`, [userId]),
+    ]);
+    if (!org.rowCount) throw new HttpError(404, "organization not found");
+    if (!usr.rowCount) throw new HttpError(404, "user not found");
+
+    // Demoting the org's sole owner to member would strand its money path, so
+    // refuse it — the symmetric guard to the last-owner check on DELETE below.
+    if (role === "member") {
+      const cur = await query<{ role: string }>(
+        `select role from charity_members where charity_id = $1 and user_id = $2`,
+        [charityId, userId]
+      );
+      if (cur.rows[0]?.role === "owner") {
+        const owners = await query<{ n: string }>(
+          `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner'`,
+          [charityId]
+        );
+        if (Number(owners.rows[0]!.n) <= 1) {
+          throw new HttpError(400, "an organization must keep at least one owner — assign another owner first");
+        }
+      }
+    }
+
+    await query(
+      `insert into charity_members (charity_id, user_id, role)
+         values ($1, $2, $3)
+       on conflict (charity_id, user_id) do update set role = excluded.role`,
+      [charityId, userId, role]
+    );
+    const m = await query(
+      `select u.id, u.name, u.handle, u.email,
+              u.role as "userRole", u.status,
+              cm.role as "membershipRole", cm.created_at as "linkedAt"
+         from charity_members cm join users u on u.id = cm.user_id
+        where cm.charity_id = $1 and cm.user_id = $2`,
+      [charityId, userId]
+    );
+    res.status(201).json({ member: m.rows[0] });
+  })
+);
+
+// DELETE /admin/organizations/:id/members/:userId — unlink a user. Refuses to
+// remove the last owner, so an org can never be left with nobody to run its
+// money path (reassign ownership first).
+adminRouter.delete(
+  "/admin/organizations/:id/members/:userId",
+  asyncHandler(async (req, res) => {
+    const { id: charityId, userId } = req.params;
+    const target = await query<{ role: string }>(
+      `select role from charity_members where charity_id = $1 and user_id = $2`,
+      [charityId, userId]
+    );
+    if (!target.rowCount) throw new HttpError(404, "this user isn't linked to the organization");
+    if (target.rows[0]!.role === "owner") {
+      const owners = await query<{ n: string }>(
+        `select count(*)::text as n from charity_members where charity_id = $1 and role = 'owner'`,
+        [charityId]
+      );
+      if (Number(owners.rows[0]!.n) <= 1) {
+        throw new HttpError(400, "an organization must keep at least one owner — assign another owner first");
+      }
+    }
+    await query(`delete from charity_members where charity_id = $1 and user_id = $2`, [charityId, userId]);
+    res.json({ id: userId, removed: true });
   })
 );
 
