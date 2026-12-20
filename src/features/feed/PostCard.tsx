@@ -226,8 +226,8 @@ function Action({ icon, count, active, activeColor, onPress }: { icon: IconName;
 
 /**
  * One-tap repost / un-repost toggle. On/off only (no count) — the active
- * (reshared) state tints + fills the repeat icon in elio orange, matching the
- * other active actions. Inactive uses the caller's icon color (white over
+ * (reshared) state tints the repeat icon elio orange (outline only — no fill),
+ * only changing its stroke color. Inactive uses the caller's icon color (white over
  * video media, foreground in the bottom row). Mirrors the Follow pill: its
  * own optimistic state lives in the useReshare hook.
  */
@@ -241,7 +241,7 @@ function RepostAction({ postId, reshared: initial, size = 26, color }: { postId:
       accessibilityLabel={reshared ? "Remove repost" : "Repost"}
       accessibilityState={{ selected: reshared }}
     >
-      <AppIcon name="repeat" size={size} color={reshared ? colors.brand.bright : color} filled={reshared} />
+      <AppIcon name="repeat" size={size} color={reshared ? colors.brand.bright : color} filled={false} />
     </Pressable>
   );
 }

@@ -17,6 +17,7 @@ import { showSaveToast } from "@/features/collections/saveToast";
 import { useGiveSwoop } from "@/features/give/GiveTransition";
 import { useClips } from "@/features/feed/useClips";
 import { useFollow } from "@/features/social/useFollow";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
@@ -45,6 +46,7 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(true);
   const { following, toggle } = useFollow(item.author.id);
+  const { user } = useAuth();
   const give = useGiveSwoop();
   const [liked, setLiked] = useState(!!item.prayed);
   const [likeCount, setLikeCount] = useState(item.prayerCount);
@@ -158,15 +160,17 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
             <Avatar author={item.author} size={40} ring="none" />
             <Text className="text-white font-semibold">{item.author.handle}</Text>
           </Pressable>
-          <Pressable
-            className="rounded-full px-3.5 py-1 border"
-            style={{ borderColor: following ? "rgba(255,255,255,0.4)" : colors.brand.bright, backgroundColor: following ? "transparent" : colors.brand.bright }}
-            onPress={toggle}
-          >
-            <Text className="text-xs font-bold" style={{ color: following ? "#fff" : colors.brand.deep }}>
-              {following ? "Following" : "Follow"}
-            </Text>
-          </Pressable>
+          {item.author.id !== user?.id && (
+            <Pressable
+              className="rounded-full px-3.5 py-1 border"
+              style={{ borderColor: following ? "rgba(255,255,255,0.4)" : colors.brand.bright, backgroundColor: following ? "transparent" : colors.brand.bright }}
+              onPress={toggle}
+            >
+              <Text className="text-xs font-bold" style={{ color: following ? "#fff" : colors.brand.deep }}>
+                {following ? "Following" : "Follow"}
+              </Text>
+            </Pressable>
+          )}
         </View>
         {item.caption ? (
           <Text className="text-white mt-2" numberOfLines={2}>
