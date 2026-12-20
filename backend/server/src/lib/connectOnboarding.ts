@@ -36,10 +36,16 @@ export async function startCharityOnboarding(
   let created = false;
 
   if (!accountId) {
+    // Stripe refuses a transfers-capable account without a contact email, so fail
+    // early with a clear message instead of Stripe's opaque validation error.
+    const contactEmail = (email ?? "").trim();
+    if (!contactEmail) {
+      throw new Error("A contact email is required to create the organisation's Stripe account.");
+    }
     const account = await stripe.accounts.create({
       type: "express",
       country: (charity.country || "US").toUpperCase(),
-      email: email ?? undefined,
+      email: contactEmail,
       business_type: "non_profit",
       capabilities: {
         card_payments: { requested: true },
