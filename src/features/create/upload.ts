@@ -179,8 +179,15 @@ type CreatePostBody = {
   visibility?: string;
   /** Topic slugs the Home "Topics" feed filters on. */
   tags?: string[];
+  /** Real user ids of people tagged in the post. */
+  taggedUserIds?: string[];
 };
 
 export function createPost(body: CreatePostBody) {
-  return api.post("/posts", body);
+  const { taggedUserIds, ...rest } = body;
+  return api.post("/posts", {
+    ...rest,
+    // Only send tagged people when there are any, so posts with none stay clean.
+    ...(taggedUserIds?.length ? { taggedUserIds } : {}),
+  });
 }

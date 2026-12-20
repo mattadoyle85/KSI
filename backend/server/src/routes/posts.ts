@@ -66,6 +66,7 @@ export type PostRow = {
   author_is_following: boolean;
   prayed: boolean;
   saved: boolean;
+  reshared: boolean;
   boosted_at: Date | null;
   campaign_id: string | null;
   tags: string[] | null;
@@ -77,7 +78,8 @@ export const POST_SELECT = `
          u.avatar_key as author_avatar_key, u.verified as author_verified,
          exists(select 1 from follows f where f.follower_id = $1 and f.followee_id = u.id) as author_is_following,
          exists(select 1 from reactions r where r.post_id = p.id and r.user_id = $1 and r.comment_id is null) as prayed,
-         exists(select 1 from saves s where s.post_id = p.id and s.user_id = $1) as saved
+         exists(select 1 from saves s where s.post_id = p.id and s.user_id = $1) as saved,
+         exists(select 1 from reshares rs where rs.post_id = p.id and rs.user_id = $1) as reshared
     from posts p
     join users u on u.id = p.author_id`;
 
@@ -138,6 +140,7 @@ function toFeedItem(p: PostRow, media: { type: string; url: string; status: stri
     shareCount: p.share_count,
     prayed: p.prayed,
     saved: p.saved,
+    reshared: p.reshared,
     imageUrl: images[0],
     images: images.length ? images : undefined,
     videoUrl: video?.url,
