@@ -20,6 +20,7 @@ import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
 import { confirmReport } from "@/features/social/report";
 import { useFollow } from "@/features/social/useFollow";
+import { useReshare } from "@/features/social/useReshare";
 import { HeartButton } from "./HeartButton";
 import { SaveButton } from "./SaveButton";
 import { AddToCollectionSheet } from "@/features/collections/AddToCollectionSheet";
@@ -217,6 +218,28 @@ function Action({ icon, count, active, activeColor, onPress }: { icon: IconName;
   );
 }
 
+/**
+ * One-tap repost / un-repost toggle. On/off only (no count) — the active
+ * (reshared) state tints + fills the repeat icon in elio orange, matching the
+ * other active actions. Inactive uses the caller's icon color (white over
+ * video media, foreground in the bottom row). Mirrors the Follow pill: its
+ * own optimistic state lives in the useReshare hook.
+ */
+function RepostAction({ postId, reshared: initial, size = 26, color }: { postId: string; reshared?: boolean; size?: number; color: string }) {
+  const { reshared, toggle } = useReshare(postId, !!initial);
+  return (
+    <Pressable
+      hitSlop={6}
+      onPress={toggle}
+      accessibilityRole="button"
+      accessibilityLabel={reshared ? "Remove repost" : "Repost"}
+      accessibilityState={{ selected: reshared }}
+    >
+      <AppIcon name="repeat" size={size} color={reshared ? colors.brand.bright : color} filled={reshared} />
+    </Pressable>
+  );
+}
+
 /** A compact "Follow" pill for a post header; vanishes once the viewer follows. */
 function FollowPill({ author }: { author: Author }) {
   const { following, toggle } = useFollow(author.id, author.isFollowing ?? false);
@@ -405,6 +428,7 @@ export function PostCard({ item }: { item: FeedItem }) {
                   : []),
                 { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} vertical color="#fff" /> },
                 { key: "comment", icon: "comment", count: item.commentCount, onPress: openComments },
+                { key: "repost", node: <RepostAction postId={item.id} reshared={item.reshared} size={28} color="#fff" /> },
                 { key: "share", node: <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={28} color="#fff" /> },
                 { key: "save", node: <SaveButton saved={showSaved} onPress={onSaveTap} color="#fff" /> },
               ]}
@@ -418,6 +442,7 @@ export function PostCard({ item }: { item: FeedItem }) {
         <View className="flex-row items-center px-4 py-3 gap-5">
           <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
           <Action icon="comment" onPress={openComments} />
+          {isPost ? <RepostAction postId={item.id} reshared={item.reshared} size={26} color={tc.foreground} /> : null}
           <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
           <View className="flex-1" />
           {showGive ? (

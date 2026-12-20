@@ -24,6 +24,8 @@ export type FeedItemBase = {
   shareCount: number;
   /** whether the current user has prayed/reacted */
   prayed?: boolean;
+  /** whether the current user has reposted/reshared this */
+  reshared?: boolean;
   /** whether the current user has bookmarked this */
   saved?: boolean;
   /**

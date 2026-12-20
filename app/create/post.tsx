@@ -41,6 +41,7 @@ import { type PickedMedia } from "@/features/create/upload";
 import { startUpload } from "@/features/create/uploadQueue";
 import { MediaGrid } from "@/features/create/MediaGrid";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
+import { PeoplePicker, type TaggedUser } from "@/features/create/PeoplePicker";
 import { TOPICS } from "@/features/topics/topics";
 
 type Step = "pick" | "edit" | "compose";
@@ -121,9 +122,7 @@ export default function CreatePost() {
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<string>("none");
   const [caption, setCaption] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagDraft, setTagDraft] = useState("");
-  const [showTags, setShowTags] = useState(false);
+  const [taggedUsers, setTaggedUsers] = useState<TaggedUser[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
   const [campaign, setCampaign] = useState<string | null>(null);
   const [audience, setAudience] = useState<"Everyone" | "Followers">("Everyone");
@@ -135,12 +134,6 @@ export default function CreatePost() {
   const previewH = Math.min(width, 440);
   const overlay = FILTERS.find((f) => f.key === filter)?.overlay ?? null;
 
-  const addTag = () => {
-    const t = tagDraft.trim().replace(/^@+/, "");
-    if (t && !tags.includes(t)) setTags((cur) => [...cur, t]);
-    setTagDraft("");
-  };
-
   const post = () => {
     if (!canPost) return;
     if (!env.apiConfigured) {
@@ -148,19 +141,18 @@ export default function CreatePost() {
       return;
     }
     const visibility = audience === "Everyone" ? "public" : "followers";
-    // Fold tagged people into the caption as @mentions so the tags aren't lost
-    // (no backend tag field yet — kept intentionally simple for now).
-    const finalCaption =
-      [caption.trim(), tags.map((t) => `@${t}`).join(" ")].filter(Boolean).join("\n").trim() || undefined;
     // Hand off to the background upload queue and go straight back to the feed;
     // the "Posting…" pill tracks the upload and the feed refreshes when it lands.
+    // Tagged people travel as real user ids (taggedUserIds) — the backend
+    // validates and notifies them; no more folding @names into the caption.
     startUpload({
       kind: "post",
       media: isVideo ? [media[0]] : media,
       mediaType: isVideo ? "video" : media.length ? "image" : undefined,
-      caption: finalCaption,
+      caption: caption.trim() || undefined,
       visibility,
       tags: topics.length ? topics : undefined,
+      taggedUserIds: taggedUsers.length ? taggedUsers.map((u) => u.id) : undefined,
     });
     router.replace("/(tabs)");
   };
@@ -342,52 +334,8 @@ export default function CreatePost() {
           </View>
         ) : null}
 
-        {/* Tag people */}
-        <View className="border-t border-b border-border py-4 gap-3">
-          <Pressable className="flex-row items-center gap-3" onPress={() => setShowTags((v) => !v)}>
-            <AppIcon name="profile" size={22} color={tc.foreground} />
-            <View className="flex-1">
-              <Text className="font-semibold text-foreground">Tag people</Text>
-              <Text className="text-sm text-muted">
-                {tags.length ? `${tags.length} tagged` : "Mention people in this post"}
-              </Text>
-            </View>
-            <AppIcon name="chevron" size={18} color={tc.muted} />
-          </Pressable>
-
-          {tags.length ? (
-            <View className="flex-row flex-wrap gap-2">
-              {tags.map((t) => (
-                <View key={t} className="flex-row items-center gap-1 rounded-full bg-foreground/10 pl-3 pr-2 py-1.5">
-                  <Text className="text-sm text-foreground">@{t}</Text>
-                  <Pressable hitSlop={6} onPress={() => setTags((cur) => cur.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`Remove ${t}`}>
-                    <AppIcon name="close" size={14} color={tc.muted} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {showTags ? (
-            <View className="flex-row items-center gap-2">
-              <View className="flex-1 flex-row items-center rounded-full border border-border px-3">
-                <Text className="text-muted">@</Text>
-                <TextInput
-                  className="flex-1 text-[15px] text-foreground py-2 pl-1"
-                  placeholder="Add a name or handle"
-                  placeholderTextColor={tc.muted}
-                  value={tagDraft}
-                  onChangeText={setTagDraft}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  onSubmitEditing={addTag}
-                  returnKeyType="done"
-                />
-              </View>
-              <GlossyButton size="sm" label="Add" disabled={!tagDraft.trim()} onPress={addTag} />
-            </View>
-          ) : null}
-        </View>
+        {/* Tag people — real user search + tagging (sends taggedUserIds). */}
+        <PeoplePicker selected={taggedUsers} onChange={setTaggedUsers} />
 
         {/* Topics — real tags that drive the Home "Topics" feed. */}
         <View className="border-b border-border pb-4 gap-3">

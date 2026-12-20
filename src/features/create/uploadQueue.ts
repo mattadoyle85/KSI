@@ -26,6 +26,8 @@ export type UploadInput = {
   visibility?: string;
   /** Topic slugs the Home "Topics" feed filters on. */
   tags?: string[];
+  /** Real user ids of people tagged in the post (backend validates + notifies). */
+  taggedUserIds?: string[];
 };
 
 export type UploadJob = {
@@ -89,6 +91,7 @@ async function run(entry: Entry) {
       mediaType: input.mediaType,
       visibility: input.visibility,
       tags: input.tags?.length ? input.tags : undefined,
+      taggedUserIds: input.taggedUserIds?.length ? input.taggedUserIds : undefined,
     });
 
     patch(id, { status: "done", progress: 1 });
