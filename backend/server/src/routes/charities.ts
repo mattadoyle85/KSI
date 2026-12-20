@@ -82,7 +82,7 @@ charitiesRouter.post(
     await query(
       `insert into charity_members (charity_id, user_id, role)
          values ($1, $2, 'owner')
-       on conflict (charity_id, user_id) do nothing`,
+       on conflict (charity_id, user_id) where scope = 'charity' do nothing`,
       [charityId, req.user!.id]
     );
 

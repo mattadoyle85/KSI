@@ -282,8 +282,11 @@ export function PostCard({ item }: { item: FeedItem }) {
   // A post that's raising for a campaign/org shows the donation action; campaign
   // cards always do. Demo content shows it so the give flow is reachable offline.
   const postCampaignId = item.kind === "post" ? item.campaignId : undefined;
-  const showGive = !!campaignId || !!postCampaignId || env.sampleContent;
-  const giveTarget = campaignId ?? postCampaignId ?? item.id;
+  // A post also shows Give when its AUTHOR is connected to a charity (owner/admin/
+  // supporter) — that points Give at the author's charity's main campaign.
+  const authorGiveCampaignId = item.author.giveCampaignId;
+  const showGive = !!campaignId || !!postCampaignId || !!authorGiveCampaignId || env.sampleContent;
+  const giveTarget = campaignId ?? postCampaignId ?? authorGiveCampaignId ?? item.id;
 
   // --- Media-type-aware layout -----------------------------------------------
   // Only VIDEOS overlay a Reels-style action rail on the media. IMAGES (any

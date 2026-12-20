@@ -81,8 +81,18 @@ async function main() {
   )`);
   await pool.query(`create index if not exists post_tags_user_created on post_tags (user_id, created_at desc)`);
 
+  // A charity's MAIN campaign — the default Give target for its connected
+  // people. At most one primary campaign per charity (partial unique index).
+  await pool.query(`alter table campaigns add column if not exists is_primary boolean not null default false`);
+  await pool.query(`create unique index if not exists campaigns_one_primary on campaigns (charity_id) where is_primary`);
+
   // Link users to a charity with a role (owner controls the money path; member
   // manages content only). Added 2026-12-20; retires the submittedBy-inference-only link.
+  // NOTE: this create-if-not-exists is the OLD 2-role shape; it only runs on an
+  // existing DB that predates the table (a fresh DB gets the final shape from
+  // schema.sql). The ALTERs below bring an old table up to the final shape:
+  //   role → owner|admin|supporter, scope + campaign_id columns, partial unique
+  //   indexes instead of the composite PK. Order matters.
   await pool.query(`
     create table if not exists charity_members (
       charity_id uuid not null references charities(id) on delete cascade,
@@ -94,11 +104,49 @@ async function main() {
   `);
   await pool.query(`create index if not exists charity_members_user_idx on charity_members (user_id)`);
 
+  // 1. scope: a membership points at a whole charity (Round 1) or, later, a campaign.
+  await pool.query(`alter table charity_members add column if not exists scope text not null default 'charity'`);
+  // 2. campaign_id (null for charity scope). Add the column first, then the FK
+  //    guarded so a re-run is safe.
+  await pool.query(`alter table charity_members add column if not exists campaign_id uuid`);
+  await pool.query(`
+    do $$ begin
+      if not exists (select 1 from pg_constraint where conname = 'charity_members_campaign_id_fkey') then
+        alter table charity_members
+          add constraint charity_members_campaign_id_fkey
+          foreign key (campaign_id) references campaigns(id) on delete cascade;
+      end if;
+    end $$;
+  `);
+  // 3. Migrate existing content members: old `member` becomes `admin`.
+  await pool.query(`update charity_members set role = 'admin' where role = 'member'`);
+  // 4. Widen the role check to the three-way set.
+  await pool.query(`alter table charity_members drop constraint if exists charity_members_role_check`);
+  await pool.query(
+    `alter table charity_members add constraint charity_members_role_check check (role in ('owner','admin','supporter'))`
+  );
+  // 5. Add the scope check.
+  await pool.query(`alter table charity_members drop constraint if exists charity_members_scope_check`);
+  await pool.query(
+    `alter table charity_members add constraint charity_members_scope_check check (scope in ('charity','campaign'))`
+  );
+  // 6. Drop the old composite primary key (a plain PK can't express the two
+  //    partial-unique rules, and nothing FKs this table).
+  await pool.query(`alter table charity_members drop constraint if exists charity_members_pkey`);
+  // 7. The two partial unique indexes that replace the PK.
+  await pool.query(
+    `create unique index if not exists charity_members_charity_user_uq on charity_members (charity_id, user_id) where scope = 'charity'`
+  );
+  await pool.query(
+    `create unique index if not exists charity_members_campaign_user_uq on charity_members (campaign_id, user_id) where scope = 'campaign'`
+  );
+
   // Backfill owners from the legacy link: the applicant who submitted each
   // charity's most recent application (payload.submittedBy) becomes its owner.
   // Idempotent; the regex guards the ::uuid cast against a malformed value.
   // Console-created orgs have no application, so they get no owner here — an
-  // admin assigns one from the new Members UI.
+  // admin assigns one from the new Members UI. Runs AFTER the charity-scope
+  // partial unique index exists so the on-conflict can infer it.
   await pool.query(`
     with latest as (
       select distinct on (ca.charity_id)
@@ -111,7 +159,7 @@ async function main() {
     insert into charity_members (charity_id, user_id, role)
     select l.charity_id, u.id, 'owner'
       from latest l join users u on u.id = l.uid::uuid
-    on conflict (charity_id, user_id) do nothing
+    on conflict (charity_id, user_id) where scope = 'charity' do nothing
   `);
 }
 

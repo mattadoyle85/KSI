@@ -59,6 +59,8 @@ export type Campaign = {
   raisedCents: number;
   currency: string;
   status: CampaignStatus | string;
+  /** True when this is the charity's MAIN campaign (the default Give target). */
+  isPrimary: boolean;
   createdAt: string;
 };
 

@@ -6,6 +6,7 @@ import { query, tx } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
+import { giveTargetsForUsers } from "../lib/giveTarget.js";
 
 export const postsRouter = Router();
 
@@ -18,6 +19,9 @@ type Author = {
   avatarUrl?: string;
   verified: boolean;
   isFollowing?: boolean;
+  // The campaign a Give on this author's posts funds (their charity's main
+  // campaign). Absent when the author isn't a connected person — no Give button.
+  giveCampaignId?: string;
 };
 
 function authorFrom(row: {
@@ -153,7 +157,16 @@ function toFeedItem(p: PostRow, media: { type: string; url: string; status: stri
 
 export async function assemble(rows: PostRow[]) {
   const media = await mediaByPost(rows.map((r) => r.id));
-  return rows.map((r) => toFeedItem(r, media.get(r.id) ?? []));
+  // Resolve each distinct author's give target once, then hang it on the author
+  // so the app can show a Give button on any post by a connected person.
+  const authorIds = [...new Set(rows.map((r) => r.author_id))];
+  const giveTargets = await giveTargetsForUsers(authorIds);
+  return rows.map((r) => {
+    const item = toFeedItem(r, media.get(r.id) ?? []);
+    const giveCampaignId = giveTargets.get(r.author_id);
+    if (giveCampaignId) item.author.giveCampaignId = giveCampaignId;
+    return item;
+  });
 }
 
 // ── Feed ─────────────────────────────────────────────────────────────────────

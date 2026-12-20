@@ -111,7 +111,7 @@ export type OrgMember = {
   email: string | null;
   userRole: string;
   status: string;
-  membershipRole: "owner" | "member";
+  membershipRole: "owner" | "admin" | "supporter";
   linkedAt: string;
 };
 
@@ -119,11 +119,37 @@ export type OrgMember = {
 export function listMembers(orgId: string) {
   return api.get<{ members: OrgMember[] }>(`/admin/organizations/${orgId}/members`);
 }
-/** Link a user to an organization, or change their role. owner = money path, member = content. */
-export function addMember(orgId: string, userId: string, role: "owner" | "member") {
+/**
+ * Link a user to an organization, or change their role.
+ * owner = money path (Stripe) — assigned by the system, not picked here;
+ * admin = manage content, no money; supporter = connected only (gets a Give button on their posts).
+ */
+export function addMember(orgId: string, userId: string, role: "owner" | "admin" | "supporter") {
   return api.post<{ member: OrgMember }>(`/admin/organizations/${orgId}/members`, { userId, role });
 }
 /** Unlink a user from an organization. */
 export function removeMember(orgId: string, userId: string) {
   return api.del<{ id: string; removed: boolean }>(`/admin/organizations/${orgId}/members/${userId}`);
+}
+
+/** The campaign shape the backend returns from the primary endpoint (and edit). */
+export type AdminCampaign = {
+  id: string;
+  charityId: string;
+  title: string;
+  goalCents: number | string;
+  raisedCents: number | string;
+  currency: string;
+  status: string;
+  isPrimary: boolean;
+  createdAt: string;
+};
+
+/**
+ * Mark a campaign as its charity's MAIN campaign — the default Give target that
+ * receives donations from the Give button on connected people's posts. The backend
+ * clears the primary flag on the charity's other campaigns in the same transaction.
+ */
+export function setCampaignPrimary(id: string) {
+  return api.post<AdminCampaign>(`/admin/campaigns/${id}/primary`);
 }

@@ -3,7 +3,7 @@
 // admin mutation endpoints. There's no realtime channel, so the console fetches
 // on mount and refetches after each mutation (and via the header Refresh button).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiError, uploadOrgImage, listMembers, addMember, removeMember, type OrgMember } from "@/lib/api";
+import { api, ApiError, uploadOrgImage, listMembers, addMember, removeMember, setCampaignPrimary, type OrgMember } from "@/lib/api";
 import {
   type User,
   type Organization,
@@ -31,7 +31,7 @@ type ApiOrg = {
 type ApiCampaign = {
   id: string; title: string; charityId: string; charityName: string;
   goalCents: number | string; raisedCents: number | string; currency: string;
-  status: string; createdAt: string;
+  status: string; isPrimary?: boolean; createdAt: string;
 };
 type ApiPost = {
   id: string; caption: string | null; createdAt: string; likes: number; comments: number;
@@ -100,6 +100,7 @@ function mapCampaign(c: ApiCampaign): Campaign {
     raisedCents: Number(c.raisedCents ?? 0),
     currency: c.currency || "USD",
     status: c.status,
+    isPrimary: !!c.isPrimary,
     createdAt: dateOnly(c.createdAt),
   };
 }
@@ -191,8 +192,10 @@ type AdminData = {
   setUserStatus: (id: string, status: "active" | "suspended") => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<void>;
   updateCampaign: (id: string, patch: UpdateCampaignInput) => Promise<void>;
+  /** Mark a campaign as its charity's MAIN campaign (the default Give target). */
+  setCampaignPrimary: (id: string) => Promise<void>;
   listMembers: (orgId: string) => Promise<OrgMember[]>;
-  addMember: (orgId: string, userId: string, role: "owner" | "member") => Promise<void>;
+  addMember: (orgId: string, userId: string, role: "owner" | "admin" | "supporter") => Promise<void>;
   removeMember: (orgId: string, userId: string) => Promise<void>;
 };
 
@@ -304,8 +307,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await load();
     };
 
+    const setCampaignPrimaryFn = async (id: string) => {
+      await setCampaignPrimary(id);
+      await load();
+    };
+
     const listMembersFn = async (orgId: string) => (await listMembers(orgId)).members;
-    const addMemberFn = async (orgId: string, userId: string, role: "owner" | "member") => {
+    const addMemberFn = async (orgId: string, userId: string, role: "owner" | "admin" | "supporter") => {
       await addMember(orgId, userId, role);
     };
     const removeMemberFn = async (orgId: string, userId: string) => {
@@ -343,6 +351,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setUserStatus,
       createCampaign,
       updateCampaign,
+      setCampaignPrimary: setCampaignPrimaryFn,
       listMembers: listMembersFn,
       addMember: addMemberFn,
       removeMember: removeMemberFn,

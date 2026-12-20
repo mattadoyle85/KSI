@@ -428,7 +428,7 @@ function OrgMembers({ orgId }: { orgId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, users, members]);
 
-  const add = async (userId: string, role: "owner" | "member") => {
+  const add = async (userId: string, role: "owner" | "admin" | "supporter") => {
     setBusy(userId);
     setError(null);
     try {
@@ -479,17 +479,19 @@ function OrgMembers({ orgId }: { orgId: string }) {
                 </div>
               </div>
               <Badge tone={m.membershipRole === "owner" ? "blue" : "neutral"} icon={m.membershipRole === "owner" ? <Crown /> : undefined}>
-                {m.membershipRole}
+                {roleLabel(m.membershipRole)}
               </Badge>
-              <button
-                type="button"
-                onClick={() => void add(m.id, m.membershipRole === "owner" ? "member" : "owner")}
-                disabled={busy === m.id}
-                title={m.membershipRole === "owner" ? "Demote to member (content only)" : "Promote to owner (controls payouts)"}
-                className="rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-60"
-              >
-                {m.membershipRole === "owner" ? "Make member" : "Make owner"}
-              </button>
+              {m.membershipRole === "owner" ? null : (
+                <button
+                  type="button"
+                  onClick={() => void add(m.id, m.membershipRole === "admin" ? "supporter" : "admin")}
+                  disabled={busy === m.id}
+                  title={m.membershipRole === "admin" ? "Switch to supporter (connected only)" : "Switch to admin (can manage content)"}
+                  className="rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-60"
+                >
+                  {m.membershipRole === "admin" ? "Make supporter" : "Make admin"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void remove(m.id)}
@@ -526,19 +528,21 @@ function OrgMembers({ orgId }: { orgId: string }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void add(u.id, "owner")}
+                  onClick={() => void add(u.id, "admin")}
                   disabled={busy === u.id}
+                  title="Admin — can manage this organization's content"
                   className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
                 >
-                  <Crown className="size-3" /> Owner
+                  <UserPlus className="size-3" /> Admin
                 </button>
                 <button
                   type="button"
-                  onClick={() => void add(u.id, "member")}
+                  onClick={() => void add(u.id, "supporter")}
                   disabled={busy === u.id}
+                  title="Supporter — connected only; gets a Give button on their posts"
                   className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
                 >
-                  <UserPlus className="size-3" /> Member
+                  <Link2 className="size-3" /> Supporter
                 </button>
               </li>
             ))}
@@ -555,10 +559,16 @@ function OrgMembers({ orgId }: { orgId: string }) {
       ) : null}
 
       <p className="mt-2 text-xs text-muted-foreground">
-        Owners control Stripe setup and payouts. Members manage campaigns and content only.
+        Admin — can manage this organization's content. Supporter — connected only; gets a Give button on their posts.
+        The owner (money path / payouts) is set behind the scenes, not here.
       </p>
     </section>
   );
+}
+
+// Capitalize a membership role for display: owner → Owner, admin → Admin, supporter → Supporter.
+function roleLabel(role: OrgMember["membershipRole"]): string {
+  return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 function OrgDrawer({

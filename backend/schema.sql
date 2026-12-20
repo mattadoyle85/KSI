@@ -203,18 +203,6 @@ create table charity_applications (
   created_at    timestamptz not null default now()
 );
 
--- Users linked to a charity, with their role. `owner` controls the money path
--- (Stripe onboarding, payouts, bank details); `member` manages campaigns and
--- content only. An org can have many members; a user can be linked to many orgs.
-create table charity_members (
-  charity_id uuid not null references charities(id) on delete cascade,
-  user_id    uuid not null references users(id) on delete cascade,
-  role       text not null check (role in ('owner','member')),
-  created_at timestamptz not null default now(),
-  primary key (charity_id, user_id)
-);
-create index on charity_members (user_id);
-
 create table campaigns (
   id          uuid primary key default gen_random_uuid(),
   charity_id  uuid not null references charities(id) on delete cascade,
@@ -224,9 +212,36 @@ create table campaigns (
   raised_cents bigint not null default 0,
   currency    text not null default 'GBP',
   status      text not null default 'active',
+  is_primary  boolean not null default false,   -- the charity's MAIN give target
   ends_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+-- A charity has at most one primary (main) campaign — the default Give target.
+create unique index campaigns_one_primary on campaigns (charity_id) where is_primary;
+
+-- Users linked to a charity (or, later, a campaign), with their role.
+--   owner     — administers AND holds the money path (Stripe onboarding, payouts,
+--               bank). An org must always keep at least one owner.
+--   admin     — administers content/campaigns only, never the money path.
+--   supporter — connected only, no management; gets a Give button on their posts.
+-- `scope` lets a row point at a whole charity (Round 1) or, later, a single
+-- campaign. For charity scope campaign_id is null; for campaign scope it is set.
+-- Two partial unique indexes enforce one membership row per (charity,user) in
+-- charity scope and per (campaign,user) in campaign scope (a plain PK can't,
+-- because campaign_id is null for charity rows). Nothing FKs this table.
+create table charity_members (
+  charity_id  uuid not null references charities(id) on delete cascade,
+  user_id     uuid not null references users(id) on delete cascade,
+  role        text not null check (role in ('owner','admin','supporter')),
+  scope       text not null default 'charity' check (scope in ('charity','campaign')),
+  campaign_id uuid references campaigns(id) on delete cascade,
+  created_at  timestamptz not null default now()
+);
+create unique index charity_members_charity_user_uq
+  on charity_members (charity_id, user_id) where scope = 'charity';
+create unique index charity_members_campaign_user_uq
+  on charity_members (campaign_id, user_id) where scope = 'campaign';
+create index on charity_members (user_id);
 
 create table donations (
   id                       uuid primary key default gen_random_uuid(),

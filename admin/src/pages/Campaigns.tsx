@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, X, AlertTriangle, Loader2, Megaphone, Check, Pencil } from "lucide-react";
+import { Plus, X, AlertTriangle, Loader2, Megaphone, Check, Pencil, Star } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
 import { Badge, money } from "@/components/ui/bits";
 import { useAdminData } from "@/data/store";
@@ -29,9 +29,14 @@ export function CampaignsPage() {
         sortable: true,
         width: "34%",
         cell: (c) => (
-          <div className="min-w-0">
-            <div className="truncate font-medium">{c.title}</div>
-            <div className="truncate text-xs text-muted-foreground">{c.charityName}</div>
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="min-w-0">
+              <div className="truncate font-medium">{c.title}</div>
+              <div className="truncate text-xs text-muted-foreground">{c.charityName}</div>
+            </div>
+            {c.isPrimary ? (
+              <Badge tone="blue" icon={<Star />}>Main</Badge>
+            ) : null}
           </div>
         ),
       },
@@ -91,14 +96,31 @@ export function CampaignsPage() {
 }
 
 function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
-  const { updateCampaign } = useAdminData();
+  const { updateCampaign, setCampaignPrimary } = useAdminData();
   const [title, setTitle] = useState(campaign.title);
   const [goal, setGoal] = useState(String(campaign.goalCents / 100));
   const [raised, setRaised] = useState(String(campaign.raisedCents / 100));
   const [currency, setCurrency] = useState(campaign.currency || "USD");
   const [status, setStatus] = useState<string>(campaign.status);
   const [busy, setBusy] = useState(false);
+  const [primaryBusy, setPrimaryBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Mark this campaign as the charity's main (Give-button) target. The store
+  // refetches after the call, so the table's "Main" badge moves to this row and
+  // off the charity's previous main campaign; close once it succeeds.
+  const makePrimary = async () => {
+    setPrimaryBusy(true);
+    setError(null);
+    try {
+      await setCampaignPrimary(campaign.id);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not set the main campaign.");
+    } finally {
+      setPrimaryBusy(false);
+    }
+  };
 
   const submit = async () => {
     const goalNum = Number(goal);
@@ -192,6 +214,30 @@ function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose:
               <option value="ended">Ended</option>
             </select>
           </Field>
+
+          <div className="rounded-lg border border-border px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Star className="size-4 text-primary" /> Main campaign
+                {campaign.isPrimary ? <Badge tone="blue" icon={<Star />}>Main</Badge> : null}
+              </div>
+              {campaign.isPrimary ? (
+                <span className="text-xs text-muted-foreground">This is the main campaign</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void makePrimary()}
+                  disabled={primaryBusy || busy}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-60"
+                >
+                  {primaryBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Star className="size-3.5" />} Set as main
+                </button>
+              )}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              The main campaign receives donations from the Give button on connected people's posts.
+            </p>
+          </div>
 
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
