@@ -17,9 +17,10 @@ type ApiNotification = {
   time: string;
   unread: boolean;
   group?: string;
+  target?: string;
 };
 
-const KNOWN: NotificationType[] = ["like", "comment", "follow", "gift"];
+const KNOWN: NotificationType[] = ["like", "comment", "follow", "gift", "charity_approved"];
 const asType = (t: string): NotificationType => (KNOWN.includes(t as NotificationType) ? (t as NotificationType) : "like");
 const GROUPS: NotificationGroup[] = ["today", "week", "earlier"];
 const asGroup = (g?: string): NotificationGroup => (GROUPS.includes(g as NotificationGroup) ? (g as NotificationGroup) : "earlier");
@@ -46,7 +47,7 @@ export function useNotifications() {
         const list = await api.get<ApiNotification[]>("/notifications");
         if (active)
           setNotifications(
-            list.map((n) => ({ id: n.id, type: asType(n.type), actor: n.actor, text: n.text, time: n.time, unread: n.unread, group: n.group ? asGroup(n.group) : groupFromTime(n.time) }))
+            list.map((n) => ({ id: n.id, type: asType(n.type), actor: n.actor, text: n.text, time: n.time, unread: n.unread, group: n.group ? asGroup(n.group) : groupFromTime(n.time), target: n.target }))
           );
       } catch {
         /* keep empty */

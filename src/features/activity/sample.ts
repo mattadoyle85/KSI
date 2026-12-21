@@ -1,6 +1,6 @@
 import type { Author } from "@/features/feed/types";
 
-export type NotificationType = "like" | "comment" | "follow" | "gift";
+export type NotificationType = "like" | "comment" | "follow" | "gift" | "charity_approved";
 export type NotificationGroup = "today" | "week" | "earlier";
 
 export type AppNotification = {
@@ -12,6 +12,11 @@ export type AppNotification = {
   unread?: boolean;
   /** Which time section the row sits under. */
   group: NotificationGroup;
+  /**
+   * Optional deep-link target, e.g. "org:<charityId>" (→ org dashboard) or
+   * "post:<id>". Set on system notifications like charity_approved.
+   */
+  target?: string;
 };
 
 export type Gift = {

@@ -12,6 +12,7 @@ import { StoryRail } from "@/features/feed/StoryRail";
 import { FeedSkeleton } from "@/features/feed/FeedSkeleton";
 import { SuggestionsColumn } from "@/features/feed/SuggestionsColumn";
 import { AssistantButton } from "@/features/assistant/AssistantButton";
+import { FinishPayoutsBanner } from "@/features/connect/FinishPayoutsBanner";
 import { useFeed } from "@/features/feed/useFeed";
 import { useTopicsFeed } from "@/features/feed/useTopicsFeed";
 import { useUnreadCount } from "@/features/activity/useUnread";
@@ -159,6 +160,7 @@ export default function Home() {
         <View style={{ flex: 1, flexDirection: "row", width: "100%", maxWidth: 935, gap: 32, paddingHorizontal: 20 }}>
           <View style={{ flex: 1, maxWidth: FEED_MAX, minWidth: 0 }}>
             <FeedModeTabs mode={mode} onChange={setMode} />
+            <FinishPayoutsBanner />
             {feed}
           </View>
           <View style={{ width: 320 }}>
@@ -202,6 +204,7 @@ export default function Home() {
         </View>
       </View>
       <FeedModeTabs mode={mode} onChange={setMode} />
+      <FinishPayoutsBanner />
       {feed}
     </View>
   );

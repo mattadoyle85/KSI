@@ -159,7 +159,7 @@ create index on dm_messages (conversation_id, created_at);
 create table notifications (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,
-  type       text not null check (type in ('like','comment','follow','mention','gift')),
+  type       text not null check (type in ('like','comment','follow','mention','gift','charity_approved')),
   actor_id   uuid references users(id) on delete set null,
   target     text,                              -- e.g. 'post:<id>'
   read_at    timestamptz,

@@ -81,6 +81,16 @@ async function main() {
   )`);
   await pool.query(`create index if not exists post_tags_user_created on post_tags (user_id, created_at desc)`);
 
+  // Charity approval raises an in-app notification to the owner ("you're
+  // approved — finish setting up payouts"), deep-linked to the org dashboard via
+  // target. Widen the notifications type check to allow it. Idempotent across
+  // redeploys; matches the streams_status_check pattern above.
+  await pool.query(`alter table notifications drop constraint if exists notifications_type_check`);
+  await pool.query(
+    `alter table notifications add constraint notifications_type_check
+       check (type in ('like','comment','follow','mention','gift','charity_approved'))`
+  );
+
   // A charity's MAIN campaign — the default Give target for its connected
   // people. At most one primary campaign per charity (partial unique index).
   await pool.query(`alter table campaigns add column if not exists is_primary boolean not null default false`);

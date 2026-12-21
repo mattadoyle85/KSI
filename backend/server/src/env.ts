@@ -56,6 +56,21 @@ export const env = {
   platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "100")),
   connectReturnUrl: optional("STRIPE_CONNECT_RETURN_URL", "https://ksi-app-6ed14.web.app/connect/return"),
   connectRefreshUrl: optional("STRIPE_CONNECT_REFRESH_URL", "https://ksi-app-6ed14.web.app/connect/refresh"),
+  // Public base URL of the web app, used to build links in emails (e.g. the org
+  // dashboard where an owner finishes payout setup). Defaults to the deployed app.
+  appWebUrl: optional("APP_WEB_URL", "https://ksi-app-6ed14.web.app"),
+
+  // Transactional email (Postmark). All optional so the server boots and runs
+  // without them — sendEmail() no-ops with a logged warning until both the
+  // Postmark server token AND a from-address are set (see lib/email.ts). Set
+  // these on Render to turn email on; no redeploy of code is needed.
+  email: {
+    postmarkServerToken: optional("POSTMARK_SERVER_TOKEN", ""),
+    // A verified Sender Signature / domain address, e.g.
+    // "KSI <no-reply@kingdomseedinternational.org>".
+    from: optional("EMAIL_FROM", ""),
+    messageStream: optional("POSTMARK_MESSAGE_STREAM", "outbound"),
+  },
 
   firebase: {
     projectId: required("FIREBASE_PROJECT_ID"),
