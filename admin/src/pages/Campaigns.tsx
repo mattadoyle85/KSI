@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { Plus, X, AlertTriangle, Loader2, Megaphone, Check, Pencil, Star } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, X, AlertTriangle, Loader2, Megaphone, Check, Pencil, Star, Users, Search, Link2, UserPlus } from "lucide-react";
 import { DataTable, type TableColumn } from "@/components/premium/data-table";
-import { Badge, money } from "@/components/ui/bits";
+import { Avatar, Badge, money } from "@/components/ui/bits";
 import { useAdminData } from "@/data/store";
+import type { CampaignMember } from "@/lib/api";
 import { type Campaign } from "@/data/sample";
 
 const statusTone: Record<string, "green" | "amber" | "neutral"> = {
@@ -149,7 +150,7 @@ function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose:
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button aria-label="Close" className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl">
+      <div className="relative z-10 max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-background p-6 shadow-xl">
         <div className="mb-1 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Pencil className="size-5 text-primary" />
@@ -239,6 +240,8 @@ function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose:
             </p>
           </div>
 
+          <CampaignMembers campaignId={campaign.id} />
+
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <AlertTriangle className="size-4 shrink-0" /> {error}
@@ -260,6 +263,182 @@ function EditCampaignModal({ campaign, onClose }: { campaign: Campaign; onClose:
         </div>
       </div>
     </div>
+  );
+}
+
+// Capitalize a membership role for display: admin → Admin, supporter → Supporter.
+function roleLabel(role: CampaignMember["membershipRole"]): string {
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+function CampaignMembers({ campaignId }: { campaignId: string }) {
+  const { users, listCampaignMembers, addCampaignMember, removeCampaignMember } = useAdminData();
+  const [members, setMembers] = useState<CampaignMember[] | null>(null); // null = loading
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null); // userId being mutated
+
+  const reload = useCallback(async () => {
+    try {
+      setMembers(await listCampaignMembers(campaignId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load members.");
+    }
+  }, [campaignId, listCampaignMembers]);
+
+  useEffect(() => {
+    setMembers(null);
+    setError(null);
+    setQ("");
+    void reload();
+  }, [campaignId, reload]);
+
+  const linkedIds = new Set((members ?? []).map((m) => m.id));
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    return users
+      .filter((u) => !linkedIds.has(u.id))
+      .filter(
+        (u) =>
+          u.name.toLowerCase().includes(t) ||
+          u.handle.toLowerCase().includes(t) ||
+          u.email.toLowerCase().includes(t),
+      )
+      .slice(0, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, users, members]);
+
+  const add = async (userId: string, role: "admin" | "supporter") => {
+    setBusy(userId);
+    setError(null);
+    try {
+      await addCampaignMember(campaignId, userId, role);
+      setQ("");
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not add the user.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (userId: string) => {
+    setBusy(userId);
+    setError(null);
+    try {
+      await removeCampaignMember(campaignId, userId);
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove the user.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <Users className="size-4 text-primary" /> Members
+      </div>
+      {members === null ? (
+        <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-4 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Loading members…
+        </div>
+      ) : members.length === 0 ? (
+        <div className="rounded-xl border border-border px-3 py-3 text-sm text-muted-foreground">
+          No one is linked to this campaign yet — add someone below.
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {members.map((m) => (
+            <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+              <Avatar name={m.name ?? m.email ?? "?"} size={28} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{m.name ?? "—"}</div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {m.handle ? `@${m.handle}` : ""}{m.handle && m.email ? " · " : ""}{m.email ?? ""}
+                </div>
+              </div>
+              <Badge tone="neutral">{roleLabel(m.membershipRole)}</Badge>
+              <button
+                type="button"
+                onClick={() => void add(m.id, m.membershipRole === "admin" ? "supporter" : "admin")}
+                disabled={busy === m.id}
+                title={m.membershipRole === "admin" ? "Switch to supporter (connected only)" : "Switch to admin (can manage content)"}
+                className="rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-60"
+              >
+                {m.membershipRole === "admin" ? "Make supporter" : "Make admin"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void remove(m.id)}
+                disabled={busy === m.id}
+                aria-label={`Remove ${m.name ?? "member"}`}
+                className="rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {busy === m.id ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Add a user */}
+      <div className="mt-3">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3">
+          <Search className="size-4 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Add a user by name, handle or email…"
+            className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        {matches.length > 0 ? (
+          <ul className="mt-1 flex flex-col gap-1 rounded-lg border border-border p-1">
+            {matches.map((u) => (
+              <li key={u.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
+                <Avatar name={u.name} src={u.avatarUrl} size={24} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm">{u.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">@{u.handle}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void add(u.id, "admin")}
+                  disabled={busy === u.id}
+                  title="Admin — can manage this campaign's content"
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
+                >
+                  <UserPlus className="size-3" /> Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void add(u.id, "supporter")}
+                  disabled={busy === u.id}
+                  title="Supporter — connected only; gets a Give button on their posts"
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-background disabled:opacity-60"
+                >
+                  <Link2 className="size-3" /> Supporter
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : q.trim() ? (
+          <p className="mt-1 text-xs text-muted-foreground">No matching users.</p>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="mt-2 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <AlertTriangle className="size-3.5 shrink-0" /> {error}
+        </div>
+      ) : null}
+
+      <p className="mt-2 text-xs text-muted-foreground">
+        Admin — can manage this campaign's content. Supporter — connected only; gets a Give button on their posts.
+      </p>
+    </section>
   );
 }
 

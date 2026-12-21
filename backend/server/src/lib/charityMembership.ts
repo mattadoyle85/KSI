@@ -39,3 +39,28 @@ export async function primaryCharityForUser(
   const legacy = await charityForUser(userId);
   return legacy ? { charityId: legacy, role: "owner" } : null;
 }
+
+/**
+ * Whether a user may manage a specific campaign, and how. A scope='campaign'
+ * admin wins ('campaign-admin'); otherwise an owner/admin of the campaign's
+ * parent charity may manage it (returns that charity role). A campaign-scope
+ * 'supporter' and anyone unconnected resolve to null (no manage rights).
+ */
+export async function campaignManageRole(
+  userId: string,
+  campaignId: string
+): Promise<"campaign-admin" | "owner" | "admin" | null> {
+  const direct = await query<{ role: CharityRole }>(
+    `select role from charity_members
+       where campaign_id = $1 and user_id = $2 and scope = 'campaign'`,
+    [campaignId, userId]
+  );
+  if (direct.rows[0]?.role === "admin") return "campaign-admin";
+  const camp = await query<{ charity_id: string }>(
+    `select charity_id from campaigns where id = $1`,
+    [campaignId]
+  );
+  if (!camp.rows[0]) return null;
+  const role = await membershipRole(userId, camp.rows[0].charity_id);
+  return role === "owner" || role === "admin" ? role : null;
+}

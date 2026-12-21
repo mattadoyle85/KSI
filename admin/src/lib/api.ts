@@ -132,6 +132,34 @@ export function removeMember(orgId: string, userId: string) {
   return api.del<{ id: string; removed: boolean }>(`/admin/organizations/${orgId}/members/${userId}`);
 }
 
+export type CampaignMember = {
+  id: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  userRole: string;
+  status: string;
+  membershipRole: "admin" | "supporter";
+  linkedAt: string;
+};
+
+/** Users linked to a specific campaign. */
+export function listCampaignMembers(campaignId: string) {
+  return api.get<{ members: CampaignMember[] }>(`/admin/campaigns/${campaignId}/members`);
+}
+/**
+ * Link a user to a campaign, or change their role (upsert; re-POST changes role).
+ * admin = manage this campaign's content; supporter = connected only (gets a Give
+ * button on their posts). Campaigns have no owner role.
+ */
+export function addCampaignMember(campaignId: string, userId: string, role: "admin" | "supporter") {
+  return api.post<{ member: CampaignMember }>(`/admin/campaigns/${campaignId}/members`, { userId, role });
+}
+/** Unlink a user from a campaign. */
+export function removeCampaignMember(campaignId: string, userId: string) {
+  return api.del<{ id: string; removed: boolean }>(`/admin/campaigns/${campaignId}/members/${userId}`);
+}
+
 /** The campaign shape the backend returns from the primary endpoint (and edit). */
 export type AdminCampaign = {
   id: string;
