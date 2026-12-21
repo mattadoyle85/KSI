@@ -111,7 +111,7 @@ function CharitiesList() {
             </View>
             <Text className="text-sm text-muted" numberOfLines={1}>{item.subtitle}</Text>
           </View>
-          <Pressable className="rounded-full px-5 py-2" style={{ backgroundColor: colors.brand.bright }}>
+          <Pressable className="rounded-full px-5 py-2" style={{ backgroundColor: colors.brand.bright }} onPress={() => router.push(item.real ? `/charity/${item.id}` : `/u/${item.id}`)}>
             <Text className="font-bold text-sm" style={{ color: colors.brand.deep }}>View</Text>
           </Pressable>
         </Pressable>
