@@ -13,6 +13,9 @@ const TEXT: Record<string, string> = {
   follow: "started following you",
   mention: "mentioned you",
   gift: "sent a gift",
+  // System notification (no actor): the app renders this as a standalone line
+  // and deep-links via `target` ("org:<id>") to the org dashboard.
+  charity_approved: "You're approved — finish setting up payouts",
 };
 
 function relativeTime(d: Date): string {
@@ -35,6 +38,7 @@ notificationsRouter.get(
     const r = await query<{
       id: string;
       type: string;
+      target: string | null;
       created_at: Date;
       read_at: Date | null;
       actor_id: string | null;
@@ -43,7 +47,7 @@ notificationsRouter.get(
       actor_avatar_key: string | null;
       actor_verified: boolean | null;
     }>(
-      `select n.id, n.type, n.created_at, n.read_at,
+      `select n.id, n.type, n.target, n.created_at, n.read_at,
               u.id as actor_id, u.name as actor_name, u.handle as actor_handle,
               u.avatar_key as actor_avatar_key, u.verified as actor_verified
          from notifications n
@@ -57,6 +61,7 @@ notificationsRouter.get(
       r.rows.map((n) => ({
         id: n.id,
         type: n.type,
+        target: n.target ?? undefined,
         actor: {
           id: n.actor_id ?? "",
           name: n.actor_name ?? "Someone",

@@ -16,7 +16,15 @@ const BADGE: Record<NotificationType, { icon: IconName; color: string }> = {
   comment: { icon: "comment", color: colors.brand.bright },
   follow: { icon: "profile", color: "#5b7cf0" },
   gift: { icon: "give", color: colors.gold.DEFAULT },
+  charity_approved: { icon: "give", color: colors.brand.bright },
 };
+
+/** Where a notification row navigates when tapped. */
+function targetRoute(n: AppNotification): string {
+  if (n.target?.startsWith("org:")) return "/organisations/dashboard";
+  if (n.target?.startsWith("post:")) return `/p/${n.target.slice("post:".length)}`;
+  return `/u/${n.actor.id}`;
+}
 
 /** Follow-back button on follow notifications (local toggle in the demo). */
 function FollowButton() {
@@ -55,23 +63,32 @@ function Thumb({ id }: { id: string }) {
 function NotificationRow({ n }: { n: AppNotification }) {
   const tc = useThemeColors();
   const b = BADGE[n.type];
+  // System notifications (no real actor) read as a standalone line with a
+  // branded icon tile instead of an avatar + "{name}" prefix.
+  const isSystem = n.type === "charity_approved";
   return (
     <Pressable
       className="flex-row items-center gap-3 px-4 py-3"
       style={{ backgroundColor: n.unread ? colors.brand.bright + "14" : "transparent" }}
-      onPress={() => router.push(`/u/${n.actor.id}`)}
+      onPress={() => router.push(targetRoute(n) as never)}
     >
-      <View>
-        <Avatar author={n.actor} size={44} />
-        <View
-          className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center border-2 border-background"
-          style={{ backgroundColor: b.color }}
-        >
-          <AppIcon name={b.icon} size={11} color="#0a1410" filled />
+      {isSystem ? (
+        <View className="w-11 h-11 rounded-full items-center justify-center" style={{ backgroundColor: b.color + "22" }}>
+          <AppIcon name={b.icon} size={22} color={b.color} filled />
         </View>
-      </View>
+      ) : (
+        <View>
+          <Avatar author={n.actor} size={44} />
+          <View
+            className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full items-center justify-center border-2 border-background"
+            style={{ backgroundColor: b.color }}
+          >
+            <AppIcon name={b.icon} size={11} color="#0a1410" filled />
+          </View>
+        </View>
+      )}
       <Text className="flex-1 text-[15px] text-foreground">
-        <Text className="font-semibold">{n.actor.name} </Text>
+        {isSystem ? null : <Text className="font-semibold">{n.actor.name} </Text>}
         {n.text}
         <Text className="text-muted"> · {n.time}</Text>
       </Text>

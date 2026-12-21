@@ -8,6 +8,7 @@ import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
 import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
+import { sendEmail, charityApprovedEmail } from "../lib/email.js";
 import { mediaUrl, newStorageKey, signedUploadUrl, IMAGE_CONTENT_TYPES } from "../storage.js";
 
 export const adminRouter = Router();
@@ -498,6 +499,63 @@ adminRouter.get(
   })
 );
 
+// Additive side effects of approval: tell the charity's owner(s) they're
+// approved (in-app notification) and email them the one-time Stripe onboarding
+// link. Best-effort and self-contained — the caller runs this only after the
+// approval + Stripe account/link already succeeded, and swallows any failure so
+// a notification/email problem never fails the approval itself. Reuses the link
+// that startCharityOnboarding already minted; it does NOT create a second one.
+async function notifyAndEmailApprovedOwner(
+  charity: { id: string; name: string },
+  contactEmail: string | null,
+  onboardingUrl: string
+): Promise<void> {
+  // The money-path owners of this charity. They get the in-app notification.
+  const owners = await query<{ id: string; email: string | null }>(
+    `select u.id, u.email
+       from charity_members m
+       join users u on u.id = m.user_id
+      where m.charity_id = $1 and m.role = 'owner' and m.scope = 'charity'`,
+    [charity.id]
+  );
+
+  // In-app notification → each owner, deep-linked to the org dashboard. Guarded
+  // so pressing Approve twice doesn't stack duplicate unread rows.
+  const target = `org:${charity.id}`;
+  for (const owner of owners.rows) {
+    await query(
+      `insert into notifications (user_id, type, target)
+       select $1, 'charity_approved', $2
+        where not exists (
+          select 1 from notifications
+           where user_id = $1 and type = 'charity_approved'
+             and target = $2 and read_at is null
+        )`,
+      [owner.id, target]
+    );
+  }
+
+  // Email → the application contact email and the owners' emails, deduped. The
+  // module no-ops safely when email isn't configured yet.
+  const recipients = Array.from(
+    new Set(
+      [contactEmail, ...owners.rows.map((o) => o.email)]
+        .map((e) => (e ?? "").trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  if (recipients.length) {
+    const { subject, html, text } = charityApprovedEmail({
+      charityName: charity.name,
+      onboardingUrl,
+      dashboardUrl: `${env.appWebUrl}/organisations/dashboard`,
+    });
+    for (const to of recipients) {
+      await sendEmail({ to, subject, html, text });
+    }
+  }
+}
+
 // POST /admin/organizations/:id/approve — mark the charity approved and, since
 // approval is what unlocks taking money, kick off Stripe Connect: create the
 // connected account (if missing) and mint an onboarding link to hand back so the
@@ -542,6 +600,18 @@ adminRouter.post(
       stripeAccountId = result.accountId;
     } catch (e: any) {
       onboardingError = e?.message ? String(e.message) : "stripe onboarding unavailable";
+    }
+
+    // Additive: now that approval + the Stripe link succeeded, notify and email
+    // the owner so they actually learn they're approved and get the link (the
+    // app's apply screen promises "we'll write to <email>"). Best-effort: never
+    // let this fail the approval, which is already committed above.
+    if (onboardingUrl) {
+      try {
+        await notifyAndEmailApprovedOwner(charity, contactEmail, onboardingUrl);
+      } catch (e) {
+        console.error(`[approve] notify/email failed for charity ${charity.id}:`, e);
+      }
     }
 
     res.json({
