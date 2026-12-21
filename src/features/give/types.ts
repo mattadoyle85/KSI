@@ -2,6 +2,8 @@ export type Charity = {
   id: string;
   name: string;
   verified?: boolean;
+  logoUrl?: string | null;
+  heroUrl?: string | null;
 };
 
 export type Campaign = {

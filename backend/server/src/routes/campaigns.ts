@@ -4,8 +4,31 @@ import { query } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { campaignManageRole } from "../lib/charityMembership.js";
+import { mediaUrl } from "../storage.js";
 
 export const campaignsRouter = Router();
+
+// A CAMPAIGN_SELECT row. The charity is a json_build_object, so pg returns it as
+// a nested object; only the fields withCharityMedia touches are named here.
+type CampaignRow = {
+  charity: { logoKey: string | null; heroKey: string | null; [k: string]: unknown };
+  [k: string]: unknown;
+};
+
+// Turn the charity's stored logo/hero object keys into public URLs, mirroring how
+// /charities builds logoUrl/heroUrl. The raw *Key fields are dropped from the
+// response. The campaign banner reuses the parent charity's image.
+function withCharityMedia<T extends { charity: any }>(row: T): T {
+  const { logoKey, heroKey, ...charity } = row.charity ?? {};
+  return {
+    ...row,
+    charity: {
+      ...charity,
+      logoUrl: logoKey ? mediaUrl(logoKey) : null,
+      heroUrl: heroKey ? mediaUrl(heroKey) : null,
+    },
+  };
+}
 
 // The app's giving screens expect whole-currency amounts (the `money()` helper
 // treats these as dollars, not cents), a donor count, and days-left — so we
@@ -23,7 +46,8 @@ export const CAMPAIGN_SELECT = `
               else greatest(0, ceil(extract(epoch from (c.ends_at - now())) / 86400))::int
          end as "daysLeft",
          json_build_object(
-           'id', ch.id, 'name', ch.name, 'verified', (ch.status = 'approved')
+           'id', ch.id, 'name', ch.name, 'verified', (ch.status = 'approved'),
+           'logoKey', ch.logo_key, 'heroKey', ch.hero_key
          ) as charity
     from campaigns c
     join charities ch on ch.id = c.charity_id`;
@@ -32,8 +56,8 @@ export const CAMPAIGN_SELECT = `
 campaignsRouter.get(
   "/campaigns",
   asyncHandler(async (_req, res) => {
-    const r = await query(`${CAMPAIGN_SELECT} where c.status = 'active' order by c.created_at desc limit 100`);
-    res.json(r.rows);
+    const r = await query<CampaignRow>(`${CAMPAIGN_SELECT} where c.status = 'active' order by c.created_at desc limit 100`);
+    res.json(r.rows.map(withCharityMedia));
   })
 );
 
@@ -103,8 +127,8 @@ campaignsRouter.patch(
 
     vals.push(req.params.id);
     await query(`update campaigns set ${sets.join(", ")} where id = $${i}`, vals);
-    const r = await query(`${CAMPAIGN_SELECT} where c.id = $1`, [req.params.id]);
-    res.json(r.rows[0]);
+    const r = await query<CampaignRow>(`${CAMPAIGN_SELECT} where c.id = $1`, [req.params.id]);
+    res.json(withCharityMedia(r.rows[0]));
   })
 );
 
@@ -112,8 +136,8 @@ campaignsRouter.patch(
 campaignsRouter.get(
   "/campaigns/:id",
   asyncHandler(async (req, res) => {
-    const r = await query(`${CAMPAIGN_SELECT} where c.id = $1`, [req.params.id]);
+    const r = await query<CampaignRow>(`${CAMPAIGN_SELECT} where c.id = $1`, [req.params.id]);
     if (!r.rowCount) throw new HttpError(404, "campaign not found");
-    res.json(r.rows[0]);
+    res.json(withCharityMedia(r.rows[0]));
   })
 );

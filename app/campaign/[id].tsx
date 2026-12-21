@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
@@ -50,15 +51,24 @@ export default function CampaignDetail() {
   return (
     <View className="flex-1 bg-background">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Header banner */}
-        <View
-          className="h-56 items-center justify-center"
-          style={{ backgroundColor: colorFromId(c.charity.id) }}
-        >
-          <Text className="font-display text-7xl text-white/90">
-            {c.charity.name.slice(0, 1)}
-          </Text>
-        </View>
+        {/* Header banner — the parent charity's hero (then logo), falling back to a
+            brand-tinted first-letter banner. */}
+        {c.charity.heroUrl || c.charity.logoUrl ? (
+          <Image
+            source={{ uri: (c.charity.heroUrl || c.charity.logoUrl)! }}
+            style={{ width: "100%", height: 224 }}
+            contentFit="cover"
+          />
+        ) : (
+          <View
+            className="h-56 items-center justify-center"
+            style={{ backgroundColor: colorFromId(c.charity.id) }}
+          >
+            <Text className="font-display text-7xl text-white/90">
+              {c.charity.name.slice(0, 1)}
+            </Text>
+          </View>
+        )}
 
         <View className="p-4 gap-4">
           {thanks ? (

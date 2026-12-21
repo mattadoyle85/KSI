@@ -12,7 +12,7 @@ import { sampleCampaign } from "./sampleCampaigns";
 type ApiCampaign = {
   id: string;
   title: string;
-  charity: { id: string; name: string; verified?: boolean };
+  charity: { id: string; name: string; verified?: boolean; logoUrl?: string | null; heroUrl?: string | null };
   goal: number;
   raised: number;
   donors: number;
@@ -26,7 +26,7 @@ function normalize(c: ApiCampaign): Campaign {
   return {
     id: c.id,
     title: c.title,
-    charity: { id: c.charity.id, name: c.charity.name, verified: c.charity.verified },
+    charity: { id: c.charity.id, name: c.charity.name, verified: c.charity.verified, logoUrl: c.charity.logoUrl, heroUrl: c.charity.heroUrl },
     goal: c.goal,
     raised: c.raised,
     donors: c.donors,
