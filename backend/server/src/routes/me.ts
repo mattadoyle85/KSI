@@ -212,6 +212,84 @@ meRouter.get(
   })
 );
 
+// GET /users/me/memberships — the charities AND campaigns the caller is
+// connected to, each with their role. Feeds the app's "what I run" navigation
+// list, so fields are minimal. Defined before /users/:id so "me" isn't read as
+// an id.
+//   charities[]: explicit charity-scope links UNION the legacy submittedBy link
+//     (as 'owner'), deduped by charity id (explicit role wins). Same shape as
+//     GET /charities plus a `role` field. Owners first, then name.
+//   campaigns[]: scope='campaign' links -> { id, title, charityId, charityName,
+//     role }, oldest first.
+meRouter.get(
+  "/users/me/memberships",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const uid = req.user!.id;
+    const [charities, campaigns] = await Promise.all([
+      query<{
+        id: string;
+        name: string;
+        country: string | null;
+        status: string;
+        verified: boolean;
+        logoKey: string | null;
+        heroKey: string | null;
+        role: string;
+      }>(
+        `with explicit as (
+           select cm.charity_id, cm.role
+             from charity_members cm
+            where cm.user_id = $1 and cm.scope = 'charity'
+         ),
+         legacy as (
+           select distinct ca.charity_id, 'owner'::text as role
+             from charity_applications ca
+            where ca.payload->>'submittedBy' = $1::text
+              and ca.charity_id is not null
+              and ca.charity_id not in (select charity_id from explicit)
+         ),
+         combined as (
+           select charity_id, role from explicit
+           union all
+           select charity_id, role from legacy
+         )
+         select ch.id, ch.name, ch.country, ch.status,
+                (ch.status = 'approved') as verified,
+                ch.logo_key as "logoKey", ch.hero_key as "heroKey",
+                combined.role
+           from combined
+           join charities ch on ch.id = combined.charity_id
+          order by (combined.role = 'owner') desc, ch.name asc`,
+        [uid]
+      ),
+      query<{ id: string; title: string; charityId: string; charityName: string; role: string }>(
+        `select c.id, c.title, c.charity_id as "charityId",
+                ch.name as "charityName", cm.role
+           from charity_members cm
+           join campaigns c on c.id = cm.campaign_id
+           join charities ch on ch.id = c.charity_id
+          where cm.user_id = $1 and cm.scope = 'campaign'
+          order by cm.created_at asc`,
+        [uid]
+      ),
+    ]);
+    res.json({
+      charities: charities.rows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        country: c.country,
+        status: c.status,
+        verified: c.verified,
+        logoUrl: c.logoKey ? mediaUrl(c.logoKey) : null,
+        heroUrl: c.heroKey ? mediaUrl(c.heroKey) : null,
+        role: c.role,
+      })),
+      campaigns: campaigns.rows,
+    });
+  })
+);
+
 // GET /users/:id — public profile.
 meRouter.get(
   "/users/:id",

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +12,29 @@ import { useCampaign } from "@/features/give/useCampaigns";
 import { CampaignMissing } from "@/features/give/CampaignMissing";
 import { GoalLiquid } from "@/features/give/GoalLiquid";
 import { confirmReport } from "@/features/social/report";
+import { api } from "@/lib/api";
+import { env } from "@/lib/env";
+import { useAuth } from "@/lib/auth";
+
+/** True when the signed-in viewer may manage this campaign (admin / parent-charity owner). */
+function useCanManageCampaign(campaignId: string): boolean {
+  const { user } = useAuth();
+  const signedIn = !!user && user.id !== "guest";
+  const [canManage, setCanManage] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setCanManage(false);
+    if (!env.hasBackend || !signedIn) return;
+    api
+      .get<{ canManage: boolean }>(`/campaigns/${campaignId}/can-manage`)
+      .then((r) => { if (active) setCanManage(!!r.canManage); })
+      .catch(() => { /* not allowed / unavailable: leave the button hidden */ });
+    return () => { active = false; };
+  }, [campaignId, signedIn]);
+
+  return canManage;
+}
 
 
 export default function CampaignDetail() {
@@ -19,6 +43,7 @@ export default function CampaignDetail() {
   const campaignId = id ?? "camp";
   const insets = useSafeAreaInsets();
   const { campaign: c, loading } = useCampaign(campaignId);
+  const canManage = useCanManageCampaign(campaignId);
   if (!c) return <CampaignMissing loading={loading} />;
   const pct = c.goal > 0 ? Math.min(100, Math.round((c.raised / c.goal) * 100)) : 0;
 
@@ -66,6 +91,18 @@ export default function CampaignDetail() {
 
           {/* Title */}
           <Text className="font-display text-3xl leading-9 text-foreground">{c.title}</Text>
+
+          {/* Manage (only for a campaign admin / parent-charity owner) */}
+          {canManage ? (
+            <Pressable
+              className="self-start flex-row items-center gap-2 border border-border rounded-full px-4 py-2"
+              accessibilityRole="button"
+              onPress={() => router.push(`/campaign/manage/${campaignId}`)}
+            >
+              <AppIcon name="create" size={16} color={colors.brand.bright} />
+              <Text className="font-semibold text-accentText">Manage campaign</Text>
+            </Pressable>
+          ) : null}
 
           {/* Progress card */}
           <View className="bg-foreground/5 border border-border rounded-2xl p-4 gap-3">

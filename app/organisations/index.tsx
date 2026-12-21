@@ -1,9 +1,14 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { useState } from "react";
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
+import { useAuth } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { fetchMemberships, type MemberCharity } from "@/features/organisations/memberships";
+import { MyCharityList } from "@/features/organisations/MyCharityList";
 
 function Dot() {
   return <View className="w-1.5 h-1.5 rounded-full mt-2" style={{ backgroundColor: colors.brand.bright }} />;
@@ -48,15 +53,66 @@ function Heading({ children }: { children: string }) {
 export default function ForOrganisations() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const signedIn = !!user && user.id !== "guest";
+  // When a connected person opens "Your organisation" we branch on how many
+  // charities they're connected to: 0 → stay on this explainer; 1 → their
+  // dashboard; 2+ → a filtered list of just their charities (set here).
+  const [resolving, setResolving] = useState(false);
+  const [myCharities, setMyCharities] = useState<MemberCharity[] | null>(null);
+
+  const openYourOrg = async () => {
+    // Demo/no-backend or signed-out visitors keep the existing destination;
+    // the dashboard handles those cases (and resolves a single org server-side).
+    if (!env.hasBackend || !signedIn) {
+      router.push("/organisations/dashboard");
+      return;
+    }
+    setResolving(true);
+    try {
+      const { charities } = await fetchMemberships();
+      const list = charities ?? [];
+      if (list.length === 1) {
+        router.replace("/organisations/dashboard");
+      } else if (list.length >= 2) {
+        setMyCharities(list);
+      }
+      // 0 connected charities: leave the explainer/Apply content in place.
+    } catch {
+      // If memberships can't be resolved, fall back to the existing route.
+      router.push("/organisations/dashboard");
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const onBack = () => {
+    if (myCharities) {
+      setMyCharities(null);
+      return;
+    }
+    router.canGoBack() ? router.back() : router.replace("/(tabs)");
+  };
+
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-3 h-12 gap-2">
-        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}>
+        <Pressable hitSlop={8} className="w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={onBack}>
           <AppIcon name="back" size={24} color={tc.foreground} />
         </Pressable>
-        <Text className="font-display text-2xl text-foreground">For organisations</Text>
+        <Text className="font-display text-2xl text-foreground">{myCharities ? "Your organisations" : "For organisations"}</Text>
       </View>
 
+      {myCharities ? (
+        <View className="flex-1">
+          <Text className="px-4 pt-2 pb-1 text-[15px] leading-6 text-muted">
+            You're connected to more than one organisation. Choose one to view or manage it.
+          </Text>
+          <MyCharityList charities={myCharities} contentBottomInset={insets.bottom} />
+        </View>
+      ) : resolving ? (
+        <View className="flex-1 items-center justify-center"><ActivityIndicator color={colors.brand.bright} /></View>
+      ) : (
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} showsVerticalScrollIndicator={false}>
         {/* Intro card */}
         <View className="bg-foreground/5 border border-border rounded-2xl p-5 gap-3">
@@ -70,7 +126,7 @@ export default function ForOrganisations() {
             <Pressable className="border border-border rounded-full px-6 py-3" onPress={() => router.push("/organisations/apply")}>
               <Text className="font-semibold text-foreground">Apply now</Text>
             </Pressable>
-            <Pressable className="flex-row items-center gap-1 px-2 py-3" onPress={() => router.push("/organisations/dashboard")}>
+            <Pressable className="flex-row items-center gap-1 px-2 py-3" accessibilityRole="button" onPress={openYourOrg}>
               <Text className="font-semibold text-accentText">Your organisation</Text>
               <AppIcon name="chevron" size={16} color={colors.brand.bright} />
             </Pressable>
@@ -127,6 +183,7 @@ export default function ForOrganisations() {
           </Text>
         </View>
       </ScrollView>
+      )}
     </View>
   );
 }

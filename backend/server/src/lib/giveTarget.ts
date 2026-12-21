@@ -23,22 +23,30 @@ export async function mainCampaignForCharity(charityId: string): Promise<string 
 
 /**
  * Batched give-target resolver for a set of users: user id -> the campaign id a
- * Give on their posts should fund (their primary connected charity's main
- * campaign). Only users that resolve to a real campaign are returned, so a
- * missing entry means "no Give button". One round trip regardless of the number
- * of users.
+ * Give on their posts should fund. Only users that resolve to a real campaign
+ * are returned, so a missing entry means "no Give button". One round trip
+ * regardless of the number of users.
  *
- * Charity resolution mirrors primaryCharityForUser: an explicit charity-scope
- * membership wins (owner first, then oldest), else the legacy submittedBy link
- * on the user's most recent charity application.
+ * Precedence (Round 2): a user tied to a SPECIFIC campaign (a scope='campaign'
+ * charity_members row) routes straight to THAT campaign, ahead of everything
+ * else. Otherwise the Round-1 behavior is unchanged: resolve the user's charity
+ * (an explicit charity-scope membership — owner first, then oldest — else the
+ * legacy submittedBy link on their most recent application), then fund that
+ * charity's main campaign (primary flag, else active, else newest).
  */
 export async function giveTargetsForUsers(userIds: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   if (!userIds.length) return map;
   const r = await query<{ user_id: string; campaign_id: string }>(
     `
-    with ids as (
-      select distinct unnest($1::uuid[]) as user_id
+    with ids as (select distinct unnest($1::uuid[]) as user_id),
+    explicit_campaign as (
+      select distinct on (cm.user_id) cm.user_id, cm.campaign_id
+        from charity_members cm
+        join ids on ids.user_id = cm.user_id
+        join campaigns c on c.id = cm.campaign_id
+       where cm.scope = 'campaign' and cm.campaign_id is not null
+       order by cm.user_id, (cm.role = 'admin') desc, cm.created_at asc
     ),
     explicit as (
       select distinct on (cm.user_id) cm.user_id, cm.charity_id
@@ -56,8 +64,7 @@ export async function giveTargetsForUsers(userIds: string[]): Promise<Map<string
        order by ca.payload->>'submittedBy', ca.created_at desc
     ),
     resolved as (
-      select ids.user_id,
-             coalesce(e.charity_id, l.charity_id) as charity_id
+      select ids.user_id, coalesce(e.charity_id, l.charity_id) as charity_id
         from ids
         left join explicit e on e.user_id = ids.user_id
         left join legacy   l on l.user_id = ids.user_id
@@ -69,10 +76,12 @@ export async function giveTargetsForUsers(userIds: string[]): Promise<Map<string
           on r.charity_id = c.charity_id
        order by c.charity_id, c.is_primary desc, (c.status = 'active') desc, c.created_at desc
     )
-    select resolved.user_id, main.campaign_id
-      from resolved
-      join main on main.charity_id = resolved.charity_id
-     where resolved.charity_id is not null
+    select ids.user_id, coalesce(ec.campaign_id, main.campaign_id) as campaign_id
+      from ids
+      left join explicit_campaign ec on ec.user_id = ids.user_id
+      left join resolved r on r.user_id = ids.user_id
+      left join main on main.charity_id = r.charity_id
+     where coalesce(ec.campaign_id, main.campaign_id) is not null
     `,
     [userIds]
   );

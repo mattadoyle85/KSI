@@ -667,6 +667,80 @@ adminRouter.delete(
   })
 );
 
+// GET /admin/campaigns/:id/members — users linked to this campaign and their
+// role (campaign scope is admin = manages the campaign, supporter = connected
+// only; there is NO owner at campaign scope). Admins first.
+adminRouter.get(
+  "/admin/campaigns/:id/members",
+  asyncHandler(async (req, res) => {
+    const r = await query(
+      `select u.id, u.name, u.handle, u.email,
+              u.role as "userRole", u.status,
+              m.role as "membershipRole", m.created_at as "linkedAt"
+         from charity_members m
+         join users u on u.id = m.user_id
+        where m.campaign_id = $1 and m.scope = 'campaign'
+        order by (m.role = 'admin') desc, m.created_at asc`,
+      [req.params.id]
+    );
+    res.json({ members: r.rows });
+  })
+);
+
+// POST /admin/campaigns/:id/members  { userId, role } — link a user to the
+// campaign or change their role (admin = manages the campaign, supporter =
+// connected only). No owner at campaign scope. Upserts the campaign-scope
+// membership, storing the campaign's parent charity_id alongside it.
+adminRouter.post(
+  "/admin/campaigns/:id/members",
+  asyncHandler(async (req, res) => {
+    const campaignId = req.params.id;
+    const userId = String(req.body?.userId ?? "").trim();
+    const role = String(req.body?.role ?? "").trim();
+    if (!userId) throw new HttpError(400, "userId required");
+    if (role !== "admin" && role !== "supporter") {
+      throw new HttpError(400, "role must be 'admin' or 'supporter'");
+    }
+    const [camp, usr] = await Promise.all([
+      query<{ charity_id: string }>(`select charity_id from campaigns where id = $1`, [campaignId]),
+      query(`select 1 from users where id = $1`, [userId]),
+    ]);
+    if (!camp.rowCount) throw new HttpError(404, "campaign not found");
+    if (!usr.rowCount) throw new HttpError(404, "user not found");
+    const charityId = camp.rows[0]!.charity_id;
+
+    await query(
+      `insert into charity_members (charity_id, user_id, role, scope, campaign_id)
+         values ($1, $2, $3, 'campaign', $4)
+       on conflict (campaign_id, user_id) where scope = 'campaign' do update set role = excluded.role`,
+      [charityId, userId, role, campaignId]
+    );
+    const m = await query(
+      `select u.id, u.name, u.handle, u.email,
+              u.role as "userRole", u.status,
+              cm.role as "membershipRole", cm.created_at as "linkedAt"
+         from charity_members cm join users u on u.id = cm.user_id
+        where cm.campaign_id = $1 and cm.user_id = $2 and cm.scope = 'campaign'`,
+      [campaignId, userId]
+    );
+    res.status(201).json({ member: m.rows[0] });
+  })
+);
+
+// DELETE /admin/campaigns/:id/members/:userId — unlink a user from the campaign.
+adminRouter.delete(
+  "/admin/campaigns/:id/members/:userId",
+  asyncHandler(async (req, res) => {
+    const { id: campaignId, userId } = req.params;
+    const r = await query(
+      `delete from charity_members where campaign_id = $1 and user_id = $2 and scope = 'campaign'`,
+      [campaignId, userId]
+    );
+    if (!r.rowCount) throw new HttpError(404, "this user isn't linked to the campaign");
+    res.json({ id: userId, removed: true });
+  })
+);
+
 // DELETE /admin/posts/:id — remove a post and resolve its reports.
 adminRouter.delete(
   "/admin/posts/:id",
