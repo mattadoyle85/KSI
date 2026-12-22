@@ -25,31 +25,18 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useThemeColors } from "@/theme/useTheme";
 
 /**
- * Inject (once) the shared refraction filter + the web backdrop-filter rule.
- * The SVG filter id (#ksi-glass-warp) is shared with the nav; we add it only if
- * the nav hasn't already, and never duplicate it.
+ * Inject (once) the web backdrop-filter rule for menu/popover glass.
+ *
+ * Menus are large and carry text, so — unlike the small nav pill, which bends the
+ * feed through a lens displacement map (see ResponsiveTabBar's #ksi-nav-lens) —
+ * they use a clean, heavier frosted blur with NO displacement at all: a lens bend
+ * across a big text panel would distort the content and hurt legibility. A deeper
+ * blur + a touch of saturation and brightness reads like iOS/Instagram's menu
+ * material. Where backdrop-filter is unsupported the opaque tint (set in JS) is
+ * the fallback, so the surface stays legible.
  */
 export function ensureGlassDefs() {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
-  if (!document.getElementById("ksi-glass-defs")) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("id", "ksi-glass-defs");
-    svg.setAttribute("aria-hidden", "true");
-    svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
-    svg.innerHTML = `
-      <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
-        <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
-        <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>`;
-    document.body.appendChild(svg);
-  }
-  // Menus are large and carry text, so — unlike the small nav pill — they use a
-  // clean, heavier blur WITHOUT the #ksi-glass-warp displacement: the refraction
-  // throws distracting coloured blotches across a big panel. A deeper frosted
-  // blur + a touch of saturation and brightness reads like iOS/Instagram's menu
-  // material. Where backdrop-filter is unsupported the opaque tint (set in JS)
-  // is the fallback, so the surface stays legible.
   if (!document.getElementById("ksi-glass-menu-style")) {
     const style = document.createElement("style");
     style.id = "ksi-glass-menu-style";
