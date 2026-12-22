@@ -29,35 +29,75 @@ export const RAIL_WIDTH = 240;
 const ACTIVE = colors.brand.bright; // #F2623C
 
 /**
- * Web-only "liquid glass": an SVG displacement filter that refracts (warps) the
- * content behind the nav pill, applied via backdrop-filter, plus a deep blur,
- * saturation and a lift in brightness so the feed bleeds and warps through the
- * dock as it scrolls. Injected once. Where backdrop url() filters aren't
- * supported (e.g. some Safari builds) it degrades to the blur+saturate glass,
- * and under that the translucent tint keeps the bar legible.
+ * Web-only "liquid glass" LENS for the nav pill.
+ *
+ * Instead of the old fractal-NOISE displacement (which rippled the backdrop into
+ * flat, blotchy smears), we feed feDisplacementMap a proper EDGE/LENS map: a
+ * gradient that is neutral grey (128,128 = no shift) through the middle and ramps
+ * toward the rim, eased so the centre stays clear and the refraction concentrates
+ * at the edges — the thick rim of a real pane of lens glass. As the feed scrolls
+ * underneath, it genuinely BENDS toward the pill's rounded rim.
+ *
+ * It's applied via `backdrop-filter`, so the whole effect stays on the compositor
+ * and the feed keeps scrolling smoothly even though the nav is always on screen.
+ * The blur is kept light (a heavy frost would hide the bend) with a saturation
+ * lift for the glassy tint. Graceful degradation: where url() backdrop filters
+ * aren't supported (e.g. Safari) the -webkit- rule falls back to plain
+ * blur+saturate, and under `prefers-reduced-motion` we drop the displacement too
+ * (a heavier plain frost); in both the translucent tint keeps the bar legible.
+ *
+ * The displacement map is built as an inline SVG data-URI: a horizontal gradient
+ * writes the RED channel (x-bend) and a vertical gradient screens the GREEN
+ * channel on top (y-bend), so each pixel encodes (bendX, bendY).
  */
+const NAV_LENS_MAP =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='80'>" +
+      "<defs>" +
+      "<linearGradient id='x' x1='0' y1='0' x2='1' y2='0'>" +
+      "<stop offset='0' stop-color='rgb(0,0,0)'/>" +
+      "<stop offset='0.22' stop-color='rgb(106,0,0)'/>" +
+      "<stop offset='0.5' stop-color='rgb(128,0,0)'/>" +
+      "<stop offset='0.78' stop-color='rgb(150,0,0)'/>" +
+      "<stop offset='1' stop-color='rgb(255,0,0)'/>" +
+      "</linearGradient>" +
+      "<linearGradient id='y' x1='0' y1='0' x2='0' y2='1'>" +
+      "<stop offset='0' stop-color='rgb(0,0,0)'/>" +
+      "<stop offset='0.34' stop-color='rgb(0,104,0)'/>" +
+      "<stop offset='0.5' stop-color='rgb(0,128,0)'/>" +
+      "<stop offset='0.66' stop-color='rgb(0,152,0)'/>" +
+      "<stop offset='1' stop-color='rgb(0,255,0)'/>" +
+      "</linearGradient>" +
+      "</defs>" +
+      "<rect width='320' height='80' fill='url(#x)'/>" +
+      "<rect width='320' height='80' fill='url(#y)' style='mix-blend-mode:screen'/>" +
+      "</svg>",
+  );
+
 function injectGlassCss() {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
-  if (document.getElementById("ksi-glass-defs")) {
-    // The shared defs (incl. #ksi-glass-warp) already exist (e.g. GlassFill ran
-    // first); only ensure our nav rule is present.
-  } else {
+  if (!document.getElementById("ksi-nav-lens-defs")) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("id", "ksi-glass-defs");
+    svg.setAttribute("id", "ksi-nav-lens-defs");
     svg.setAttribute("aria-hidden", "true");
     svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+    // preserveAspectRatio='none' stretches the map to the pill's box so the
+    // gradient maps 1:1 at any width; the tiny blur on the map smooths banding.
     svg.innerHTML = `
-      <filter id="ksi-glass-warp" x="-20%" y="-20%" width="140%" height="140%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"/>
-        <feGaussianBlur in="n" stdDeviation="1.1" result="sn"/>
-        <feDisplacementMap in="SourceGraphic" in2="sn" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+      <filter id="ksi-nav-lens" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feImage href="${NAV_LENS_MAP}" preserveAspectRatio="none" x="0" y="0" width="100%" height="100%" result="map"/>
+        <feGaussianBlur in="map" stdDeviation="0.5" result="smap"/>
+        <feDisplacementMap in="SourceGraphic" in2="smap" scale="50" xChannelSelector="R" yChannelSelector="G"/>
       </filter>`;
     document.body.appendChild(svg);
   }
   if (!document.getElementById("ksi-glass-style")) {
     const style = document.createElement("style");
     style.id = "ksi-glass-style";
-    style.textContent = `#ksi-nav-glass{backdrop-filter:blur(18px) saturate(190%) brightness(1.06) url(#ksi-glass-warp)!important;-webkit-backdrop-filter:blur(18px) saturate(190%) brightness(1.06)!important;}`;
+    style.textContent =
+      `#ksi-nav-glass{backdrop-filter:blur(11px) saturate(175%) brightness(1.05) url(#ksi-nav-lens)!important;-webkit-backdrop-filter:blur(16px) saturate(175%) brightness(1.05)!important;}` +
+      `@media (prefers-reduced-motion:reduce){#ksi-nav-glass{backdrop-filter:blur(16px) saturate(175%) brightness(1.05)!important;}}`;
     document.head.appendChild(style);
   }
 }
