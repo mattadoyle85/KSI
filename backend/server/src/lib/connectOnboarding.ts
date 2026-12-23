@@ -4,11 +4,7 @@
 // the admin approve handler (`POST /admin/organizations/:id/approve`) so there is
 // a single implementation of "give this charity a Stripe account + a link".
 import { query } from "../db.js";
-import { stripe } from "../stripe.js";
-import { env } from "../env.js";
-
-// Stripe API version that exposes the Accounts v2 endpoint (/v2/core/accounts).
-const STRIPE_V2_VERSION = "2026-12-16.endive";
+import { createConnectedAccount, createOnboardingLink } from "./connectAccountV2.js";
 
 export type OnboardingCharity = {
   id: string;
@@ -45,50 +41,22 @@ export async function startCharityOnboarding(
     if (!contactEmail) {
       throw new Error("A contact email is required to create the organisation's Stripe account.");
     }
-    // Stripe requires the Accounts v2 API (POST /v2/core/accounts) for new Connect
-    // integrations on this platform — the legacy v1 stripe.accounts.create is
-    // rejected. We call v2 directly because the installed SDK predates its account
-    // methods; the resulting acct_… id still works with the v1 endpoints below
-    // (account links, the account.updated webhook, and donation destination
-    // charges), so only account creation changes. v2's `recipient` configuration
-    // requires contact_email, which we guard for above.
-    const resp = await fetch("https://api.stripe.com/v2/core/accounts", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.stripeSecretKey}`,
-        "Stripe-Version": STRIPE_V2_VERSION,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contact_email: contactEmail,
-        identity: { country: (charity.country || "US").toUpperCase() },
-        dashboard: "express",
-        defaults: {
-          responsibilities: { fees_collector: "application", losses_collector: "application" },
-        },
-        configuration: {
-          merchant: { capabilities: { card_payments: { requested: true } } },
-          recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
-        },
-        metadata: { charityId: charity.id, charityName: charity.name },
-      }),
+    // Account creation + onboarding both go through the Accounts v2 API (the
+    // legacy v1 methods are rejected by this platform). v2's `recipient`
+    // configuration requires contact_email, which we guard for above.
+    accountId = await createConnectedAccount({
+      contactEmail,
+      country: charity.country || "US",
+      charityId: charity.id,
+      charityName: charity.name,
     });
-    if (!resp.ok) {
-      const detail = await resp.text().catch(() => "");
-      throw new Error(`Stripe account creation failed (${resp.status}): ${detail.slice(0, 600)}`);
-    }
-    const account = (await resp.json()) as { id: string };
-    accountId = account.id;
     created = true;
     await query(`update charities set stripe_account_id = $1 where id = $2`, [accountId, charity.id]);
   }
 
-  const link = await stripe.accountLinks.create({
-    account: accountId,
-    refresh_url: env.connectRefreshUrl,
-    return_url: env.connectReturnUrl,
-    type: "account_onboarding",
-  });
+  // v2 Account Links (not the v1 accountLinks.create, which doesn't natively
+  // support a v2 account's merchant/recipient configurations). Single-use + short-lived.
+  const url = await createOnboardingLink(accountId);
 
-  return { url: link.url, accountId, created };
+  return { url, accountId, created };
 }

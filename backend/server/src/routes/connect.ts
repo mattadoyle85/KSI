@@ -5,12 +5,12 @@
 // it — membership is checked against charity_members.
 import { Router } from "express";
 import { query } from "../db.js";
-import { stripe } from "../stripe.js";
 import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { membershipRole, primaryCharityForUser } from "../lib/charityMembership.js";
 import { syncCharityAccount } from "../lib/syncCharityAccount.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
+import { retrieveReadiness } from "../lib/connectAccountV2.js";
 
 export const connectRouter = Router();
 
@@ -84,12 +84,14 @@ connectRouter.get(
     if (!charity.stripe_account_id) {
       return res.json({ onboarded: false, chargesEnabled: false, payoutsEnabled: false });
     }
-    const account = await stripe.accounts.retrieve(charity.stripe_account_id);
-    await syncCharityAccount(account);
+    // Read readiness from the v2 account's capability statuses, then cache it on
+    // the charity (this also backfills a missed webhook).
+    const readiness = await retrieveReadiness(charity.stripe_account_id);
+    await syncCharityAccount(charity.stripe_account_id, readiness.chargesEnabled, readiness.payoutsEnabled);
     res.json({
-      onboarded: account.details_submitted === true,
-      chargesEnabled: account.charges_enabled === true,
-      payoutsEnabled: account.payouts_enabled === true,
+      onboarded: readiness.onboarded,
+      chargesEnabled: readiness.chargesEnabled,
+      payoutsEnabled: readiness.payoutsEnabled,
       accountId: charity.stripe_account_id,
     });
   })
