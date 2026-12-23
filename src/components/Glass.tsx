@@ -28,7 +28,7 @@ import { useThemeColors } from "@/theme/useTheme";
  * Inject (once) the web backdrop-filter rule for menu/popover glass.
  *
  * Menus are large and carry text, so — unlike the small nav pill, which bends the
- * feed through a lens displacement map (see ResponsiveTabBar's #ksi-nav-lens) —
+ * feed through a live ripple displacement (see ResponsiveTabBar's #ksi-nav-ripple) —
  * they use a clean, heavier frosted blur with NO displacement at all: a lens bend
  * across a big text panel would distort the content and hurt legibility. A deeper
  * blur + a touch of saturation and brightness reads like iOS/Instagram's menu

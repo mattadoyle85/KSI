@@ -29,75 +29,56 @@ export const RAIL_WIDTH = 240;
 const ACTIVE = colors.brand.bright; // #F2623C
 
 /**
- * Web-only "liquid glass" LENS for the nav pill.
+ * Web-only "liquid glass" for the nav pill — a CLEAR glass lens, not a frost.
  *
- * Instead of the old fractal-NOISE displacement (which rippled the backdrop into
- * flat, blotchy smears), we feed feDisplacementMap a proper EDGE/LENS map: a
- * gradient that is neutral grey (128,128 = no shift) through the middle and ramps
- * toward the rim, eased so the centre stays clear and the refraction concentrates
- * at the edges — the thick rim of a real pane of lens glass. As the feed scrolls
- * underneath, it genuinely BENDS toward the pill's rounded rim.
+ * Modelled on the reference liquid-glass lab (liquidglass.pavlonekrasov.com):
+ * the glassiness comes from CLARITY plus a thin bright rim and a live refraction,
+ * NOT from a heavy blur. So the blur is kept tiny (~2px) and a gentle feTurbulence
+ * displacement in the backdrop-filter gives a soft, living "liquid" ripple as the
+ * feed scrolls underneath — you can read the feed through the bar.
  *
- * It's applied via `backdrop-filter`, so the whole effect stays on the compositor
- * and the feed keeps scrolling smoothly even though the nav is always on screen.
- * The blur is kept light (a heavy frost would hide the bend) with a saturation
- * lift for the glassy tint. Graceful degradation: where url() backdrop filters
- * aren't supported (e.g. Safari) the -webkit- rule falls back to plain
- * blur+saturate, and under `prefers-reduced-motion` we drop the displacement too
- * (a heavier plain frost); in both the translucent tint keeps the bar legible.
+ * Why feTurbulence (not an feImage gradient map): feTurbulence is generated inside
+ * the filter, so — unlike an feImage whose data: URI a page Content-Security-Policy
+ * can block, silently killing the displacement — it ALWAYS renders, and it stays
+ * on the GPU compositor so it's cheap and smooth over the always-on scrolling feed.
  *
- * The displacement map is built as an inline SVG data-URI: a horizontal gradient
- * writes the RED channel (x-bend) and a vertical gradient screens the GREEN
- * channel on top (y-bend), so each pixel encodes (bendX, bendY).
+ * Graceful degradation: Safari/WebKit ignore url() in backdrop-filter, so the
+ * -webkit- rule falls back to the clean clear glass (no ripple); the translucent
+ * tint keeps the bar legible where backdrop-filter is unavailable; and under
+ * prefers-reduced-motion the animation is dropped so the ripple is frozen.
  */
-const NAV_LENS_MAP =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='80'>" +
-      "<defs>" +
-      "<linearGradient id='x' x1='0' y1='0' x2='1' y2='0'>" +
-      "<stop offset='0' stop-color='rgb(0,0,0)'/>" +
-      "<stop offset='0.22' stop-color='rgb(106,0,0)'/>" +
-      "<stop offset='0.5' stop-color='rgb(128,0,0)'/>" +
-      "<stop offset='0.78' stop-color='rgb(150,0,0)'/>" +
-      "<stop offset='1' stop-color='rgb(255,0,0)'/>" +
-      "</linearGradient>" +
-      "<linearGradient id='y' x1='0' y1='0' x2='0' y2='1'>" +
-      "<stop offset='0' stop-color='rgb(0,0,0)'/>" +
-      "<stop offset='0.34' stop-color='rgb(0,104,0)'/>" +
-      "<stop offset='0.5' stop-color='rgb(0,128,0)'/>" +
-      "<stop offset='0.66' stop-color='rgb(0,152,0)'/>" +
-      "<stop offset='1' stop-color='rgb(0,255,0)'/>" +
-      "</linearGradient>" +
-      "</defs>" +
-      "<rect width='320' height='80' fill='url(#x)'/>" +
-      "<rect width='320' height='80' fill='url(#y)' style='mix-blend-mode:screen'/>" +
-      "</svg>",
-  );
-
 function injectGlassCss() {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
-  if (!document.getElementById("ksi-nav-lens-defs")) {
+  const reduceMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.getElementById("ksi-nav-ripple-defs")) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("id", "ksi-nav-lens-defs");
+    svg.setAttribute("id", "ksi-nav-ripple-defs");
     svg.setAttribute("aria-hidden", "true");
     svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
-    // preserveAspectRatio='none' stretches the map to the pill's box so the
-    // gradient maps 1:1 at any width; the tiny blur on the map smooths banding.
+    // feTurbulence → a soft noise field → a gentle displacement of the backdrop.
+    // The <animate> slowly evolves the field for a living ripple; it's omitted for
+    // reduced-motion users, leaving a frozen, static refraction.
+    const animate = reduceMotion
+      ? ""
+      : `<animate attributeName="seed" from="0" to="24" dur="14s" repeatCount="indefinite"/>`;
     svg.innerHTML = `
-      <filter id="ksi-nav-lens" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-        <feImage href="${NAV_LENS_MAP}" preserveAspectRatio="none" x="0" y="0" width="100%" height="100%" result="map"/>
-        <feGaussianBlur in="map" stdDeviation="0.5" result="smap"/>
-        <feDisplacementMap in="SourceGraphic" in2="smap" scale="50" xChannelSelector="R" yChannelSelector="G"/>
+      <filter id="ksi-nav-ripple" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.016" numOctaves="2" seed="4" result="noise">${animate}</feTurbulence>
+        <feGaussianBlur in="noise" stdDeviation="0.6" result="sn"/>
+        <feDisplacementMap in="SourceGraphic" in2="sn" scale="14" xChannelSelector="R" yChannelSelector="G"/>
       </filter>`;
     document.body.appendChild(svg);
   }
   if (!document.getElementById("ksi-glass-style")) {
     const style = document.createElement("style");
     style.id = "ksi-glass-style";
+    // Tiny blur + a saturation lift = clear glass; url(#ksi-nav-ripple) adds the
+    // liquid refraction in Chromium. Safari drops the url() → clean clear glass.
     style.textContent =
-      `#ksi-nav-glass{backdrop-filter:blur(11px) saturate(175%) brightness(1.05) url(#ksi-nav-lens)!important;-webkit-backdrop-filter:blur(16px) saturate(175%) brightness(1.05)!important;}` +
-      `@media (prefers-reduced-motion:reduce){#ksi-nav-glass{backdrop-filter:blur(16px) saturate(175%) brightness(1.05)!important;}}`;
+      `#ksi-nav-glass{backdrop-filter:blur(2px) saturate(1.5) brightness(1.04) url(#ksi-nav-ripple)!important;-webkit-backdrop-filter:blur(2px) saturate(1.5) brightness(1.04)!important;}`;
     document.head.appendChild(style);
   }
 }
@@ -242,11 +223,16 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
     );
   }
 
-  // Narrow: floating "liquid glass" pill. A translucent elio tint (near-black in
-  // dark, limestone in light) over a blurred + refracted backdrop, with a soft
-  // vertical sheen and a top specular edge so it reads as a pane of glass.
+  // Narrow: floating CLEAR "liquid glass" pill. Only a faint elio tint (near-black
+  // in dark, limestone in light) over the lightly-blurred, refracted backdrop — so
+  // the feed reads THROUGH the bar — plus a soft sheen and a thin bright rim so it
+  // still reads as a pane of glass. (The tint also keeps the bar legible where
+  // backdrop-filter is unavailable.)
   const navTint = dark ? colors.warm.bg : colors.warm.cream; // #0A0A0B / #FAF5F2
-  const navAlpha = dark ? "5c" : "7a"; // ~36% / ~48% — see-through enough to warp the feed
+  // Web gets the clear tint (its backdrop-filter does the glass); NATIVE keeps its
+  // original heavier tint (~36%/48%) since expo-blur has no refraction to see through.
+  const navAlpha =
+    Platform.OS === "web" ? (dark ? "2b" : "47") : dark ? "5c" : "7a";
   return (
     <>
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
@@ -258,10 +244,10 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 8,
           borderRadius: 30,
           overflow: "hidden",
-          // No hard border — the glass reads from its own refraction, a soft
-          // specular rim and a lift shadow instead.
+          // No hard outline (that reads as a box). A top catch-light, a whisper-thin
+          // bright rim and a lift shadow give the glass its edge instead.
           ...Platform.select({
-            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.5), inset 0 -1px 1.5px rgba(0,0,0,0.12), 0 12px 38px rgba(0,0,0,0.24)" },
+            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.55), inset 0 0 0 0.5px rgba(255,255,255,0.12), inset 0 -2px 3px rgba(0,0,0,0.1), 0 10px 30px rgba(0,0,0,0.26)" },
             default: { shadowColor: "#000", shadowOpacity: 0.24, shadowRadius: 20, shadowOffset: { width: 0, height: 11 } },
           }),
         }}
