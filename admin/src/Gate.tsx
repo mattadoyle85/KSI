@@ -61,6 +61,8 @@ function Login() {
         setError("Wrong email or password. First time here? Choose “Create your login”.");
       } else if (code === "auth/email-already-in-use") {
         setError("That login already exists — switch to Sign in.");
+      } else if (code === "auth/account-exists-with-different-credential") {
+        setError("This email already has a password login. Sign in with your password instead.");
       } else if (code === "auth/weak-password") {
         setError("Password must be at least 6 characters.");
       } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
@@ -170,7 +172,7 @@ function NotAuthorized({
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           {needsVerification
-            ? "Sign out, then continue with Google using this address. Or ask another KSI administrator to set your password from the Admins page, which also verifies your email."
+            ? "Sign out, then continue with Google using this address. Or ask the other owner to set your password from the Admins page, which also verifies your email."
             : "Ask a KSI administrator to add you from the Admins page."}
         </p>
         <button

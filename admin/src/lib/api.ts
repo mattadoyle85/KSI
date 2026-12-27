@@ -1,7 +1,7 @@
 // HTTP client for the KSI Postgres backend's /admin API. The console authenticates
 // with the signed-in admin's Firebase ID token (Bearer); the backend verifies it,
-// upserts the user and gates /admin/* with requireAdmin (founders are promoted to
-// role 'admin'). This replaces the old direct-to-Firestore data layer so the admin
+// upserts the user and gates /admin/* with requireAdmin (founders with a verified
+// email are promoted to role 'admin'). This replaces the old direct-to-Firestore data layer so the admin
 // console and the app read/write ONE dataset (Postgres).
 import { auth } from "@/lib/firebase";
 

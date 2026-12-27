@@ -106,9 +106,10 @@ adminRouter.post(
     if (!["user", "charity_admin", "moderator"].includes(role)) {
       throw new HttpError(400, "role must be user, charity_admin or moderator");
     }
-    // A login made here is marked verified, so a founder address would become an
-    // admin account its creator holds the password to. Full admins only.
-    if (env.adminEmails.includes(email) && req.user!.role !== "admin") {
+    // The creator holds the new login's password, so only a full admin may make one
+    // for a founder address.
+    const isFullAdmin = req.user!.role === "admin";
+    if (env.adminEmails.includes(email) && !isFullAdmin) {
       throw new HttpError(403, "full admin access required");
     }
 
@@ -116,7 +117,9 @@ adminRouter.post(
     // Postgres row, so there's nothing to roll back.
     let uid: string;
     try {
-      uid = await createUserWithPassword(email, password, name);
+      // Unverified when a moderator makes it: a verified login for an address on the
+      // Firestore /admins list would open the console. Nothing in the app needs it.
+      uid = await createUserWithPassword(email, password, name, isFullAdmin);
     } catch (e: any) {
       if (e?.code === "auth/email-already-exists") {
         throw new HttpError(409, "an account with that email already exists");
@@ -154,7 +157,8 @@ adminRouter.post(
 // POST /admin/users/:id/status — suspend or reactivate a user. Suspension is
 // enforced in requireAuth (a suspended user gets 403 on every authenticated
 // call) and they're filtered out of discover/feeds, so this is the full switch.
-// Admins can't be suspended, to avoid locking the console out.
+// Admins can't be suspended, to avoid locking the console out, and only a full
+// admin can suspend a founder address that hasn't been promoted yet.
 adminRouter.post(
   "/admin/users/:id/status",
   asyncHandler(async (req, res) => {
@@ -162,15 +166,24 @@ adminRouter.post(
     if (!["active", "suspended"].includes(status)) {
       throw new HttpError(400, "status must be active or suspended");
     }
-    const target = await query<{ role: string }>(`select role from users where id = $1`, [req.params.id]);
-    if (!target.rowCount) throw new HttpError(404, "user not found");
-    if (status === "suspended" && target.rows[0]!.role === "admin") {
-      throw new HttpError(403, "an admin account can't be suspended");
-    }
     const r = await query(
-      `update users set status = $1 where id = $2 returning id, status`,
-      [status, req.params.id]
+      `update users set status = $1
+        where id = $2
+          and ($1 <> 'suspended'
+               or (role <> 'admin'
+                   and ($3::boolean or lower(coalesce(email, '')) <> all($4::text[]))))
+        returning id, status`,
+      [status, req.params.id, req.user!.role === "admin", env.adminEmails]
     );
+    if (!r.rowCount) {
+      // Refused or missing: look only to say which.
+      const target = await query<{ role: string }>(`select role from users where id = $1`, [req.params.id]);
+      if (!target.rowCount) throw new HttpError(404, "user not found");
+      throw new HttpError(
+        403,
+        target.rows[0]!.role === "admin" ? "an admin account can't be suspended" : "full admin access required"
+      );
+    }
     res.json(r.rows[0]);
   })
 );
