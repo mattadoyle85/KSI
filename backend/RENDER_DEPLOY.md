@@ -84,7 +84,8 @@ The mock can't take payments or keep data. To **connect Stripe** you need a real
 ### Turning on two-step sign-in for admins
 Do these in order. Setting the variable or publishing the rules early locks admins out.
 1. **Publish the KSI app update that asks for a code** (PR 154). Without it, anyone with an
-   authenticator can't sign in to the app.
+   authenticator can't sign in to the app. Publish this backend and the admin console too:
+   they hold the set-up screen, the code prompt and the reset.
 2. **Check both founders' emails are verified** in Firebase (console → Authentication → Users, or
    `npm run second-step:status` in the service's Render **Shell**; it only reads).
 3. **Upgrade the Firebase project to Identity Platform** (console → Authentication → Settings).
@@ -96,8 +97,10 @@ Do these in order. Setting the variable or publishing the rules early locks admi
    step; "On" alone only means it was set up. Stop here if either founder doesn't see them.
 6. **Check everyone else with admin access has done the same**: admins and moderators in the
    backend, and everyone on the Admins page. `second-step:status` lists founders only, so ask
-   each person. They won't see Reset buttons, which are for founders.
-7. **Publish the Firestore rules change** (branch `feat/admin-rules-second-step`):
+   each person. They won't see Reset buttons, which are for founders. A moderator who can't
+   open the console must be added on the Admins page first.
+7. **Publish the Firestore rules change** (branch `feat/admin-rules-second-step`). Keep it
+   unmerged until now, or a routine rules deploy would publish it early:
    `cd admin && npx firebase-tools deploy --only firestore:rules`.
 8. **Set `ADMIN_SECOND_STEP_REQUIRED=1`** on the service.
 
