@@ -25,6 +25,12 @@ declare global {
       firebaseEmailVerified?: boolean;
       /** Signed in with an ADMIN_EMAILS address that Firebase hasn't verified. */
       adminEmailUnverified?: boolean;
+      /** Signed in with a verified ADMIN_EMAILS address. */
+      isFounder?: boolean;
+      /** This sign-in used a second factor. */
+      secondFactor?: boolean;
+      /** An admin or moderator held back only for want of a second factor. */
+      adminSecondFactorMissing?: boolean;
     }
   }
 }
@@ -127,10 +133,21 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       name: decoded.name,
       isFounder: founder === "verified",
     });
+    // Firebase documents only "phone" here. The exact value for an authenticator
+    // app (TOTP) is still to be confirmed, so any non-empty value counts.
+    const factor: unknown = decoded.firebase?.sign_in_second_factor;
+    req.secondFactor = typeof factor === "string" && factor !== "";
+    req.isFounder = founder === "verified";
     // Downgraded here so every role check downstream is covered, even when the
     // row already says admin.
     req.adminEmailUnverified = founder === "unverified";
-    req.user = req.adminEmailUnverified ? withoutAdminPower(user) : user;
+    req.adminSecondFactorMissing =
+      env.adminSecondStepRequired &&
+      !req.secondFactor &&
+      !req.adminEmailUnverified &&
+      (user.role === "admin" || user.role === "moderator");
+    req.user =
+      req.adminEmailUnverified || req.adminSecondFactorMissing ? withoutAdminPower(user) : user;
     if (req.user.status === "suspended") {
       return res.status(403).json({ error: "account suspended" });
     }
@@ -140,8 +157,17 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-/** Gate for admin/moderation routes — must be signed in AND role admin/moderator. */
-export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+export const SECOND_FACTOR_REQUIRED = {
+  error:
+    "Admin access needs your authenticator code. Sign in again with it, or set it up in the admin console.",
+  code: "second_factor_required",
+};
+
+/**
+ * Admins and moderators, including one held back for want of a second factor.
+ * Only for telling them so; anything with admin power uses requireAdmin.
+ */
+export function requireAdminAccount(req: Request, res: Response, next: NextFunction) {
   const u = req.user;
   if (!u) return res.status(401).json({ error: "not authenticated" });
   if (req.adminEmailUnverified) {
@@ -150,10 +176,16 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
       code: "email_unverified",
     });
   }
-  if (u.role !== "admin" && u.role !== "moderator") {
+  if (u.role !== "admin" && u.role !== "moderator" && !req.adminSecondFactorMissing) {
     return res.status(403).json({ error: "admin access required" });
   }
   next();
+}
+
+/** Gate for admin/moderation routes — must be signed in AND role admin/moderator. */
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.adminSecondFactorMissing) return res.status(403).json(SECOND_FACTOR_REQUIRED);
+  return requireAdminAccount(req, res, next);
 }
 
 /** Stricter gate, used after requireAdmin: role admin only, not moderator. */

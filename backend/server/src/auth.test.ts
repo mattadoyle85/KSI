@@ -25,7 +25,12 @@ Object.assign(process.env, {
   ADMIN_EMAILS: FOUNDER,
 });
 
-type Token = { uid: string; email: string; email_verified?: boolean };
+type Token = {
+  uid: string;
+  email: string;
+  email_verified?: boolean;
+  firebase?: { sign_in_second_factor?: string };
+};
 
 let server: Server;
 let base: string;
@@ -34,6 +39,12 @@ let token: Token;
 let row: AuthUser | null; // the caller's row in `users`
 let passwordsSet: string[];
 let loginsCreated: string[];
+let env: typeof import("./env.js").env;
+let target: { uid: string; role: AuthUser["role"] } | null; // the login being acted on
+let resetCalls: string[]; // Firebase calls made by a second-step reset, in order
+let emails: { To: string; TextBody: string }[];
+let emailFails: boolean;
+let revokeFails: boolean;
 
 function userRow(role: AuthUser["role"], email: string): AuthUser {
   return { id: "1", firebase_uid: "u1", handle: "h", name: "N", email, role, status: "active", verified: false };
@@ -41,6 +52,10 @@ function userRow(role: AuthUser["role"], email: string): AuthUser {
 
 async function fakeQuery(text: string, params: unknown[] = []) {
   const found = () => ({ rowCount: row ? 1 : 0, rows: row ? [row] : [] });
+  if (/select 1 from users where firebase_uid = \$1 and role in/.test(text)) {
+    const hit = target?.uid === params[0] && ["admin", "moderator"].includes(target!.role);
+    return { rowCount: hit ? 1 : 0, rows: [] };
+  }
   if (/from users where firebase_uid/.test(text)) return found();
   if (/update users set role = 'admin'/.test(text)) {
     row = { ...row!, role: "admin" };
@@ -62,12 +77,33 @@ before(async () => {
   const { adminRouter } = await import("./routes/admin.js");
   const { errorHandler } = await import("./http.js");
   founderStatus = auth.founderStatus;
+  ({ env } = await import("./env.js"));
+  Object.assign(env.email, { postmarkServerToken: "unused", from: "ksi@example.test" });
+  // Postmark is answered here; the only real requests go to the local server.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith("http://127.0.0.1:")) return realFetch(url, init);
+    if (String(url) !== "https://api.postmarkapp.com/email") throw new Error(`unexpected request: ${url}`);
+    if (emailFails) return new Response("down", { status: 500 });
+    emails.push(JSON.parse(String(init?.body)));
+    return Response.json({ MessageID: "m1" });
+  };
 
   Object.assign(pool, { query: fakeQuery });
   Object.assign(adminAuth, {
     verifyIdToken: async () => token,
-    getUserByEmail: async () => ({ uid: "target" }),
-    updateUser: async (uid: string) => void passwordsSet.push(uid),
+    getUserByEmail: async () => {
+      if (!target) throw Object.assign(new Error("no user"), { code: "auth/user-not-found" });
+      return { uid: target.uid };
+    },
+    updateUser: async (uid: string, change: { password?: string }) => {
+      if (change.password) passwordsSet.push(uid);
+      else resetCalls.push(`update ${uid} ${JSON.stringify(change)}`);
+    },
+    revokeRefreshTokens: async (uid: string) => {
+      if (revokeFails) throw new Error("revoke failed");
+      resetCalls.push(`revoke ${uid}`);
+    },
     createUser: async ({ email }: { email: string }) => {
       loginsCreated.push(email);
       return { uid: "new" };
@@ -91,6 +127,12 @@ beforeEach(() => {
   row = null;
   passwordsSet = [];
   loginsCreated = [];
+  target = { uid: "target", role: "user" };
+  resetCalls = [];
+  emails = [];
+  emailFails = false;
+  revokeFails = false;
+  env.adminSecondStepRequired = false;
 });
 
 async function call(method: "GET" | "POST", path: string, body = {}) {
@@ -190,4 +232,201 @@ test("non-founder admin is unaffected, verified or not", async () => {
     assert.equal(await roleSeen(), "admin");
   }
   assert.equal(passwordsSet.length, 2);
+});
+
+// Two-step sign-in. "totp" stands in for whatever Firebase really sends.
+const factor = { sign_in_second_factor: "totp" };
+const secondStep = () => call("GET", "/admin/second-step");
+const reset = (email = "lost@example.test") => call("POST", "/admin/second-step/reset", { email });
+const signInFounder = (firebase?: Token["firebase"]) => {
+  token = { uid: "u1", email: FOUNDER, email_verified: true, firebase };
+  row = userRow("admin", FOUNDER);
+};
+
+for (const role of ["admin", "moderator"] as const) {
+  test(`setting off: ${role} without a second factor keeps access`, async () => {
+    token = { uid: "u1", email: "a@example.test", email_verified: true };
+    row = userRow(role, token.email);
+    assert.equal((await listUsers()).status, 200);
+    assert.equal(await roleSeen(), role);
+  });
+
+  test(`setting on: ${role} without a second factor is held back`, async () => {
+    env.adminSecondStepRequired = true;
+    for (const firebase of [undefined, {}, { sign_in_second_factor: "" }]) {
+      token = { uid: "u1", email: "a@example.test", email_verified: true, firebase };
+      row = userRow(role, token.email);
+      const res = await listUsers();
+      assert.equal(res.status, 403);
+      assert.equal(res.body.code, "second_factor_required");
+      assert.equal(await roleSeen(), "user"); // still signed in, as an ordinary user
+      assert.equal(row.role, role); // the database row is left alone
+    }
+  });
+
+  test(`setting on: ${role} with a second factor keeps access`, async () => {
+    env.adminSecondStepRequired = true;
+    token = { uid: "u1", email: "a@example.test", email_verified: true, firebase: factor };
+    row = userRow(role, token.email);
+    assert.equal((await listUsers()).status, 200);
+    assert.equal(await roleSeen(), role);
+  });
+}
+
+test("setting on: verified founder is still promoted, but held back without a second factor", async () => {
+  env.adminSecondStepRequired = true;
+  token = { uid: "u1", email: FOUNDER, email_verified: true };
+  assert.equal((await listUsers()).body.code, "second_factor_required");
+  assert.equal(row?.role, "admin");
+});
+
+test("setting on: an unverified email is reported first", async () => {
+  env.adminSecondStepRequired = true;
+  token = { uid: "u1", email: FOUNDER, email_verified: false };
+  row = userRow("admin", FOUNDER);
+  assert.equal((await listUsers()).body.code, "email_unverified");
+  assert.equal((await secondStep()).body.code, "email_unverified");
+});
+
+test("setting on: ordinary users are unaffected", async () => {
+  env.adminSecondStepRequired = true;
+  for (const role of ["user", "charity_admin"] as const) {
+    token = { uid: "u1", email: "user@example.test", email_verified: true };
+    row = userRow(role, token.email);
+    const me = await call("GET", "/whoami");
+    assert.equal(me.status, 200);
+    assert.equal(me.body.role, role);
+    const res = await listUsers();
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, undefined);
+  }
+});
+
+test("second-step status: who sees what", async () => {
+  signInFounder();
+  assert.deepEqual((await secondStep()).body, { required: false, active: false, canReset: false });
+  env.adminSecondStepRequired = true;
+  assert.deepEqual((await secondStep()).body, { required: true, active: false, canReset: false });
+  signInFounder(factor);
+  assert.deepEqual((await secondStep()).body, { required: true, active: true, canReset: true });
+
+  for (const role of ["admin", "moderator"] as const) {
+    token = { uid: "u1", email: "a@example.test", email_verified: true };
+    row = userRow(role, token.email);
+    const res = await secondStep(); // held back everywhere else
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { required: true, active: false, canReset: false });
+    token.firebase = factor;
+    assert.deepEqual((await secondStep()).body, { required: true, active: true, canReset: false });
+  }
+});
+
+test("second-step status: refused to ordinary users and unverified founders", async () => {
+  for (const required of [false, true]) {
+    env.adminSecondStepRequired = required;
+    token = { uid: "u1", email: "user@example.test", email_verified: true, firebase: factor };
+    row = userRow("user", token.email);
+    assert.equal((await secondStep()).status, 403);
+    token = { uid: "u1", email: FOUNDER, email_verified: false, firebase: factor };
+    row = userRow("admin", FOUNDER);
+    const res = await secondStep();
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, "email_unverified");
+  }
+});
+
+test("reset: founder with a second factor clears an admin's or moderator's", async () => {
+  signInFounder(factor);
+  for (const required of [false, true]) {
+    for (const role of ["admin", "moderator"] as const) {
+      env.adminSecondStepRequired = required;
+      target = { uid: "target", role };
+      resetCalls = [];
+      emails = [];
+      const res = await reset(" Lost@Example.test ");
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, { ok: true, email: "lost@example.test" });
+      assert.deepEqual(resetCalls, [
+        'update target {"multiFactor":{"enrolledFactors":null}}',
+        "revoke target",
+      ]);
+      assert.equal(emails.length, 1);
+      assert.equal(emails[0]!.To, "lost@example.test");
+      assert.ok(emails[0]!.TextBody.includes(FOUNDER)); // says who did it
+    }
+  }
+});
+
+test("reset: another founder's address works even with an ordinary row", async () => {
+  signInFounder(factor);
+  env.adminEmails.push("second@example.test");
+  try {
+    assert.equal((await reset("second@example.test")).status, 200);
+    assert.equal(resetCalls.length, 2);
+  } finally {
+    env.adminEmails.pop();
+  }
+});
+
+test("reset: writes who and whom to the server log", async (t) => {
+  signInFounder(factor);
+  target = { uid: "target", role: "admin" };
+  const log = t.mock.method(console, "log", () => {});
+  await reset();
+  const line = log.mock.calls.map((c) => String(c.arguments[0])).find((l) => l.startsWith("[audit]"));
+  assert.ok(line?.includes(FOUNDER) && line.includes("lost@example.test"), line);
+});
+
+test("reset: every refusal leaves the target alone", async () => {
+  target = { uid: "target", role: "admin" };
+  const refused = async (status: number, code?: string, email?: string) => {
+    const res = await reset(email);
+    assert.equal(res.status, status);
+    assert.equal(res.body.code, code);
+    return res.body.error;
+  };
+
+  signInFounder(); // founder without a second factor, setting off then on
+  await refused(403, "second_factor_required");
+  env.adminSecondStepRequired = true;
+  await refused(403, "second_factor_required");
+  env.adminSecondStepRequired = false;
+
+  token = { uid: "u1", email: FOUNDER, email_verified: false, firebase: factor };
+  await refused(403, "email_unverified");
+
+  for (const role of ["admin", "moderator", "user"] as const) {
+    token = { uid: "u1", email: "a@example.test", email_verified: true, firebase: factor };
+    row = userRow(role, token.email);
+    await refused(403);
+  }
+
+  signInFounder(factor);
+  await refused(400, undefined, "not-an-email");
+  target = { uid: "u1", role: "admin" };
+  await refused(400, undefined, FOUNDER); // themselves
+  target = { uid: "target", role: "user" };
+  const notAdmin = await refused(404);
+  target = null;
+  assert.equal(await refused(404), notAdmin); // doesn't reveal whether a login exists
+
+  assert.deepEqual(resetCalls, []);
+  assert.deepEqual(emails, []);
+});
+
+test("reset: a failed email doesn't fail the reset", async () => {
+  signInFounder(factor);
+  target = { uid: "target", role: "admin" };
+  emailFails = true;
+  assert.equal((await reset()).status, 200);
+  assert.equal(resetCalls.length, 2);
+});
+
+test("reset: if signing them out fails it says so, and can be repeated", async () => {
+  signInFounder(factor);
+  target = { uid: "target", role: "admin" };
+  revokeFails = true;
+  assert.equal((await reset()).status, 500);
+  revokeFails = false;
+  assert.equal((await reset()).status, 200);
 });

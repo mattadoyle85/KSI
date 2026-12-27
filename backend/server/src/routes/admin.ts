@@ -3,15 +3,41 @@
 // could point at once this backend is live.
 import { Router } from "express";
 import { query, tx } from "../db.js";
-import { requireAuth, requireAdmin, requireFullAdmin, baseHandle } from "../auth.js";
+import {
+  requireAuth,
+  requireAdmin,
+  requireAdminAccount,
+  requireFullAdmin,
+  baseHandle,
+  SECOND_FACTOR_REQUIRED,
+} from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
-import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
+import {
+  setPasswordForEmail,
+  createUserWithPassword,
+  loginUidForEmail,
+  removeSecondFactors,
+  revokeSessions,
+} from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
-import { sendEmail, charityApprovedEmail } from "../lib/email.js";
+import { sendEmail, charityApprovedEmail, secondStepResetEmail } from "../lib/email.js";
 import { mediaUrl, newStorageKey, signedUploadUrl, IMAGE_CONTENT_TYPES } from "../storage.js";
 
 export const adminRouter = Router();
+
+// GET /admin/second-step — where this sign-in stands on two-step sign-in. Ahead
+// of the gate below on purpose: an admin refused there for want of a second
+// factor still needs to read this.
+adminRouter.get("/admin/second-step", requireAuth, requireAdminAccount, (req, res) => {
+  const active = req.secondFactor === true;
+  res.json({
+    required: env.adminSecondStepRequired,
+    active,
+    canReset: active && req.isFounder === true,
+  });
+});
+
 // Gate by path: this router is mounted at the root, so a bare use() would also
 // apply to every router mounted after it and lock ordinary users out. Any admin
 // route added outside these prefixes needs its own entry here.
@@ -882,5 +908,50 @@ adminRouter.post(
     }
     const { created } = await setPasswordForEmail(email, password);
     res.json({ ok: true, email, created });
+  })
+);
+
+// POST /admin/second-step/reset  { email }
+// For an admin who lost their phone: a founder clears their second factor so they
+// can set it up again. The founder must have used their own second factor, even
+// while ADMIN_SECOND_STEP_REQUIRED is off, or a stolen password could undo it.
+adminRouter.post(
+  "/admin/second-step/reset",
+  asyncHandler(async (req, res) => {
+    if (!req.isFounder) throw new HttpError(403, "only a founder can reset two-step sign-in");
+    if (!req.secondFactor) return res.status(403).json(SECOND_FACTOR_REQUIRED);
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "a valid email is required");
+
+    const by = req.user!;
+    const uid = await loginUidForEmail(email);
+    if (uid === by.firebase_uid) {
+      throw new HttpError(400, "you can't reset your own two-step sign-in; ask another founder");
+    }
+    const isAdmin =
+      uid !== null &&
+      (env.adminEmails.includes(email) ||
+        (
+          await query(
+            `select 1 from users where firebase_uid = $1 and role in ('admin', 'moderator')`,
+            [uid]
+          )
+        ).rowCount);
+    if (!uid || !isAdmin) throw new HttpError(404, "no admin account found for that email");
+
+    await removeSecondFactors(uid);
+    // Logged before the next step so the removal is on record even if that fails.
+    console.log(
+      `[audit] second step reset: ${by.email} (${by.firebase_uid}) reset ${email} (${uid})`
+    );
+    await revokeSessions(uid);
+
+    // sendEmail never throws, so a failed email can't fail the reset.
+    const sent = await sendEmail({
+      to: email,
+      ...secondStepResetEmail({ byName: by.name, byEmail: by.email ?? "" }),
+    });
+    if (!sent.sent) console.warn(`[audit] second step reset email to ${email} not sent: ${sent.reason}`);
+    res.json({ ok: true, email });
   })
 );

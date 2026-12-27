@@ -101,6 +101,8 @@ export const env = {
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
+  // "1" makes admins and moderators sign in with a second factor. Off by default.
+  adminSecondStepRequired: optional("ADMIN_SECOND_STEP_REQUIRED", "") === "1",
 
   isProd: process.env.NODE_ENV === "production",
 };

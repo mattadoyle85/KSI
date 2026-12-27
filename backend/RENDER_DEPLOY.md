@@ -77,8 +77,21 @@ The mock can't take payments or keep data. To **connect Stripe** you need a real
 | `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | *(a Firebase service account)* | for Admin SDK token verification |
 | `APP_ORIGIN` | your app/web origin(s) | CORS allowlist — **comma-separated**. Include the **admin console origin** (e.g. its Firebase Hosting URL) so the console can call `/admin/*`. |
 | `ADMIN_EMAILS` | `shawnleege@gmail.com,matt@buildarray.com` | Founders promoted to `role='admin'` on sign-in → may use the admin console + `/admin/*`. Already the default; override to change the allowlist. |
+| `ADMIN_SECOND_STEP_REQUIRED` | *(unset)* | `1` makes admins and moderators sign in with an authenticator code before they get any admin power. Off by default. Turn on last — see below. |
 
 > **Admin console (separate Vite app in `admin/`).** It reads/writes this backend via its build-time `VITE_API_URL` (set it to this service's URL — see `admin/.env.example`) and authenticates with the signed-in admin's Firebase token. Make sure its deployed origin is in `APP_ORIGIN` above, and that each admin's email is in `ADMIN_EMAILS` (or they're a founder).
+
+### Turning on two-step sign-in for admins
+Do these in order; setting the variable first locks every admin out of the console.
+1. Upgrade the Firebase project to **Identity Platform** (Firebase console → Authentication → Settings).
+2. In the service's Render **Shell**, run `npm run second-step:enable`. It changes the live Firebase
+   project, prints the setting before and after, and is safe to repeat.
+3. Each founder sets up their authenticator app in the admin console. Check with
+   `npm run second-step:status` (read-only): every founder should show at least one second factor.
+4. Set `ADMIN_SECOND_STEP_REQUIRED=1`. To undo, clear it.
+
+An admin who loses their phone is reset by a founder who signed in with their own code
+(`POST /admin/second-step/reset`). Nobody can reset themselves, so keep two founders set up.
 
 ### Stripe dashboard (test mode)
 1. Enable **Connect** → platform type **Express**.

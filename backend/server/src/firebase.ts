@@ -45,6 +45,26 @@ export async function setPasswordForEmail(
   }
 }
 
+/** The login's uid for an email, or null when there's no such login. */
+export async function loginUidForEmail(email: string): Promise<string | null> {
+  try {
+    return (await adminAuth.getUserByEmail(email)).uid;
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "auth/user-not-found") return null;
+    throw e;
+  }
+}
+
+/** Remove every second factor from a login. */
+export async function removeSecondFactors(uid: string): Promise<void> {
+  await adminAuth.updateUser(uid, { multiFactor: { enrolledFactors: null } });
+}
+
+/** Stop a login's sessions renewing. Tokens already issued last up to an hour. */
+export async function revokeSessions(uid: string): Promise<void> {
+  await adminAuth.revokeRefreshTokens(uid);
+}
+
 /**
  * Provision a BRAND-NEW Firebase Auth account with a password (email marked
  * verified so they can sign in at once). Returns the new uid. Throws
