@@ -18,7 +18,10 @@ export const appleReady = env.firebaseEnabled && env.appleAuthEnabled;
 export const appleOffered = true;
 
 export async function signInGoogle(auth: Auth): Promise<void> {
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  const provider = new GoogleAuthProvider();
+  // Always ask which account: the browser may belong to someone else.
+  provider.setCustomParameters({ prompt: "select_account" });
+  await signInWithPopup(auth, provider);
 }
 
 /** The Google credential carried by an "account exists" error, if there is one. */

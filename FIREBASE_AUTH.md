@@ -40,7 +40,10 @@ as before (demo/guest), so the Pages demo is unaffected.
    / Android package (+ SHA-1 from `eas credentials`) under the Firebase apps.
 4. **Apple Sign-In:** enable the Apple provider and configure the Services ID /
    key for web; native uses the entitlement already set in `app.config.ts`.
-5. **Native push/auth files:** `google-services.json` / `GoogleService-Info.plist`
+5. **Switch each button on** when you build, once its provider is live:
+   `EXPO_PUBLIC_GOOGLE_AUTH=1` and `EXPO_PUBLIC_APPLE_AUTH=1`. Until then the
+   buttons say "Coming soon".
+6. **Native push/auth files:** `google-services.json` / `GoogleService-Info.plist`
    per `NATIVE_BUILDS.md` (git-ignored).
 
 Until the backend verifies ID tokens, a signed-in user falls back to the
