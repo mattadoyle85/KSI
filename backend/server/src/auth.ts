@@ -23,6 +23,8 @@ declare global {
     interface Request {
       user?: AuthUser;
       firebaseEmailVerified?: boolean;
+      /** Signed in with an ADMIN_EMAILS address that Firebase hasn't verified. */
+      adminEmailUnverified?: boolean;
     }
   }
 }
@@ -40,16 +42,35 @@ export function baseHandle(email: string | null, name: string | null, uid: strin
 }
 
 /**
+ * Where a sign-in stands against ADMIN_EMAILS. Anyone can register an address
+ * they don't own, so only a verified one counts as a founder.
+ */
+export function founderStatus(
+  email: string | null | undefined,
+  emailVerified: boolean,
+  adminEmails: string[] = env.adminEmails
+): "none" | "unverified" | "verified" {
+  if (!email || !adminEmails.includes(email.toLowerCase())) return "none";
+  return emailVerified ? "verified" : "unverified";
+}
+
+/** The same user without platform powers. In memory only; the row is untouched. */
+export function withoutAdminPower(u: AuthUser): AuthUser {
+  return u.role === "admin" || u.role === "moderator" ? { ...u, role: "user" } : u;
+}
+
+/**
  * Find the user by firebase_uid, inserting on first sign-in. Founders in
- * ADMIN_EMAILS are promoted to role 'admin'.
+ * ADMIN_EMAILS with a verified email are promoted to role 'admin'.
  */
 async function upsertUser(decoded: {
   uid: string;
   email?: string;
   name?: string;
+  isFounder: boolean;
 }): Promise<AuthUser> {
   const email = decoded.email ?? null;
-  const isFounder = !!email && env.adminEmails.includes(email.toLowerCase());
+  const { isFounder } = decoded;
 
   const existing = await query<AuthUser>(
     `select id, firebase_uid, handle, name, email, role, status, verified
@@ -99,7 +120,17 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const decoded = await verifyIdToken(token);
     req.firebaseEmailVerified = decoded.email_verified === true;
-    req.user = await upsertUser({ uid: decoded.uid, email: decoded.email, name: decoded.name });
+    const founder = founderStatus(decoded.email, req.firebaseEmailVerified);
+    const user = await upsertUser({
+      uid: decoded.uid,
+      email: decoded.email,
+      name: decoded.name,
+      isFounder: founder === "verified",
+    });
+    // Downgraded here so every role check downstream is covered, even when the
+    // row already says admin.
+    req.adminEmailUnverified = founder === "unverified";
+    req.user = req.adminEmailUnverified ? withoutAdminPower(user) : user;
     if (req.user.status === "suspended") {
       return res.status(403).json({ error: "account suspended" });
     }
@@ -113,8 +144,22 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   const u = req.user;
   if (!u) return res.status(401).json({ error: "not authenticated" });
+  if (req.adminEmailUnverified) {
+    return res.status(403).json({
+      error: "Verify your email address to use admin access, then sign in again.",
+      code: "email_unverified",
+    });
+  }
   if (u.role !== "admin" && u.role !== "moderator") {
     return res.status(403).json({ error: "admin access required" });
+  }
+  next();
+}
+
+/** Stricter gate, used after requireAdmin: role admin only, not moderator. */
+export function requireFullAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ error: "full admin access required" });
   }
   next();
 }

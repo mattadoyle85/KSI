@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
-import { useAuth } from "@/lib/auth";
+import { isBootstrap, useAuth } from "@/lib/auth";
 
 /** Renders the app only for a signed-in, allowlisted admin; otherwise the login/denied screens. */
 export function Gate({ children }: { children: ReactNode }) {
@@ -14,7 +14,10 @@ export function Gate({ children }: { children: ReactNode }) {
     );
   }
   if (!user) return <Login />;
-  if (!allowed) return <NotAuthorized email={user.email} onSignOut={signOut} />;
+  if (!allowed) {
+    const needsVerification = isBootstrap(user.email) && !user.emailVerified;
+    return <NotAuthorized email={user.email} needsVerification={needsVerification} onSignOut={signOut} />;
+  }
   return <>{children}</>;
 }
 
@@ -130,15 +133,26 @@ function Login() {
   );
 }
 
-function NotAuthorized({ email, onSignOut }: { email: string | null; onSignOut: () => void }) {
+function NotAuthorized({
+  email,
+  needsVerification,
+  onSignOut,
+}: {
+  email: string | null;
+  needsVerification: boolean;
+  onSignOut: () => void;
+}) {
   return (
     <Shell>
       <div className="text-center">
         <p className="text-sm text-foreground">
-          <span className="font-medium">{email}</span> isn’t authorized for the admin console.
+          <span className="font-medium">{email}</span>{" "}
+          {needsVerification ? "hasn’t been verified yet." : "isn’t authorized for the admin console."}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
-          Ask a KSI administrator to add you from the Admins page.
+          {needsVerification
+            ? "Sign out, then continue with Google using this address. Or ask another KSI administrator to set your password from the Admins page, which also verifies your email."
+            : "Ask a KSI administrator to add you from the Admins page."}
         </p>
         <button
           type="button"

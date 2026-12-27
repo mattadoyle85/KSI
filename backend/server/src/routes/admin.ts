@@ -3,7 +3,7 @@
 // could point at once this backend is live.
 import { Router } from "express";
 import { query, tx } from "../db.js";
-import { requireAuth, requireAdmin, baseHandle } from "../auth.js";
+import { requireAuth, requireAdmin, requireFullAdmin, baseHandle } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
 import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
@@ -863,8 +863,10 @@ adminRouter.post(
 // password-reset-email flow yet, so an admin sets it here. Restricted to the
 // configured admin accounts (ADMIN_EMAILS) so it can't be used to seize ordinary
 // user accounts. The account is marked email-verified so it can sign in at once.
+// Full admins only: a moderator could otherwise take over a founder's login.
 adminRouter.post(
   "/admin/set-password",
+  requireFullAdmin,
   asyncHandler(async (req, res) => {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     const password = String(req.body?.password ?? "");
