@@ -23,5 +23,7 @@ Changing anything in Shared, or in another pod, needs Matt's OK first.
 - These are never merged without Matt's OK: anything that handles money,
   sign-in or admin access, database changes, Firestore rules, secrets, and app
   store builds.
-- The website (`gh-pages`) and the admin area are published by hand as separate
-  steps. Merging to `main` does not publish them.
+- Merging a change under `backend/server` publishes it straight away: Render
+  deploys the live backend from `main`. Those changes wait for Matt's OK too.
+- The website (`gh-pages`), the admin area and the Firestore rules are published
+  by hand as separate steps. Merging to `main` does not publish them.
