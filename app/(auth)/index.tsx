@@ -37,12 +37,18 @@ export default function Welcome() {
     }, [])
   );
 
-  const run = async (provider: "google" | "apple", signIn: () => Promise<void>) => {
+  const run = async (provider: "google" | "apple", signIn: typeof firebaseAuth.google | typeof firebaseAuth.apple) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(provider);
     try {
-      await signIn();
+      const result = await signIn();
+      if (result === "signed-in") return;
+      // If they've already left this screen, that counts as backing out.
+      if (!onScreen.current) firebaseAuth.dropPendingSignIn();
+      else if (result === "needs-code") router.push("/(auth)/code");
+      // The login screen explains, and fills in the email.
+      else router.push("/(auth)/login");
     } catch (e) {
       if (!isAuthCancelled(e)) {
         notify(provider === "google" ? "Google sign-in failed" : "Apple sign-in failed", authErrorMessage(e, "provider"));
@@ -60,13 +66,7 @@ export default function Welcome() {
       notify("Coming soon", "Google sign-in isn't switched on yet. Use email, or explore as a guest.");
       return;
     }
-    void run("google", async () => {
-      if ((await firebaseAuth.google()) !== "existing-account") return;
-      // The login screen explains, and fills in the email. If they've already
-      // left this screen, that counts as backing out.
-      if (onScreen.current) router.push("/(auth)/login");
-      else firebaseAuth.dropPendingGoogle();
-    });
+    void run("google", firebaseAuth.google);
   };
   const onApple = () => {
     if (!appleReady) {

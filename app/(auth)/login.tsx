@@ -1,15 +1,16 @@
 import { useCallback, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable } from "react-native";
-import { Link, useFocusEffect } from "expo-router";
+import { Link, router, useFocusEffect } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
 import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
-import { authErrorCode, authErrorMessage } from "@/lib/authErrors";
+import { GOOGLE_LINK_FAILED, authErrorCode, authErrorMessage } from "@/lib/authErrors";
 import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 
-const inputStyle = {
+/** Also used by the code step (code.tsx). */
+export const inputStyle = {
   backgroundColor: colors.warm.surface,
   borderWidth: 1,
   borderColor: colors.warm.line,
@@ -19,7 +20,7 @@ const inputStyle = {
   color: colors.warm.cream,
   fontSize: 15,
 } as const;
-const PLACEHOLDER = colors.warm.muted;
+export const PLACEHOLDER = colors.warm.muted;
 
 export default function Login() {
   // Set when they arrive from "Continue with Google" but the email already has an
@@ -32,16 +33,19 @@ export default function Login() {
   const [info, setInfo] = useState<string | null>(null);
   // Stops a second tap landing before the buttons have re-rendered as disabled.
   const inFlight = useRef(false);
+  const onScreen = useRef(false);
 
-  // Leaving this screen without signing in means they've backed out.
+  // Leaving this screen without signing in means they've backed out, unless
+  // they're going on to the code step.
   useFocusEffect(
-    useCallback(
-      () => () => {
-        firebaseAuth.dropPendingGoogle();
+    useCallback(() => {
+      onScreen.current = true;
+      return () => {
+        onScreen.current = false;
+        firebaseAuth.leaveLogin();
         setGoogleEmail(null);
-      },
-      []
-    )
+      };
+    }, [])
   );
 
   const run = async (kind: "signin" | "reset", action: () => Promise<void>) => {
@@ -70,14 +74,14 @@ export default function Login() {
       return;
     }
     void run("signin", async () => {
-      const { googleLinkFailed } = await firebaseAuth.email(email, password);
-      // They're signed in and this screen is on its way out, so use a popup.
-      if (googleLinkFailed) {
-        notify(
-          "Google wasn’t connected",
-          "You’re signed in, but we couldn’t connect Google to your account. Keep using your password for now."
-        );
+      const result = await firebaseAuth.email(email, password);
+      if (result === "needs-code") {
+        // If they've already left this screen, that counts as backing out.
+        if (onScreen.current) router.push("/(auth)/code");
+        else firebaseAuth.dropPendingSignIn();
       }
+      // They're signed in and this screen is on its way out, so use a popup.
+      if (result === "link-failed") notify(GOOGLE_LINK_FAILED.title, GOOGLE_LINK_FAILED.message);
     });
   };
 

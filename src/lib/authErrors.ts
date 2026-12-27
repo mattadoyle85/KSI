@@ -19,6 +19,21 @@ const MESSAGES: Record<string, string> = {
   "auth/unauthorized-domain": "This sign-in option isn't set up for this web address yet. Please use email instead.",
   "auth/account-exists-with-different-credential":
     "You already have an account with this email. Log in the way you did before.",
+  // Only shown when the second step isn't an authenticator app; otherwise the
+  // app asks for the code instead.
+  "auth/multi-factor-auth-required":
+    "This account uses a second sign-in step that can't be used here. Ask another KSI admin for help.",
+  "auth/invalid-verification-code": "That code isn't right. Check your authenticator app and try the newest one.",
+  "auth/code-expired": "That took too long. Please start again.",
+  "auth/invalid-multi-factor-session": "That took too long. Please start again.",
+  "auth/missing-multi-factor-session": "That took too long. Please start again.",
+  "auth/multi-factor-info-not-found": "Your sign-in settings have changed. Please start again.",
+};
+
+/** Signed in, but the waiting Google sign-in couldn't be attached. */
+export const GOOGLE_LINK_FAILED = {
+  title: "Google wasn’t connected",
+  message: "You’re signed in, but we couldn’t connect Google to your account. Keep using your password for now.",
 };
 
 /** The person closed or cancelled the sign-in themselves: say nothing. */
