@@ -6,6 +6,10 @@ rules_version = '2';
 // the /admins collection, managed from the Admins page in the console. This is
 // server-side enforcement — it holds even if someone bypasses the web UI.
 //
+// PUBLISH ONLY AT SWITCH-ON: these rules refuse any admin who signed in without a
+// second factor, so everyone must have set theirs up first. The order is in
+// backend/RENDER_DEPLOY.md, "Turning on two-step sign-in for admins".
+//
 // NOTE: when the mobile app starts writing real users/posts to Firestore, the
 // data rules below must be widened (e.g. a user may create/update their own user
 // doc and their own posts). Until then, admin-only.
@@ -27,17 +31,27 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
+    // Signed in with a second factor. The defaults make a missing field a plain no.
+    // Any non-empty value counts: Firebase documents only 'phone', not the value for
+    // an authenticator app. Same test as requireAuth in backend/server/src/auth.ts.
+    function hasSecondFactor() {
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', '') is string
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', '') != '';
+    }
+
     // Every admin, founders included, must have a verified email, so an unverified
     // account created for an allowlisted address cannot gain access — they sign in
     // with Google (verified) or verify their email first.
     function isAdmin() {
-      return request.auth != null
+      return hasSecondFactor()
         && (isBootstrap()
             || (emailVerified() && exists(/databases/$(database)/documents/admins/$(emailLower()))));
     }
 
     // The allowlist. A signed-in user may always read their OWN admin doc, so the
-    // app can decide whether to let them in; only admins may list or change admins.
+    // app can decide whether to let them in, and to ask for the second factor, before
+    // they've used one; only admins may list or change admins.
     match /admins/{email} {
       allow read: if request.auth != null && emailLower() == email;
       allow read, write: if isAdmin();
