@@ -6,6 +6,7 @@ import { firebaseAuth } from "@/lib/firebaseAuth";
 import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
 import { authErrorCode, authErrorMessage } from "@/lib/authErrors";
+import { sameEmail } from "@/lib/firebasePendingLink";
 import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 
@@ -20,6 +21,13 @@ const inputStyle = {
   fontSize: 15,
 } as const;
 const PLACEHOLDER = colors.warm.muted;
+
+const RESET_ERRORS_SHOWN = new Set([
+  "auth/invalid-email",
+  "auth/missing-email",
+  "auth/network-request-failed",
+  "auth/operation-not-allowed",
+]);
 
 export default function Login() {
   // Set when they arrive from "Continue with Google" but the email already has an
@@ -97,8 +105,9 @@ export default function Login() {
       try {
         await firebaseAuth.resetPassword(to);
       } catch (e) {
-        // Don't reveal whether an email has an account.
-        if (authErrorCode(e) !== "auth/user-not-found") throw e;
+        // Don't reveal whether an email has an account: only show problems that
+        // have nothing to do with the account itself.
+        if (RESET_ERRORS_SHOWN.has(authErrorCode(e))) throw e;
       }
       setInfo(`If ${to} has an account, we’ve sent a link to set a new password. Check your spam folder too.`);
     });
@@ -112,7 +121,7 @@ export default function Login() {
           <Text className="font-display text-4xl" style={{ color: colors.warm.periwinkle }}>
             Welcome back
           </Text>
-          {googleEmail ? (
+          {sameEmail(email, googleEmail) ? (
             <Text className="text-base" style={{ color: colors.warm.cream }}>
               You already have an account with this email. Sign in with your password and we’ll connect Google to it.
             </Text>
