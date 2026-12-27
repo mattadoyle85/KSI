@@ -105,6 +105,15 @@ Set these `EXPO_PUBLIC_*` env vars for the app build (and the web/Pages build):
 - [ ] `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` = the `pk_…` from §5
 - [ ] Firebase web config (`EXPO_PUBLIC_FIREBASE_*`) — from Firebase console →
       Project settings → Your apps → Web. (These are public by design.)
+- [ ] `EXPO_PUBLIC_GOOGLE_AUTH` = `1` — only once Google is enabled in Firebase →
+      Authentication → Sign-in method, **and** the site's domain
+      (`mattadoyle85.github.io`) is listed under Authentication → Settings →
+      Authorized domains. Leave unset and the button says "Coming soon". The phone
+      apps also need `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (and, on iOS,
+      `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`).
+- [ ] `EXPO_PUBLIC_APPLE_AUTH` = `1` — only once Apple is fully set up in Firebase
+      (the web needs a Services ID and key). Leave unset for "Coming soon". Never
+      offered on Android.
 
 ## 8. Retire the stray service
 

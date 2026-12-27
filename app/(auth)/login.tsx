@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { View, Text, TextInput } from "react-native";
-import { Link } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { View, Text, TextInput, Pressable } from "react-native";
+import { Link, useFocusEffect } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
 import { AuthButton } from "@/components/AuthButton";
 import { AuthBackdrop } from "@/components/AuthBackdrop";
-import { authErrorMessage } from "@/lib/authErrors";
+import { authErrorCode, authErrorMessage } from "@/lib/authErrors";
+import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 
 const inputStyle = {
@@ -21,13 +22,45 @@ const inputStyle = {
 const PLACEHOLDER = colors.warm.muted;
 
 export default function Login() {
-  const [email, setEmail] = useState("");
+  // Set when they arrive from "Continue with Google" but the email already has an
+  // account: signing in here connects the two.
+  const [googleEmail, setGoogleEmail] = useState(() => firebaseAuth.pendingGoogleEmail());
+  const [email, setEmail] = useState(googleEmail ?? "");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"signin" | "reset" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  // Stops a second tap landing before the buttons have re-rendered as disabled.
+  const inFlight = useRef(false);
 
-  const onSubmit = async () => {
+  // Leaving this screen without signing in means they've backed out.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        firebaseAuth.dropPendingGoogle();
+        setGoogleEmail(null);
+      },
+      []
+    )
+  );
+
+  const run = async (kind: "signin" | "reset", action: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(kind);
+    try {
+      await action();
+    } catch (e) {
+      setMsg(authErrorMessage(e));
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+
+  const onSubmit = () => {
     setMsg(null);
+    setInfo(null);
     if (!env.firebaseEnabled) {
       setMsg("Sign-in isn’t available in this demo build. Tap “Explore as guest” instead.");
       return;
@@ -36,14 +69,39 @@ export default function Login() {
       setMsg("Enter both your email and password.");
       return;
     }
-    setBusy(true);
-    try {
-      await firebaseAuth.email(email, password);
-    } catch (e: any) {
-      setMsg(authErrorMessage(e));
-    } finally {
-      setBusy(false);
+    void run("signin", async () => {
+      const { googleLinkFailed } = await firebaseAuth.email(email, password);
+      // They're signed in and this screen is on its way out, so use a popup.
+      if (googleLinkFailed) {
+        notify(
+          "Google wasn’t connected",
+          "You’re signed in, but we couldn’t connect Google to your account. Keep using your password for now."
+        );
+      }
+    });
+  };
+
+  const onForgot = () => {
+    setMsg(null);
+    setInfo(null);
+    if (!env.firebaseEnabled) {
+      setMsg("Password resets aren’t available in this demo build. Tap “Explore as guest” instead.");
+      return;
     }
+    const to = email.trim();
+    if (!to) {
+      setMsg("Enter your email address first, then tap “Forgot password?”.");
+      return;
+    }
+    void run("reset", async () => {
+      try {
+        await firebaseAuth.resetPassword(to);
+      } catch (e) {
+        // Don't reveal whether an email has an account.
+        if (authErrorCode(e) !== "auth/user-not-found") throw e;
+      }
+      setInfo(`If ${to} has an account, we’ve sent a link to set a new password. Check your spam folder too.`);
+    });
   };
 
   return (
@@ -54,6 +112,11 @@ export default function Login() {
           <Text className="font-display text-4xl" style={{ color: colors.warm.periwinkle }}>
             Welcome back
           </Text>
+          {googleEmail ? (
+            <Text className="text-base" style={{ color: colors.warm.cream }}>
+              You already have an account with this email. Sign in with your password and we’ll connect Google to it.
+            </Text>
+          ) : null}
           <TextInput
             style={inputStyle}
             placeholder="Email"
@@ -71,10 +134,25 @@ export default function Login() {
             value={password}
             onChangeText={setPassword}
           />
-          <AuthButton variant="primary" label="Sign in" busy={busy} onPress={onSubmit} />
+          <AuthButton variant="primary" label="Sign in" busy={busy === "signin"} disabled={busy === "reset"} onPress={onSubmit} />
+          <Pressable
+            accessibilityRole="button"
+            className="items-center py-3"
+            disabled={busy !== null}
+            onPress={onForgot}
+          >
+            <Text style={{ color: colors.warm.blue, fontWeight: "600" }}>
+              {busy === "reset" ? "…" : "Forgot password?"}
+            </Text>
+          </Pressable>
           {msg ? (
             <Text className="text-center text-sm" style={{ color: "#fca5a5" }}>
               {msg}
+            </Text>
+          ) : null}
+          {info ? (
+            <Text className="text-center text-sm" style={{ color: colors.warm.cream }}>
+              {info}
             </Text>
           ) : null}
           <Text className="text-center" style={{ color: colors.warm.muted }}>
