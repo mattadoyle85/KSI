@@ -1,7 +1,7 @@
 // Express auth middleware. requireAuth verifies the Firebase ID token, upserts
 // a row in `users` keyed by firebase_uid, and attaches the DB user to req.
 import type { Request, Response, NextFunction } from "express";
-import { verifyIdToken } from "./firebase.js";
+import { isEndedSession, verifyIdToken, verifyLiveIdToken } from "./firebase.js";
 import { query } from "./db.js";
 import { env } from "./env.js";
 
@@ -25,8 +25,8 @@ declare global {
       firebaseEmailVerified?: boolean;
       /** The token or the stored row has an ADMIN_EMAILS address, unproven by this sign-in. */
       adminEmailUnverified?: boolean;
-      /** Signed in with a verified ADMIN_EMAILS address. */
-      isFounder?: boolean;
+      /** The ADMIN_EMAILS address this sign-in proved it owns; unset for everyone else. */
+      founderEmail?: string;
       /** This sign-in used a second factor. */
       secondFactor?: boolean;
       /** An admin or moderator held back only for want of a second factor. */
@@ -137,7 +137,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // app (TOTP) is still to be confirmed, so any non-empty value counts.
     const factor: unknown = decoded.firebase?.sign_in_second_factor;
     req.secondFactor = typeof factor === "string" && factor !== "";
-    req.isFounder = founder === "verified";
+    req.founderEmail = founder === "verified" ? decoded.email : undefined;
     // Downgraded here so every role check downstream is covered, even when the
     // row already says admin. The stored email counts too: a login's email can be
     // changed in Firebase, and the row keeps the founder address it was made with.
@@ -188,6 +188,20 @@ export function requireAdminAccount(req: Request, res: Response, next: NextFunct
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (req.adminSecondFactorMissing) return res.status(403).json(SECOND_FACTOR_REQUIRED);
   return requireAdminAccount(req, res, next);
+}
+
+/**
+ * Used after requireAuth on the most sensitive routes: also refuses a session
+ * that was signed out elsewhere, which requireAuth accepts for up to an hour.
+ */
+export async function requireLiveSession(req: Request, res: Response, next: NextFunction) {
+  try {
+    await verifyLiveIdToken(bearer(req) ?? "");
+    next();
+  } catch (e) {
+    if (!isEndedSession(e)) return next(e); // Firebase trouble, not a bad session
+    return res.status(401).json({ error: "Your session has ended. Sign in again." });
+  }
 }
 
 /** Stricter gate, used after requireAdmin: role admin only, not moderator. */

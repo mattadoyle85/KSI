@@ -8,6 +8,7 @@ import {
   requireAdmin,
   requireAdminAccount,
   requireFullAdmin,
+  requireLiveSession,
   baseHandle,
   SECOND_FACTOR_REQUIRED,
 } from "../auth.js";
@@ -16,6 +17,7 @@ import { env } from "../env.js";
 import {
   setPasswordForEmail,
   createUserWithPassword,
+  isListedAdmin,
   loginUidForEmail,
   removeSecondFactors,
   revokeSessions,
@@ -34,7 +36,7 @@ adminRouter.get("/admin/second-step", requireAuth, requireAdminAccount, (req, re
   res.json({
     required: env.adminSecondStepRequired,
     active,
-    canReset: active && req.isFounder === true,
+    canReset: active && req.founderEmail !== undefined,
   });
 });
 
@@ -930,8 +932,10 @@ adminRouter.post(
 // while ADMIN_SECOND_STEP_REQUIRED is off, or a stolen password could undo it.
 adminRouter.post(
   "/admin/second-step/reset",
+  requireLiveSession,
   asyncHandler(async (req, res) => {
-    if (!req.isFounder) throw new HttpError(403, "only a founder can reset two-step sign-in");
+    const byEmail = req.founderEmail; // from the token: the stored one can be out of date
+    if (!byEmail) throw new HttpError(403, "only a founder can reset two-step sign-in");
     if (!req.secondFactor) return res.status(403).json(SECOND_FACTOR_REQUIRED);
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "a valid email is required");
@@ -941,28 +945,36 @@ adminRouter.post(
     if (uid === by.firebase_uid) {
       throw new HttpError(400, "you can't reset your own two-step sign-in; ask another founder");
     }
-    const isAdmin =
-      uid !== null &&
-      (env.adminEmails.includes(email) ||
-        (
-          await query(
-            `select 1 from users where firebase_uid = $1 and role in ('admin', 'moderator')`,
-            [uid]
-          )
-        ).rowCount);
-    if (!uid || !isAdmin) throw new HttpError(404, "no admin account found for that email");
+    const notFound = new HttpError(404, "no admin account found for that email");
+    if (!uid) throw notFound;
+    const hasRole =
+      env.adminEmails.includes(email) ||
+      (
+        await query(
+          `select 1 from users where firebase_uid = $1 and role in ('admin', 'moderator')`,
+          [uid]
+        )
+      ).rowCount;
+    if (!hasRole) {
+      // People added on the Admins page may have no role here, only a Firestore entry.
+      const listed = await isListedAdmin(email).catch((e: unknown) => {
+        console.error("[admin] couldn't read the Firestore admin list:", e);
+        throw new HttpError(503, "couldn't check the admin list, so nothing was changed; try again");
+      });
+      if (!listed) throw notFound;
+    }
 
     await removeSecondFactors(uid);
     // Logged before the next step so the removal is on record even if that fails.
     console.log(
-      `[audit] second step reset: ${by.email} (${by.firebase_uid}) reset ${email} (${uid})`
+      `[audit] second step reset: ${byEmail} (${by.firebase_uid}) reset ${email} (${uid})`
     );
     await revokeSessions(uid);
 
     // sendEmail never throws, so a failed email can't fail the reset.
     const sent = await sendEmail({
       to: email,
-      ...secondStepResetEmail({ byName: by.name, byEmail: by.email ?? "" }),
+      ...secondStepResetEmail({ byName: by.name, byEmail }),
     });
     if (!sent.sent) console.warn(`[audit] second step reset email to ${email} not sent: ${sent.reason}`);
     res.json({ ok: true, email });

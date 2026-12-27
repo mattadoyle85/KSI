@@ -47,6 +47,10 @@ let resetCalls: string[]; // Firebase calls made by a second-step reset, in orde
 let emails: { To: string; TextBody: string }[];
 let emailFails: boolean;
 let revokeFails: boolean;
+let liveCheckError: string | null; // Firebase error code from the revoked-session check
+let liveChecks: number;
+let listedAdmins: string[] | Error; // Firestore /admins doc ids, or Firestore being down
+let firestoreReads: string[];
 let loginCreatedVerified: boolean | undefined;
 let firebaseCalls: unknown[][];
 
@@ -105,8 +109,24 @@ before(async () => {
   };
 
   Object.assign(pool, { query: fakeQuery });
+  const { getFirestore } = await import("firebase-admin/firestore");
+  Object.assign(getFirestore(), {
+    doc: (path: string) => ({
+      get: async () => {
+        firestoreReads.push(path);
+        if (listedAdmins instanceof Error) throw listedAdmins;
+        return { exists: listedAdmins.some((e) => path === `admins/${e}`) };
+      },
+    }),
+  });
   Object.assign(adminAuth, {
-    verifyIdToken: async () => token,
+    verifyIdToken: async (_token: string, checkRevoked?: boolean) => {
+      if (checkRevoked) {
+        liveChecks++;
+        if (liveCheckError) throw Object.assign(new Error(liveCheckError), { code: liveCheckError });
+      }
+      return token;
+    },
     getUserByEmail: async () => {
       if (!resetLogin) throw Object.assign(new Error("no user"), { code: "auth/user-not-found" });
       return { ...login, uid: resetLogin.uid };
@@ -152,6 +172,10 @@ beforeEach(() => {
   emails = [];
   emailFails = false;
   revokeFails = false;
+  liveCheckError = null;
+  liveChecks = 0;
+  listedAdmins = [];
+  firestoreReads = [];
   env.adminSecondStepRequired = false;
   loginCreatedVerified = undefined;
   firebaseCalls = [];
@@ -462,11 +486,14 @@ test("reset: another founder's address works even with an ordinary row", async (
 
 test("reset: writes who and whom to the server log", async (t) => {
   signInFounder(factor);
+  row = userRow("admin", "old-address@example.test"); // the token's email is the proven one
   resetLogin = { uid: "target", role: "admin" };
   const log = t.mock.method(console, "log", () => {});
   await reset();
   const line = log.mock.calls.map((c) => String(c.arguments[0])).find((l) => l.startsWith("[audit]"));
   assert.ok(line?.includes(FOUNDER) && line.includes("lost@example.test"), line);
+  assert.ok(!line?.includes("old-address"), line);
+  assert.ok(emails[0]!.TextBody.includes(FOUNDER) && !emails[0]!.TextBody.includes("old-address"));
 });
 
 test("reset: every refusal leaves the target alone", async () => {
@@ -531,4 +558,47 @@ test("setting on: a founder row under another email stays powerless even with a 
   assert.equal((await secondStep()).status, 403);
   assert.equal((await reset()).status, 403);
   assert.deepEqual(resetCalls, []);
+});
+
+test("reset: someone on the Admins page with no backend role can be reset", async () => {
+  signInFounder(factor);
+  listedAdmins = ["lost@example.test"];
+  assert.equal((await reset("Lost@Example.test")).status, 200);
+  assert.deepEqual(firestoreReads, ["admins/lost@example.test"]);
+  assert.equal(resetCalls.length, 2);
+});
+
+test("reset: the Admins page list is only read when the other checks say no", async () => {
+  signInFounder(factor);
+  listedAdmins = new Error("Firestore down");
+  resetLogin = { uid: "target", role: "moderator" };
+  assert.equal((await reset()).status, 200);
+  resetLogin = null; // no login at all
+  assert.equal((await reset()).status, 404);
+  assert.deepEqual(firestoreReads, []);
+});
+
+test("reset: Firestore being down is an error, not 'not found'", async () => {
+  signInFounder(factor);
+  listedAdmins = new Error("Firestore down");
+  const res = await reset();
+  assert.equal(res.status, 503);
+  assert.match(String(res.body.error), /nothing was changed/);
+  assert.deepEqual(resetCalls, []);
+});
+
+test("reset: a session that was signed out elsewhere is refused", async () => {
+  signInFounder(factor);
+  resetLogin = { uid: "target", role: "admin" };
+  for (const code of ["auth/id-token-revoked", "auth/user-disabled"]) {
+    liveCheckError = code;
+    assert.equal((await reset()).status, 401);
+  }
+  liveCheckError = "auth/internal-error"; // Firebase trouble isn't a bad session
+  assert.equal((await reset()).status, 500);
+  assert.deepEqual(resetCalls, []);
+  assert.equal(liveChecks, 3);
+  await listUsers();
+  await secondStep();
+  assert.equal(liveChecks, 3); // only this route pays for the check
 });

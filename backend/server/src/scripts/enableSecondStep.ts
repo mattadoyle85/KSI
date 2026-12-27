@@ -7,6 +7,7 @@ import { env } from "../env.js";
 import {
   describeSecondStep,
   enableTotp,
+  isUnreadableReply,
   needsIdentityPlatform,
   readSecondStep,
   totpEnabled,
@@ -15,6 +16,15 @@ import {
 const NOT_UPGRADED =
   "Firebase refused. The project probably hasn't been upgraded to Identity Platform:\n" +
   "  Firebase console → Authentication → Settings → upgrade, then run this again.";
+
+async function currentSettings(): Promise<string> {
+  try {
+    return describeSecondStep(await readSecondStep(adminAuth.projectConfigManager()));
+  } catch (e: unknown) {
+    if (!isUnreadableReply(e)) throw e;
+    return "Firebase's reply has no overall multi-factor state (usual if it was never set up)";
+  }
+}
 
 async function founderLine(email: string): Promise<string> {
   try {
@@ -32,16 +42,15 @@ async function main() {
   if (action !== "enable" && action !== "status") {
     throw new Error("say what to do: enable or status");
   }
-  const configs = adminAuth.projectConfigManager();
   console.log(`Firebase project: ${env.firebase.projectId}`);
 
   if (action === "status") {
-    console.log(describeSecondStep(await readSecondStep(configs)));
+    console.log(await currentSettings());
     for (const email of env.adminEmails) console.log(await founderLine(email));
     return;
   }
-  console.log(`before: ${describeSecondStep(await readSecondStep(configs))}`);
-  const now = await enableTotp(configs);
+  console.log(`before: ${await currentSettings()}`);
+  const now = await enableTotp(adminAuth.projectConfigManager());
   console.log(`after:  ${describeSecondStep(now)}`);
   if (!totpEnabled(now)) throw new Error("Firebase accepted the change but it isn't on.");
 }

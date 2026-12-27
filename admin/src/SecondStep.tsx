@@ -199,7 +199,7 @@ export function SetUpAuthenticator({ user }: { user: User }) {
           </p>
           <p className="mb-2 text-center text-xs text-muted-foreground">
             You’ll need an authenticator app on your phone, such as Google Authenticator, 1Password or Apple Passwords.
-            It gives you a 6-digit code to enter each time you sign in.
+            It gives you a 6-digit code to enter each time you sign in. The KSI app will ask for a code too.
           </p>
           <button type="button" disabled={busy} onClick={() => void start()} className={PRIMARY}>
             {busy ? "…" : "Set up your authenticator"}

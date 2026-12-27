@@ -2,6 +2,7 @@
 // Bearer <token>`. Uses a service account from env (never a JSON file on disk).
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 import { env } from "./env.js";
 
 if (getApps().length === 0) {
@@ -20,6 +21,41 @@ export const adminAuth = getAuth();
 /** Verify an ID token; throws if invalid/expired. */
 export function verifyIdToken(token: string): Promise<DecodedIdToken> {
   return adminAuth.verifyIdToken(token);
+}
+
+/** Verify an ID token and ask Firebase whether its session has been ended. */
+export function verifyLiveIdToken(token: string): Promise<DecodedIdToken> {
+  return adminAuth.verifyIdToken(token, true);
+}
+
+/** The session is over, as opposed to Firebase being unreachable. */
+export function isEndedSession(e: unknown): boolean {
+  return [
+    "auth/id-token-revoked",
+    "auth/id-token-expired",
+    "auth/user-disabled",
+    "auth/user-not-found",
+    "auth/argument-error",
+  ].includes((e as { code?: string })?.code ?? "");
+}
+
+const FIRESTORE_TIMEOUT_MS = 10_000;
+
+/**
+ * Is this lowercased email on the console's Admins page, i.e. is there a Firestore
+ * /admins/{email} doc? Throws if Firestore can't answer.
+ */
+export async function isListedAdmin(email: string): Promise<boolean> {
+  if (email.includes("/")) return false; // would point at a different path
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Firestore timed out")), FIRESTORE_TIMEOUT_MS);
+  });
+  try {
+    return (await Promise.race([getFirestore().doc(`admins/${email}`).get(), timeout])).exists;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

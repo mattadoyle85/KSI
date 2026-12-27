@@ -309,7 +309,7 @@ function ResetPanel({ email, onClose }: { email: string; onClose: () => void }) 
     setMsg(null);
     try {
       await resetSecondStep(email);
-      setMsg({ ok: true, text: "Second step reset. They’ve been signed out and need to set it up again." });
+      setMsg({ ok: true, text: "Second step reset. They need to set it up again. Anywhere they’re still signed in can take up to an hour to sign out." });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not reset the second step." });
     } finally {
