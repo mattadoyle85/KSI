@@ -13,7 +13,18 @@ import { AuthBackdrop } from "@/components/AuthBackdrop";
 import { GOOGLE_LINK_FAILED, authErrorCode, authErrorMessage } from "@/lib/authErrors";
 import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
-import { PLACEHOLDER, inputStyle } from "./login";
+
+const inputStyle = {
+  backgroundColor: colors.warm.surface,
+  borderWidth: 1,
+  borderColor: colors.warm.line,
+  borderRadius: 12,
+  paddingHorizontal: 16,
+  paddingVertical: 14,
+  color: colors.warm.cream,
+  fontSize: 15,
+} as const;
+const PLACEHOLDER = colors.warm.muted;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(auth)/login"));
 

@@ -121,6 +121,8 @@ export const firebaseAuth = {
     const { user } = await step.resolver.resolveSignIn(
       TotpMultiFactorGenerator.assertionForSignIn(step.enrollmentId, code)
     );
+    // They backed out while this was being checked: leave any newer attempt alone.
+    if (hold.step() !== step) return "signed-in";
     hold.dropStep();
     return connectGoogle(user);
   },

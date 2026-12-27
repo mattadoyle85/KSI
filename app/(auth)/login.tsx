@@ -10,8 +10,7 @@ import { sameEmail } from "@/lib/firebasePendingLink";
 import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 
-/** Also used by the code step (code.tsx). */
-export const inputStyle = {
+const inputStyle = {
   backgroundColor: colors.warm.surface,
   borderWidth: 1,
   borderColor: colors.warm.line,
@@ -21,7 +20,7 @@ export const inputStyle = {
   color: colors.warm.cream,
   fontSize: 15,
 } as const;
-export const PLACEHOLDER = colors.warm.muted;
+const PLACEHOLDER = colors.warm.muted;
 
 const RESET_ERRORS_SHOWN = new Set([
   "auth/invalid-email",
@@ -51,6 +50,7 @@ export default function Login() {
       return () => {
         onScreen.current = false;
         firebaseAuth.leaveLogin();
+        setPassword("");
         setGoogleEmail(null);
       };
     }, [])
