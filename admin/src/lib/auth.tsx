@@ -58,6 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsub = onAuthStateChanged(auth, async (u) => {
       const mine = ++gen;
       setUser(u);
+      // Hold the loading screen until the allowlist answers, so a new sign-in
+      // doesn't flash "not authorized" first.
+      if (u) setLoading(true);
       if (!u?.email) {
         if (mine === gen) {
           setAllowed(false);
