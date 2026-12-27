@@ -151,7 +151,7 @@ function NotAuthorized({
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           {needsVerification
-            ? "Sign out, then continue with Google using this address. Or ask another KSI administrator to set your password from the Admins page, which also verifies your email."
+            ? "Sign out, then continue with Google using this address. Or ask the other owner to set your password from the Admins page, which also verifies your email."
             : "Ask a KSI administrator to add you from the Admins page."}
         </p>
         <button

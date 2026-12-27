@@ -23,7 +23,7 @@ declare global {
     interface Request {
       user?: AuthUser;
       firebaseEmailVerified?: boolean;
-      /** Signed in with an ADMIN_EMAILS address that Firebase hasn't verified. */
+      /** The token or the stored row has an ADMIN_EMAILS address, unproven by this sign-in. */
       adminEmailUnverified?: boolean;
     }
   }
@@ -128,8 +128,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       isFounder: founder === "verified",
     });
     // Downgraded here so every role check downstream is covered, even when the
-    // row already says admin.
-    req.adminEmailUnverified = founder === "unverified";
+    // row already says admin. The stored email counts too: a login's email can be
+    // changed in Firebase, and the row keeps the founder address it was made with.
+    req.adminEmailUnverified = founder !== "verified" &&
+      (founder === "unverified" || founderStatus(user.email, false) === "unverified");
     req.user = req.adminEmailUnverified ? withoutAdminPower(user) : user;
     if (req.user.status === "suspended") {
       return res.status(403).json({ error: "account suspended" });
