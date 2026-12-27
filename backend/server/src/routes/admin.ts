@@ -80,6 +80,11 @@ adminRouter.post(
     if (!["user", "charity_admin", "moderator"].includes(role)) {
       throw new HttpError(400, "role must be user, charity_admin or moderator");
     }
+    // A login made here is marked verified, so a founder address would become an
+    // admin account its creator holds the password to. Full admins only.
+    if (env.adminEmails.includes(email) && req.user!.role !== "admin") {
+      throw new HttpError(403, "full admin access required");
+    }
 
     // Create the Firebase login first; a taken email throws before we write any
     // Postgres row, so there's nothing to roll back.

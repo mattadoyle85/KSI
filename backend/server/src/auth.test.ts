@@ -33,6 +33,7 @@ let founderStatus: typeof import("./auth.js").founderStatus;
 let token: Token;
 let row: AuthUser | null; // the caller's row in `users`
 let passwordsSet: string[];
+let loginsCreated: string[];
 
 function userRow(role: AuthUser["role"], email: string): AuthUser {
   return { id: "1", firebase_uid: "u1", handle: "h", name: "N", email, role, status: "active", verified: false };
@@ -67,6 +68,10 @@ before(async () => {
     verifyIdToken: async () => token,
     getUserByEmail: async () => ({ uid: "target" }),
     updateUser: async (uid: string) => void passwordsSet.push(uid),
+    createUser: async ({ email }: { email: string }) => {
+      loginsCreated.push(email);
+      return { uid: "new" };
+    },
   });
 
   const app = express();
@@ -85,13 +90,14 @@ after(() => server.close());
 beforeEach(() => {
   row = null;
   passwordsSet = [];
+  loginsCreated = [];
 });
 
-async function call(method: "GET" | "POST", path: string) {
+async function call(method: "GET" | "POST", path: string, body = {}) {
   const res = await fetch(base + path, {
     method,
     headers: { authorization: "Bearer t", "content-type": "application/json" },
-    body: method === "POST" ? JSON.stringify({ email: FOUNDER, password: "long-enough" }) : undefined,
+    body: method === "POST" ? JSON.stringify({ email: FOUNDER, password: "long-enough", name: "N", ...body }) : undefined,
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
@@ -155,6 +161,16 @@ test("moderator can't set passwords but keeps other admin routes", async () => {
   assert.deepEqual(passwordsSet, []);
   assert.equal((await listUsers()).status, 200);
   assert.equal(await roleSeen(), "moderator");
+});
+
+test("moderator can create ordinary logins but not a founder's", async () => {
+  token = { uid: "u1", email: "mod@example.test", email_verified: true };
+  row = userRow("moderator", token.email);
+  assert.equal((await call("POST", "/admin/users")).status, 403);
+  assert.equal((await call("POST", "/admin/users", { email: FOUNDER.toUpperCase() })).status, 403);
+  assert.deepEqual(loginsCreated, []);
+  assert.equal((await call("POST", "/admin/users", { email: "new@example.test" })).status, 201);
+  assert.deepEqual(loginsCreated, ["new@example.test"]);
 });
 
 test("ordinary user is refused", async () => {
