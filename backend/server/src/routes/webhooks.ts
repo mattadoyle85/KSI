@@ -8,6 +8,7 @@ import { env } from "../env.js";
 import { query, tx } from "../db.js";
 import { syncCharityAccount } from "../lib/syncCharityAccount.js";
 import { retrieveReadiness } from "../lib/connectAccountV2.js";
+import { createNotification } from "../lib/notify.js";
 
 // v1 (snapshot) destinations: our own account (payments) and the connected-accounts
 // endpoint (v1 account.updated). Each has its own signing secret.
@@ -103,14 +104,21 @@ async function handleV2Event(event: Stripe.ThinEvent) {
 // Mark the donation paid, credit the campaign + charity ledger — all atomically,
 // and idempotently (only if still pending) so retried events don't double-count.
 async function onPaymentSucceeded(pi: Stripe.PaymentIntent) {
-  await tx(async (client) => {
-    const upd = await client.query(
+  const credited = await tx(async (client) => {
+    const upd = await client.query<{
+      id: string;
+      campaign_id: string;
+      amount_cents: string;
+      currency: string;
+      donor_id: string | null;
+      anonymous: boolean;
+    }>(
       `update donations set status = 'succeeded'
          where stripe_payment_intent_id = $1 and status <> 'succeeded'
-         returning id, campaign_id, amount_cents, currency`,
+         returning id, campaign_id, amount_cents, currency, donor_id, anonymous`,
       [pi.id]
     );
-    if (!upd.rowCount) return; // already processed or unknown
+    if (!upd.rowCount) return null; // already processed or unknown
     const d = upd.rows[0]!;
     await client.query(`update campaigns set raised_cents = raised_cents + $1 where id = $2`, [
       d.amount_cents,
@@ -121,7 +129,43 @@ async function onPaymentSucceeded(pi: Stripe.PaymentIntent) {
          select charity_id, $1, $2, 'donation' from campaigns where id = $3`,
       [d.amount_cents, d.currency, d.campaign_id]
     );
+    return d;
   });
+
+  // Activity notification → the charity's owners that a gift came in, deep-linked
+  // to the org dashboard. Done AFTER the money transaction commits and wrapped in
+  // try/catch so a notification failure can never roll back or fail the credit.
+  // The status guard above makes this idempotent: a retried webhook finds the
+  // donation already 'succeeded', returns null here, and never re-notifies.
+  if (!credited) return;
+  try {
+    const ch = await query<{ charity_id: string }>(`select charity_id from campaigns where id = $1`, [
+      credited.campaign_id,
+    ]);
+    const charityId = ch.rows[0]?.charity_id;
+    if (!charityId) return;
+    const owners = await query<{ id: string }>(
+      `select u.id
+         from charity_members m
+         join users u on u.id = m.user_id
+        where m.charity_id = $1 and m.role = 'owner' and m.scope = 'charity'`,
+      [charityId]
+    );
+    // The donor is the actor unless the gift was anonymous (then actor is null →
+    // the app shows "Someone"). createNotification skips an owner who is the donor.
+    const actorId = credited.anonymous ? null : credited.donor_id;
+    for (const owner of owners.rows) {
+      await createNotification((sql, params) => query(sql, params), {
+        userId: owner.id,
+        type: "gift",
+        actorId,
+        target: `org:${charityId}`,
+        dedupeUnread: false, // every gift is its own row
+      });
+    }
+  } catch (e) {
+    console.error(`[webhook] gift notification failed for donation ${credited.id}:`, e);
+  }
 }
 
 async function onPaymentFailed(pi: Stripe.PaymentIntent) {

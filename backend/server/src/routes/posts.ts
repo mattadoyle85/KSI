@@ -7,6 +7,7 @@ import { requireAuth } from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { mediaUrl } from "../storage.js";
 import { giveTargetsForUsers } from "../lib/giveTarget.js";
+import { createNotification, notify } from "../lib/notify.js";
 
 export const postsRouter = Router();
 
@@ -483,11 +484,21 @@ postsRouter.post(
         );
         liked = true;
       }
-      const upd = await client.query<{ like_count: number }>(
-        `update posts set like_count = greatest(0, like_count + $2) where id = $1 returning like_count`,
+      const upd = await client.query<{ like_count: number; author_id: string }>(
+        `update posts set like_count = greatest(0, like_count + $2) where id = $1 returning like_count, author_id`,
         [req.params.id, liked ? 1 : -1]
       );
       if (!upd.rowCount) throw new HttpError(404, "post not found");
+      // Notify the post's author on a new like (not on unlike). Collapsed into an
+      // existing unread like from the same person so like/unlike churn is quiet.
+      if (liked) {
+        await createNotification((sql, params) => client.query(sql, params), {
+          userId: upd.rows[0].author_id,
+          type: "like",
+          actorId: req.user!.id,
+          target: `post:${req.params.id}`,
+        });
+      }
       return { liked, likeCount: upd.rows[0].like_count };
     });
     res.json(out);
@@ -624,7 +635,20 @@ postsRouter.post(
         `insert into comments (post_id, author_id, body) values ($1, $2, $3) returning id, created_at`,
         [req.params.id, req.user!.id, text]
       );
-      await client.query(`update posts set comment_count = comment_count + 1 where id = $1`, [req.params.id]);
+      const upd = await client.query<{ author_id: string }>(
+        `update posts set comment_count = comment_count + 1 where id = $1 returning author_id`,
+        [req.params.id]
+      );
+      // Notify the post's author. Collapsed into an existing unread comment from
+      // the same person on this post so a burst of comments is one row.
+      if (upd.rows[0]) {
+        await createNotification((sql, params) => client.query(sql, params), {
+          userId: upd.rows[0].author_id,
+          type: "comment",
+          actorId: req.user!.id,
+          target: `post:${req.params.id}`,
+        });
+      }
       return ins.rows[0];
     });
     // Include the author's avatar so the posted comment keeps the user's profile
@@ -813,6 +837,9 @@ postsRouter.post(
       req.user!.id,
       req.params.id,
     ]);
+    // Notify the followed user (no target → the row deep-links to the follower's
+    // profile). Collapsed into an existing unread follow so re-follow is quiet.
+    await notify({ userId: req.params.id, type: "follow", actorId: req.user!.id });
     res.json({ following: true });
   })
 );
