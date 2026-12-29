@@ -5,6 +5,7 @@ import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { ActionRail } from "@/components/ActionRail";
 import { Avatar } from "@/components/Avatar";
 import { VideoPlayer } from "@/components/VideoPlayer";
@@ -108,14 +109,14 @@ function Clip({ item, active, height }: { item: PostItem; active: boolean; heigh
       {/* Top row */}
       <View className="flex-row items-center justify-between px-4" style={{ paddingTop: insets.top + 8 }}>
         <Text className="text-white text-xl font-bold">Clips</Text>
-        <Pressable
-          className="w-9 h-9 items-center justify-center rounded-full bg-black/35"
+        <GlassOverlayButton
+          size={36}
           hitSlop={6}
           onPress={() => setMuted((m) => !m)}
           accessibilityLabel={muted ? "Turn sound on" : "Mute"}
         >
           <AppIcon name="mute" size={18} color="#fff" filled={muted} />
-        </Pressable>
+        </GlassOverlayButton>
       </View>
 
       {/* Right action rail */}

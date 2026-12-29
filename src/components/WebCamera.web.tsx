@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View, ActivityIndicator } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { colors } from "@/theme/colors";
 import type { PickedMedia } from "@/features/create/upload";
 import type { WebCameraProps } from "@/components/WebCamera";
@@ -115,13 +116,13 @@ export function WebCamera({ visible, onClose, onCapture, onFallback }: WebCamera
 
         {/* Top bar */}
         <View style={{ position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between" }}>
-          <Pressable onPress={() => { stop(); onClose(); }} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" }} accessibilityRole="button" accessibilityLabel="Close camera">
+          <GlassOverlayButton onPress={() => { stop(); onClose(); }} hitSlop={10} accessibilityLabel="Close camera">
             <AppIcon name="close" size={22} color="#fff" />
-          </Pressable>
+          </GlassOverlayButton>
           {!error ? (
-            <Pressable onPress={() => setFacing((f) => (f === "user" ? "environment" : "user"))} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" }} accessibilityRole="button" accessibilityLabel="Switch camera">
+            <GlassOverlayButton onPress={() => setFacing((f) => (f === "user" ? "environment" : "user"))} hitSlop={10} accessibilityLabel="Switch camera">
               <AppIcon name="camera" size={20} color="#fff" />
-            </Pressable>
+            </GlassOverlayButton>
           ) : null}
         </View>
 

@@ -209,7 +209,12 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
               width: 64,
               height: 64,
               borderRadius: 32,
-              backgroundColor: "rgba(0,0,0,0.5)",
+              // Frosted glass to match the over-media controls (GlassOverlayFill):
+              // a dark tint for white-icon legibility over a real backdrop blur.
+              backgroundColor: "rgba(6,8,12,0.34)",
+              backdropFilter: "blur(16px) saturate(140%)",
+              WebkitBackdropFilter: "blur(16px) saturate(140%)",
+              border: "1px solid rgba(255,255,255,0.3)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",

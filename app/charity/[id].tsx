@@ -4,6 +4,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
 import { money, colorFromId } from "@/lib/format";
@@ -95,16 +96,15 @@ export default function Charity() {
       </ScrollView>
 
       {/* Back */}
-      <Pressable
-        className="absolute left-4 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
-        style={{ top: insets.top + 8 }}
+      <GlassOverlayButton
+        size={36}
+        style={{ position: "absolute", left: 16, top: insets.top + 8 }}
         hitSlop={8}
-        accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/search"))}
       >
         <AppIcon name="back" size={22} color="#fff" />
-      </Pressable>
+      </GlassOverlayButton>
     </View>
   );
 }

@@ -8,6 +8,7 @@ import { View, Text, Pressable, Alert } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -45,9 +46,9 @@ export default function NewClip() {
           <VideoPlayer url={clip.uri} muted={muted} style={{ flex: 1 }} />
         </View>
         <View className="flex-row items-center justify-between px-4 h-12">
-          <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Back" onPress={() => setClip(null)}>
+          <GlassOverlayButton hitSlop={8} size={36} accessibilityLabel="Back" onPress={() => setClip(null)}>
             <AppIcon name="close" size={20} color="#fff" />
-          </Pressable>
+          </GlassOverlayButton>
           <Text className="text-white font-semibold">New reel</Text>
           <Pressable hitSlop={8} onPress={share} accessibilityRole="button" accessibilityLabel="Share reel">
             <Text className="font-bold" style={{ color: colors.brand.bright }}>Share</Text>
@@ -56,15 +57,14 @@ export default function NewClip() {
         <View className="flex-1" />
         {/* Sound toggle (bottom-right), like the clips feed */}
         <View className="flex-row justify-end px-4">
-          <Pressable
+          <GlassOverlayButton
             hitSlop={8}
+            size={40}
             onPress={() => setMuted((m) => !m)}
-            accessibilityRole="button"
             accessibilityLabel={muted ? "Turn sound on" : "Mute"}
-            className="bg-black/45 rounded-full w-10 h-10 items-center justify-center"
           >
             <AppIcon name="mute" size={18} color="#fff" filled={muted} />
-          </Pressable>
+          </GlassOverlayButton>
         </View>
         <View className="items-center" style={{ paddingTop: 14, paddingBottom: insets.bottom + 24 }}>
           <Text className="text-white/70">Looks good? Share your reel</Text>

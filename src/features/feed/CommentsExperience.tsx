@@ -38,6 +38,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ShareSheet } from "@/components/ShareSheet";
@@ -135,14 +136,14 @@ function Media({ item, muted, onToggleMute, showMute }: { item: FeedItem; muted:
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "#000" }]} />
       )}
       {videoUrl && showMute ? (
-        <Pressable
+        <GlassOverlayButton
           onPress={onToggleMute}
-          style={{ position: "absolute", top: 12, right: 12, width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
-          accessibilityRole="button"
+          size={34}
           accessibilityLabel={muted ? "Unmute" : "Mute"}
+          style={{ position: "absolute", top: 12, right: 12 }}
         >
           <AppIcon name="mute" size={17} color="#fff" filled />
-        </Pressable>
+        </GlassOverlayButton>
       ) : null}
     </View>
   );
@@ -465,24 +466,20 @@ export function CommentsExperience({ postId }: { postId: string }) {
         {/* Top bar — back + share over the media, always reachable. */}
         {hasMedia ? (
           <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6, left: 0, right: 0, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 10 }}>
-            <Pressable
-              hitSlop={8}
+            <GlassOverlayButton
+              size={36}
               onPress={close}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center" }}
-              accessibilityRole="button"
               accessibilityLabel="Back"
             >
               <AppIcon name="back" size={22} color="#fff" />
-            </Pressable>
-            <Pressable
-              hitSlop={8}
+            </GlassOverlayButton>
+            <GlassOverlayButton
+              size={36}
               onPress={() => setShareOpen(true)}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center" }}
-              accessibilityRole="button"
               accessibilityLabel="Share this post"
             >
               <AppIcon name="send" size={19} color="#fff" />
-            </Pressable>
+            </GlassOverlayButton>
           </View>
         ) : (
           <View style={{ position: "absolute", top: insets.top + 6, left: 10 }}>

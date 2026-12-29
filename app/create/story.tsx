@@ -14,6 +14,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { FadeIn, useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
 import { useAuth } from "@/lib/auth";
@@ -180,19 +181,19 @@ export default function CreateStory() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {/* Top bar */}
         <View className="flex-row items-center justify-between px-3" style={{ paddingTop: insets.top + 6 }}>
-          <Pressable hitSlop={10} onPress={() => router.back()} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Close">
+          <GlassOverlayButton hitSlop={10} onPress={() => router.back()} accessibilityLabel="Close">
             <AppIcon name="close" size={24} color="#fff" />
-          </Pressable>
+          </GlassOverlayButton>
           <View className="flex-row gap-2">
-            <Pressable hitSlop={10} onPress={focusText} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+            <GlassOverlayButton hitSlop={10} onPress={focusText} accessibilityLabel="Text">
               <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
-            </Pressable>
-            <Pressable hitSlop={10} onPress={openCamera} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Open camera">
+            </GlassOverlayButton>
+            <GlassOverlayButton hitSlop={10} onPress={openCamera} accessibilityLabel="Open camera">
               <AppIcon name="camera" size={22} color="#fff" />
-            </Pressable>
-            <Pressable hitSlop={10} onPress={addMedia} className="w-10 h-10 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} accessibilityRole="button" accessibilityLabel="Add media">
+            </GlassOverlayButton>
+            <GlassOverlayButton hitSlop={10} onPress={addMedia} accessibilityLabel="Add media">
               <AppIcon name="image" size={22} color="#fff" />
-            </Pressable>
+            </GlassOverlayButton>
           </View>
         </View>
 

@@ -8,6 +8,7 @@ import { View, Platform, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { AppIcon } from "./AppIcon";
+import { GlassOverlayFill, glassOverlayRim } from "./GlassOverlayButton";
 
 type Props = {
   url: string;
@@ -117,6 +118,7 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
           {tapGlyph ? (
             <View style={styles.tapGlyphWrap} pointerEvents="none">
               <View style={styles.tapGlyphCircle}>
+                <GlassOverlayFill />
                 <AppIcon name={tapGlyph} size={28} color="#fff" filled />
               </View>
             </View>
@@ -129,5 +131,5 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
 
 const styles = StyleSheet.create({
   tapGlyphWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
-  tapGlyphCircle: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.5)" },
+  tapGlyphCircle: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", overflow: "hidden", ...glassOverlayRim },
 });
