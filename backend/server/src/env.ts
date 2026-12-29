@@ -50,8 +50,13 @@ export const env = {
   // overridable if the SDK bumps it.
   stripeApiVersion: optional("STRIPE_API_VERSION", "2024-06-20"),
   // Signing secret of the second Stripe endpoint, the one that listens to
-  // connected accounts (account.updated). Optional so the server boots without it.
+  // connected accounts (v1 account.updated). Optional so the server boots without it.
   stripeConnectWebhookSecret: optional("STRIPE_CONNECT_WEBHOOK_SECRET", ""),
+  // Signing secret of a v2 (thin-event) destination, "Your account" scope, that
+  // delivers v2.core.account capability-status updates for connected accounts.
+  // Optional: without it, readiness still syncs via the /stripe-connect/status
+  // poll and any v1 account.updated event.
+  stripeConnectV2WebhookSecret: optional("STRIPE_CONNECT_V2_WEBHOOK_SECRET", ""),
   // KSI keeps a 1% platform fee (100 bps). Overridable via PLATFORM_FEE_BPS.
   platformFeeBps: Number(optional("PLATFORM_FEE_BPS", "100")),
   connectReturnUrl: optional("STRIPE_CONNECT_RETURN_URL", "https://ksi-app-6ed14.web.app/connect/return"),
