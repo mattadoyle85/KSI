@@ -17,7 +17,8 @@ const APP_SLUG = "ksi";
 const APP_SCHEME = "ksi";
 // Permanent app identity — confirm before the first store build (changing it
 // after submission means a new app). Overridable via env.
-const BUNDLE_ID = process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.kingdomseed.app";
+const BUNDLE_ID =
+  process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.kingdomseedinternational.app";
 const DEEP_LINK_HOST =
   process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.kingdomseedinternational.org";
 // Firebase native config files (download from the Firebase console). Builds
