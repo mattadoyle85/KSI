@@ -48,6 +48,10 @@ export default function GoLive() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Local camera preview URL once the native broadcaster is pushing.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // True only when we're actually pushing camera video to viewers (native WHIP
+  // publisher). On web / when no live-video provider is configured we still go
+  // live for chat + gifts, but no video is published — used for an honest note.
+  const [publishing, setPublishing] = useState(false);
   const liveRef = useRef<{ streamId: string; handle: BroadcastHandle } | null>(null);
 
   const isLive = phase === "live";
@@ -55,11 +59,19 @@ export default function GoLive() {
   const setup = phase === "idle" || phase === "error";
   const hasTitle = title.trim().length > 0;
 
-  // Always release the camera + peer connection if we leave this screen.
+  // Always release the camera + peer connection if we leave this screen, and —
+  // since the host now stays here while live — end the stream too, so a host who
+  // leaves without tapping "End live" (back gesture, header X, screen unmount)
+  // never leaves a stream stuck "live" on the backend. (endLive clears liveRef
+  // before navigating, so this won't double-end a normal End live.)
   useEffect(() => {
     return () => {
-      liveRef.current?.handle.stop().catch(() => {});
+      const live = liveRef.current;
       liveRef.current = null;
+      if (live) {
+        live.handle.stop().catch(() => {});
+        api.post(`/streams/${live.streamId}/end`, {}).catch(() => {});
+      }
     };
   }, []);
 
@@ -107,6 +119,7 @@ export default function GoLive() {
         if (!handle) throw new Error("camera");
         liveRef.current = { streamId: s.id, handle };
         setPreviewUrl(handle.previewUrl);
+        setPublishing(true);
         // Publisher is connected → flip starting → live (best-effort; viewers'
         // rooms get a realtime status push from the backend).
         await api.post(`/streams/${s.id}/live`, {}).catch(() => {});
@@ -114,16 +127,21 @@ export default function GoLive() {
         return;
       }
 
-      // No publisher on this build (web): video can't be pushed here, but the
-      // room, chat and giving are real — flip it live so it's discoverable and
-      // hand off to the room.
+      // No camera publisher on this build (web, or native without a live-video
+      // provider): we can't push video to viewers from here, but the room, chat
+      // and giving are real. Flip it live so it's discoverable, and STAY on this
+      // screen as the broadcaster (the local camera self-view) — never hand the
+      // host off to the viewer room, which would look like a blank screen because
+      // there's no playback video yet. Keep a liveRef so End live ends the stream.
+      liveRef.current = { streamId: s.id, handle: { previewUrl: null, stop: async () => {} } };
       await api.post(`/streams/${s.id}/live`, {}).catch(() => {});
-      router.replace(`/live/${s.id}`);
+      setPhase("live");
     } catch (e) {
       // Clean up anything half-created so no stream is left stuck "starting".
       const live = liveRef.current;
       liveRef.current = null;
       setPreviewUrl(null);
+      setPublishing(false);
       if (live) await live.handle.stop().catch(() => {});
       if (createdId) await api.post(`/streams/${createdId}/end`, {}).catch(() => {});
       setErrorMsg(
@@ -141,6 +159,7 @@ export default function GoLive() {
     const live = liveRef.current;
     liveRef.current = null;
     setPreviewUrl(null);
+    setPublishing(false);
     setPhase("idle");
     if (live) {
       await live.handle.stop().catch(() => {});
@@ -187,7 +206,7 @@ export default function GoLive() {
 
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 h-12">
-        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()}>
+        <Pressable hitSlop={8} className="bg-black/40 rounded-full w-9 h-9 items-center justify-center" accessibilityRole="button" accessibilityLabel={isLive ? "End live and close" : "Close"} onPress={isLive ? endLive : () => router.back()}>
           <AppIcon name="close" size={20} color="#fff" />
         </Pressable>
         <View className="flex-row items-center bg-black/40 px-3 py-1.5 rounded-full gap-2">
@@ -244,6 +263,12 @@ export default function GoLive() {
         {isLive && !env.apiConfigured && (
           <Text className="text-white/60 text-xs text-center">
             {"Demo mode — your stream isn't being published."}
+          </Text>
+        )}
+
+        {isLive && env.apiConfigured && !publishing && (
+          <Text className="text-white/60 text-xs text-center">
+            {"You're live — viewers can chat and send gifts. Streaming your camera to viewers isn't available on this device yet."}
           </Text>
         )}
 

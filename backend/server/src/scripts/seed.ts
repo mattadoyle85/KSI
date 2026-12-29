@@ -137,15 +137,25 @@ async function main() {
     if (!g.rowCount) await query(`insert into notifications (user_id, type, actor_id, target) values ($1,$2,$3,$4)`, [uid.demo, n.type, uid[n.actor], n.target]);
   }
 
-  // A live room (hosted by the church) with a couple of chat messages.
+  // A live room (hosted by the church) with a couple of chat messages. Seed it
+  // with a public demo HLS source so the live room actually plays video out of
+  // the box (no Cloudflare account needed to try the feature) — the real deploy
+  // overwrites playback_url with the provider's live manifest when a host goes
+  // live. (The Discover preview tile still shows a placeholder: a still thumbnail
+  // can only be derived from a Cloudflare Stream URL, not an arbitrary manifest.)
+  const DEMO_PLAYBACK_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
   if (uid.river) {
     let stream = (await query<{ id: string }>(`select id from streams where host_id = $1 and title = $2 and status = 'live'`, [uid.river, "Sunday Morning Worship"])).rows[0];
     if (!stream) {
-      stream = (await query<{ id: string }>(`insert into streams (host_id, title, status) values ($1,$2,'live') returning id`, [uid.river, "Sunday Morning Worship"])).rows[0];
+      stream = (await query<{ id: string }>(`insert into streams (host_id, title, status, playback_url) values ($1,$2,'live',$3) returning id`, [uid.river, "Sunday Morning Worship", DEMO_PLAYBACK_URL])).rows[0];
       const chat: [string, string][] = [["samuel", "Good morning from Nairobi! 🙌"], ["joy", "Praying for everyone watching ❤️"]];
       for (const [h, body] of chat) {
         if (uid[h]) await query(`insert into stream_messages (stream_id, author_id, kind, body) values ($1,$2,'message',$3)`, [stream.id, uid[h], body]);
       }
+    } else {
+      // Backfill an existing demo stream that was seeded before it had a source,
+      // but never clobber a real provider URL.
+      await query(`update streams set playback_url = $2 where id = $1 and playback_url is null`, [stream.id, DEMO_PLAYBACK_URL]);
     }
   }
 
