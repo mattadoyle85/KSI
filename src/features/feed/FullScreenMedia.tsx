@@ -13,6 +13,7 @@ import { View, Pressable, StyleSheet, Modal } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import type { FeedItem } from "./types";
 
@@ -44,25 +45,13 @@ export function FullScreenMedia({
           ) : null}
         </Pressable>
 
-        <Pressable
-          hitSlop={8}
+        <GlassOverlayButton
           onPress={onClose}
-          style={{
-            position: "absolute",
-            top: insets.top + 10,
-            right: 14,
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: "rgba(0,0,0,0.5)",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          accessibilityRole="button"
           accessibilityLabel="Close"
+          style={{ position: "absolute", top: insets.top + 10, right: 14 }}
         >
           <AppIcon name="close" size={24} color="#fff" />
-        </Pressable>
+        </GlassOverlayButton>
       </View>
     </Modal>
   );

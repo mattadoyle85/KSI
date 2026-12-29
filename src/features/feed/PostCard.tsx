@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ShareButton } from "@/components/ShareButton";
 import { PostMenuSheet } from "@/components/PostMenuSheet";
@@ -158,14 +159,14 @@ function Media({ item, onDoubleLike, onRatio }: { item: FeedItem; onDoubleLike?:
   // Mute sits top-right of the media, clear of the bottom-right Reels action
   // rail (the LIVE badge is top-left) — Instagram/Reels convention.
   const muteBtn = isVideoish ? (
-    <Pressable
-      className="absolute top-3 right-3 bg-black/45 rounded-full w-9 h-9 items-center justify-center"
+    <GlassOverlayButton
+      size={36}
       onPress={() => setMuted((m) => !m)}
-      accessibilityRole="button"
       accessibilityLabel={muted ? "Unmute" : "Mute"}
+      style={{ position: "absolute", top: 12, right: 12 }}
     >
       <AppIcon name="mute" size={18} color="#fff" filled />
-    </Pressable>
+    </GlassOverlayButton>
   ) : null;
 
   // Posts: double-tap to like, detected by timing two quick taps. A plain

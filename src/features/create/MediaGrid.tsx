@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import type { IconName } from "@/components/icons";
 import { colors } from "@/theme/colors";
 import { useThemeColors } from "@/theme/useTheme";
@@ -170,15 +171,15 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
                 <Text style={{ color: colors.brand.deep, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
               </View>
             ) : null}
-            <Pressable
+            <GlassOverlayButton
               onPress={() => remove(m.uri)}
               hitSlop={8}
-              accessibilityRole="button"
+              size={22}
               accessibilityLabel="Remove"
-              style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}
+              style={{ position: "absolute", top: 5, right: 5 }}
             >
               <AppIcon name="close" size={13} color="#fff" />
-            </Pressable>
+            </GlassOverlayButton>
           </View>
         ))}
       </View>

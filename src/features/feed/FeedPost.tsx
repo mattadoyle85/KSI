@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassOverlayFill, glassOverlayRim, glassOverlayContent } from "@/components/GlassOverlayButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ActionRail, type RailAction } from "@/components/ActionRail";
 import { colors } from "@/theme/colors";
@@ -80,26 +81,34 @@ export function FeedPost({ item, height }: { item: FeedItem; height: number }) {
 
         {item.kind === "campaign" ? (
           <Pressable
-            className="mt-1 bg-black/35 rounded-2xl p-3 gap-2"
+            className="mt-1 rounded-2xl overflow-hidden"
+            style={glassOverlayRim}
             onPress={() => router.push(`/campaign/${item.campaignId}`)}
           >
-            <Text className="text-white font-semibold" numberOfLines={1}>{item.title}</Text>
-            <View className="h-1.5 rounded-full bg-white/25 overflow-hidden">
-              <View className="h-full bg-gold" style={{ width: `${Math.min(100, Math.round((item.raised / item.goal) * 100))}%` }} />
+            <GlassOverlayFill />
+            <View className="p-3 gap-2" style={glassOverlayContent}>
+              <Text className="text-white font-semibold" numberOfLines={1}>{item.title}</Text>
+              <View className="h-1.5 rounded-full bg-white/25 overflow-hidden">
+                <View className="h-full bg-gold" style={{ width: `${Math.min(100, Math.round((item.raised / item.goal) * 100))}%` }} />
+              </View>
+              <Text className="text-white/80 text-xs">
+                {money(item.raised, item.currency)} raised of {money(item.goal, item.currency)}
+              </Text>
             </View>
-            <Text className="text-white/80 text-xs">
-              {money(item.raised, item.currency)} raised of {money(item.goal, item.currency)}
-            </Text>
           </Pressable>
         ) : null}
 
         {item.kind === "live" ? (
           <Pressable
-            className="mt-1 self-start flex-row items-center gap-2 bg-black/40 rounded-full px-3 py-1.5"
+            className="mt-1 self-start rounded-full overflow-hidden"
+            style={glassOverlayRim}
             onPress={() => router.push(`/live/${item.streamId}`)}
           >
-            <AppIcon name="eye" size={14} color="#fff" filled />
-            <Text className="text-white text-xs font-medium">{compact(item.viewers)} watching · Tap to join</Text>
+            <GlassOverlayFill />
+            <View className="flex-row items-center gap-2 px-3 py-1.5" style={glassOverlayContent}>
+              <AppIcon name="eye" size={14} color="#fff" filled />
+              <Text className="text-white text-xs font-medium">{compact(item.viewers)} watching · Tap to join</Text>
+            </View>
           </Pressable>
         ) : null}
       </View>
