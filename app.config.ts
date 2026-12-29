@@ -36,6 +36,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "dark",
   icon: "./assets/icon.png",
   runtimeVersion: { policy: "appVersion" },
+  // EAS Update endpoint (added by `eas update:configure`; dynamic config can't
+  // be written automatically). Ties over-the-air updates to the EAS project.
+  updates: { url: "https://u.expo.dev/4be81a7f-1594-4443-b26d-3438f305358b" },
   platforms: ["ios", "android"],
 
   // Splash is configured via the expo-splash-screen plugin below (the top-level
