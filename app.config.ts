@@ -143,6 +143,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   extra: {
     router: {},
-    // eas: { projectId: "<your-own-eas-project-id>" },
+    // EAS project link (from `eas init`). Not a secret — it ties native
+    // builds to the Expo project. Overridable via EAS_PROJECT_ID.
+    eas: { projectId: process.env.EAS_PROJECT_ID ?? "4be81a7f-1594-4443-b26d-3438f305358b" },
   },
 });
