@@ -10,13 +10,12 @@
  */
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
 import { Avatar } from "@/components/Avatar";
 import { CreateSheet } from "@/components/CreateSheet";
+import { NavGlass } from "@/components/NavGlass";
 import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
@@ -27,62 +26,6 @@ export const RAIL_WIDTH = 240;
 
 /** Brand orange for the active tab (the palette's designated active-tab colour). */
 const ACTIVE = colors.brand.bright; // #F2623C
-
-/**
- * Web-only "liquid glass" for the nav pill — a CLEAR glass lens, not a frost.
- *
- * Modelled on the reference liquid-glass lab (liquidglass.pavlonekrasov.com):
- * the glassiness comes from CLARITY plus a thin bright rim and a live refraction,
- * NOT from a heavy blur. So the blur is kept tiny (~2px) and a gentle feTurbulence
- * displacement in the backdrop-filter gives a soft, living "liquid" ripple as the
- * feed scrolls underneath — you can read the feed through the bar.
- *
- * Why feTurbulence (not an feImage gradient map): feTurbulence is generated inside
- * the filter, so — unlike an feImage whose data: URI a page Content-Security-Policy
- * can block, silently killing the displacement — it ALWAYS renders, and it stays
- * on the GPU compositor so it's cheap and smooth over the always-on scrolling feed.
- *
- * Graceful degradation: Safari/WebKit ignore url() in backdrop-filter, so the
- * -webkit- rule falls back to the clean clear glass (no ripple); the translucent
- * tint keeps the bar legible where backdrop-filter is unavailable; and under
- * prefers-reduced-motion the animation is dropped so the ripple is frozen.
- */
-function injectGlassCss() {
-  if (Platform.OS !== "web" || typeof document === "undefined") return;
-  const reduceMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!document.getElementById("ksi-nav-ripple-defs")) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("id", "ksi-nav-ripple-defs");
-    svg.setAttribute("aria-hidden", "true");
-    svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
-    // feTurbulence → a soft noise field → a gentle displacement of the backdrop.
-    // The <animate> slowly evolves the field for a living ripple; it's omitted for
-    // reduced-motion users, leaving a frozen, static refraction.
-    const animate = reduceMotion
-      ? ""
-      : `<animate attributeName="seed" from="0" to="24" dur="14s" repeatCount="indefinite"/>`;
-    svg.innerHTML = `
-      <filter id="ksi-nav-ripple" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.016" numOctaves="2" seed="4" result="noise">${animate}</feTurbulence>
-        <feGaussianBlur in="noise" stdDeviation="0.6" result="sn"/>
-        <feDisplacementMap in="SourceGraphic" in2="sn" scale="14" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>`;
-    document.body.appendChild(svg);
-  }
-  if (!document.getElementById("ksi-glass-style")) {
-    const style = document.createElement("style");
-    style.id = "ksi-glass-style";
-    // Tiny blur + a saturation lift = clear glass; url(#ksi-nav-ripple) adds the
-    // liquid refraction in Chromium. Safari drops the url() → clean clear glass.
-    style.textContent =
-      `#ksi-nav-glass{backdrop-filter:blur(2px) saturate(1.5) brightness(1.04) url(#ksi-nav-ripple)!important;-webkit-backdrop-filter:blur(2px) saturate(1.5) brightness(1.04)!important;}`;
-    document.head.appendChild(style);
-  }
-}
-injectGlassCss();
 
 const META: Record<string, { icon: IconName; label: string }> = {
   index: { icon: "home", label: "Home" },
@@ -223,16 +166,10 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
     );
   }
 
-  // Narrow: floating CLEAR "liquid glass" pill. Only a faint elio tint (near-black
-  // in dark, limestone in light) over the lightly-blurred, refracted backdrop — so
-  // the feed reads THROUGH the bar — plus a soft sheen and a thin bright rim so it
-  // still reads as a pane of glass. (The tint also keeps the bar legible where
-  // backdrop-filter is unavailable.)
-  const navTint = dark ? colors.warm.bg : colors.warm.cream; // #0A0A0B / #FAF5F2
-  // Web gets the clear tint (its backdrop-filter does the glass); NATIVE keeps its
-  // original heavier tint (~36%/48%) since expo-blur has no refraction to see through.
-  const navAlpha =
-    Platform.OS === "web" ? (dark ? "2b" : "47") : dark ? "5c" : "7a";
+  // Narrow: floating "liquid glass" pill. The glass SURFACE lives in NavGlass
+  // (web: a true @samasante/liquid-glass refracting lens that bends the live feed;
+  // native: the original expo-blur frost). Here we own only the pill's shape, its
+  // lift shadow, and the tab row that sits crisp on top of the glass.
   return (
     <>
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: insets.bottom + 8 }}>
@@ -244,43 +181,18 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           paddingHorizontal: 8,
           borderRadius: 30,
           overflow: "hidden",
-          // No hard outline (that reads as a box). A top catch-light, a whisper-thin
-          // bright rim and a lift shadow give the glass its edge instead.
+          // No hard outline (that reads as a box) — the glass edge (rim, catch-light)
+          // is drawn inside NavGlass; the container adds only the lift shadow below.
           ...Platform.select({
-            web: { boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.55), inset 0 0 0 0.5px rgba(255,255,255,0.12), inset 0 -2px 3px rgba(0,0,0,0.1), 0 10px 30px rgba(0,0,0,0.26)" },
+            // The web lens (NavGlass) draws its own bright rim + specular highlight,
+            // so the container needs only the outer lift shadow. Native keeps its
+            // original shadow (its frost has no rim of its own).
+            web: { boxShadow: "0 10px 30px rgba(0,0,0,0.26)" },
             default: { shadowColor: "#000", shadowOpacity: 0.24, shadowRadius: 20, shadowOffset: { width: 0, height: 11 } },
           }),
         }}
       >
-        <BlurView
-          tint={dark ? "dark" : "light"}
-          intensity={64}
-          nativeID="ksi-nav-glass"
-          style={[StyleSheet.absoluteFill, { backgroundColor: navTint + navAlpha }]}
-        />
-        {/* Vertical sheen — the curved-glass depth cue over the flat blur. */}
-        <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id="ksi-nav-sheen" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#ffffff" stopOpacity={dark ? 0.14 : 0.5} />
-              <Stop offset="0.5" stopColor="#ffffff" stopOpacity={0} />
-              <Stop offset="1" stopColor="#000000" stopOpacity={dark ? 0.22 : 0.06} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#ksi-nav-sheen)" />
-        </Svg>
-        {/* Crisp top-edge catch-light (native parity with the web inset highlight). */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 12,
-            right: 12,
-            height: 1,
-            backgroundColor: dark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.6)",
-          }}
-        />
+        <NavGlass dark={dark} />
         {ORDER.map((name) => {
           const active = name === activeName;
           return (
