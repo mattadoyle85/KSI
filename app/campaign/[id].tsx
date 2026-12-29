@@ -70,7 +70,32 @@ export default function CampaignDetail() {
           </View>
         )}
 
-        <View className="p-4 gap-4">
+        <View className="px-4 pb-4 gap-4">
+          {/* Charity row — the org logo (rounded-square mark) overlaps the bottom
+              of the hero, with the name beside it sitting a touch below the banner
+              for breathing room. Mirrors the charity page treatment. */}
+          <Pressable
+            className="flex-row items-end gap-3"
+            style={{ marginTop: -30 }}
+            onPress={() => router.push(`/u/${c.charity.id}`)}
+          >
+            <View style={{ backgroundColor: tc.background, borderRadius: 20, padding: 3 }}>
+              <Avatar
+                author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id, avatarUrl: c.charity.logoUrl ?? undefined }}
+                size={72}
+                shape="square"
+              />
+            </View>
+            <View className="flex-1 pb-1">
+              <View className="flex-row items-center gap-1">
+                <Text className="font-semibold text-foreground" numberOfLines={1}>
+                  {c.charity.name}
+                </Text>
+                {c.charity.verified ? <VerifiedBadge size={18} /> : null}
+              </View>
+            </View>
+          </Pressable>
+
           {thanks ? (
             <View className="flex-row items-center gap-2 bg-brand/20 border border-border rounded-2xl px-4 py-3">
               <AppIcon name="heart" size={18} color={colors.gold.DEFAULT} filled />
@@ -79,18 +104,6 @@ export default function CampaignDetail() {
               </Text>
             </View>
           ) : null}
-
-          {/* Charity row */}
-          <Pressable
-            className="flex-row items-center gap-3"
-            onPress={() => router.push(`/u/${c.charity.id}`)}
-          >
-            <Avatar author={{ id: c.charity.id, name: c.charity.name, handle: c.charity.id }} size={40} shape="square" />
-            <Text className="flex-1 font-semibold text-foreground" numberOfLines={1}>
-              {c.charity.name}
-            </Text>
-            {c.charity.verified ? <VerifiedBadge size={18} /> : null}
-          </Pressable>
 
           {/* Days left pill */}
           <View className="self-start bg-foreground/5 border border-border px-3 py-1 rounded-full">
