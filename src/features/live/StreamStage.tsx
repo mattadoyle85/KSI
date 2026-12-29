@@ -19,9 +19,11 @@ export function StreamVideo({ stream }: { stream: StreamInfo }) {
   }
   const starting = stream.status === "starting";
   return (
-    <View className="flex-1 items-center justify-center bg-brand-deep">
-      <AppIcon name="live" size={64} color="#2A2730" />
-      {starting ? <Text className="text-white/70 mt-3 font-medium">Starting soon…</Text> : null}
+    <View className="flex-1 items-center justify-center bg-brand-deep px-8">
+      <AppIcon name="live" size={64} color="#4A4753" />
+      <Text className="text-white/70 mt-3 font-medium text-center">
+        {starting ? "Starting soon…" : "Waiting for the host's video…"}
+      </Text>
     </View>
   );
 }
