@@ -159,3 +159,48 @@ export function charityApprovedEmail(args: {
 
   return { subject, html, text };
 }
+
+/** Tells an admin that a founder cleared their second factor, and who did it. */
+export function secondStepResetEmail(args: { byName: string; byEmail: string }): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const by = `${args.byName} (${args.byEmail})`;
+  const subject = "Your KSI two-step sign-in was reset";
+
+  const text = [
+    `${by} reset the two-step sign-in on your KSI admin account.`,
+    ``,
+    `Your old authenticator codes no longer work, and you'll be signed out.`,
+    `Sign in to the admin console again to set up a new one.`,
+    ``,
+    `If you didn't ask for this, contact another KSI founder straight away and`,
+    `change your password.`,
+    ``,
+    `— The Kingdom Seed team`,
+  ].join("\n");
+
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;background:#FAF5F2;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1A0A08;">
+    <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
+      <p style="font-size:14px;letter-spacing:0.08em;text-transform:uppercase;color:#EC4A23;margin:0 0 16px;font-weight:700;">Kingdom Seed</p>
+      <h1 style="font-size:24px;line-height:1.25;margin:0 0 16px;color:#1A0A08;">Your two-step sign-in was reset</h1>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 16px;">
+        ${esc(by)} reset the two-step sign-in on your KSI admin account.
+      </p>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 16px;">
+        Your old authenticator codes no longer work, and you'll be signed out.
+        Sign in to the admin console again to set up a new one.
+      </p>
+      <p style="font-size:14px;line-height:1.6;color:#6b6257;margin:0 0 16px;">
+        If you didn't ask for this, contact another KSI founder straight away and change your password.
+      </p>
+      <p style="font-size:14px;line-height:1.6;color:#6b6257;margin:24px 0 0;">— The Kingdom Seed team</p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}

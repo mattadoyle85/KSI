@@ -1,40 +1,44 @@
 import { useState, type ReactNode } from "react";
+import { getMultiFactorResolver, type MultiFactorError, type MultiFactorResolver } from "firebase/auth";
 import { LogOut } from "lucide-react";
-import { useAuth } from "@/lib/auth";
+import { AuthShell as Shell } from "@/components/AuthShell";
+import { isBootstrap, useAuth } from "@/lib/auth";
+import { auth } from "@/lib/firebase";
+import { useSecondStep } from "@/lib/secondStep";
+import { gateScreen } from "@/lib/secondStepRules";
+import { CodePrompt, SetUpAuthenticator, SignInAgain } from "@/SecondStep";
 
-/** Renders the app only for a signed-in, allowlisted admin; otherwise the login/denied screens. */
+/**
+ * Renders the app only for a signed-in, allowlisted admin who has done the second
+ * step when the server requires it; otherwise the screen that gets them there.
+ */
 export function Gate({ children }: { children: ReactNode }) {
   const { user, loading, allowed, signOut } = useAuth();
+  const { check, enrolled, setupRequested } = useSecondStep();
+  const screen = gateScreen({ loading, signedIn: !!user, allowed, check, enrolled, setupRequested });
 
-  if (loading) {
+  if (screen === "loading") {
     return (
       <div className="flex h-full items-center justify-center bg-background text-muted-foreground">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" />
       </div>
     );
   }
-  if (!user) return <Login />;
-  if (!allowed) return <NotAuthorized email={user.email} onSignOut={signOut} />;
+  if (!user || screen === "login") return <Login />;
+  if (screen === "not-authorized" || screen === "verify-email") {
+    const needsVerification = screen === "verify-email" || (isBootstrap(user.email) && !user.emailVerified);
+    return <NotAuthorized email={user.email} needsVerification={needsVerification} onSignOut={signOut} />;
+  }
+  if (screen === "setup") return <SetUpAuthenticator user={user} />;
+  if (screen === "sign-in-again") return <SignInAgain />;
   return <>{children}</>;
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex h-full items-center justify-center bg-background p-6">
-      <div className="glass-panel w-full max-w-sm rounded-2xl border border-border p-8 shadow-xl">
-        <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <img src="/icon-ks.png" alt="Kingdom Seed" className="h-12 w-12 rounded-xl" />
-          <h1 className="font-display text-2xl tracking-tight text-foreground">KSI Admin</h1>
-          <p className="text-sm text-muted-foreground">Global administration console</p>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 function Login() {
   const { signInGoogle, signInEmail, registerEmail } = useAuth();
+  const { notice } = useSecondStep();
+  // Set once the first step (password or Google) is accepted and a code is needed.
+  const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
   const [mode, setMode] = useState<"signin" | "create">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,12 +52,17 @@ function Login() {
       await fn();
     } catch (e: any) {
       const code = e?.code as string | undefined;
-      if (code === "auth/operation-not-allowed") {
+      if (code === "auth/multi-factor-auth-required") {
+        setPassword("");
+        setResolver(getMultiFactorResolver(auth, e as MultiFactorError));
+      } else if (code === "auth/operation-not-allowed") {
         setError("Google sign-in isn't enabled yet. Use email/password for now.");
       } else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
         setError("Wrong email or password. First time here? Choose “Create your login”.");
       } else if (code === "auth/email-already-in-use") {
         setError("That login already exists — switch to Sign in.");
+      } else if (code === "auth/account-exists-with-different-credential") {
+        setError("This email already has a password login. Sign in with your password instead.");
       } else if (code === "auth/weak-password") {
         setError("Password must be at least 6 characters.");
       } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
@@ -70,8 +79,23 @@ function Login() {
     run(() => (mode === "create" ? registerEmail(email, password) : signInEmail(email, password)));
   };
 
+  if (resolver) {
+    return (
+      <CodePrompt
+        resolver={resolver}
+        onStartAgain={(message) => {
+          setResolver(null);
+          setMode("signin");
+          setError(message ?? null);
+        }}
+      />
+    );
+  }
+
   return (
     <Shell>
+      {notice && <p className="mb-5 text-center text-sm text-foreground">{notice}</p>}
+
       <button
         type="button"
         disabled={busy}
@@ -130,15 +154,26 @@ function Login() {
   );
 }
 
-function NotAuthorized({ email, onSignOut }: { email: string | null; onSignOut: () => void }) {
+function NotAuthorized({
+  email,
+  needsVerification,
+  onSignOut,
+}: {
+  email: string | null;
+  needsVerification: boolean;
+  onSignOut: () => void;
+}) {
   return (
     <Shell>
       <div className="text-center">
         <p className="text-sm text-foreground">
-          <span className="font-medium">{email}</span> isn’t authorized for the admin console.
+          <span className="font-medium">{email}</span>{" "}
+          {needsVerification ? "hasn’t been verified yet." : "isn’t authorized for the admin console."}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
-          Ask a KSI administrator to add you from the Admins page.
+          {needsVerification
+            ? "Sign out, then continue with Google using this address. Or ask the other owner to set your password from the Admins page, which also verifies your email."
+            : "Ask a KSI administrator to add you from the Admins page."}
         </p>
         <button
           type="button"

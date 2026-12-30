@@ -76,9 +76,44 @@ The mock can't take payments or keep data. To **connect Stripe** you need a real
 | `FIREBASE_PROJECT_ID` | `ksi-app-6ed14` | |
 | `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | *(a Firebase service account)* | for Admin SDK token verification |
 | `APP_ORIGIN` | your app/web origin(s) | CORS allowlist — **comma-separated**. Include the **admin console origin** (e.g. its Firebase Hosting URL) so the console can call `/admin/*`. |
-| `ADMIN_EMAILS` | `shawnleege@gmail.com,matt@buildarray.com` | Founders promoted to `role='admin'` on sign-in → may use the admin console + `/admin/*`. Already the default; override to change the allowlist. |
+| `ADMIN_EMAILS` | `shawnleege@gmail.com,matt@buildarray.com` | Founders promoted to `role='admin'` on sign-in, once their email is verified in Firebase → may use the admin console + `/admin/*`. Already the default; override to change the allowlist. |
+| `ADMIN_SECOND_STEP_REQUIRED` | *(unset)* | `1` makes admins and moderators sign in with an authenticator code before they get any admin power. Off by default. Turn on last — see below. |
 
 > **Admin console (separate Vite app in `admin/`).** It reads/writes this backend via its build-time `VITE_API_URL` (set it to this service's URL — see `admin/.env.example`) and authenticates with the signed-in admin's Firebase token. Make sure its deployed origin is in `APP_ORIGIN` above, and that each admin's email is in `ADMIN_EMAILS` (or they're a founder).
+
+### Turning on two-step sign-in for admins
+Do these in order. Setting the variable or publishing the rules early locks admins out.
+1. **Publish the KSI app update that asks for a code** (PR 154). Without it, anyone with an
+   authenticator can't sign in to the app. Publish this backend and the admin console too:
+   they hold the set-up screen, the code prompt and the reset.
+2. **Check both founders' emails are verified** in Firebase (console → Authentication → Users, or
+   `npm run second-step:status` in the service's Render **Shell**; it only reads).
+3. **Upgrade the Firebase project to Identity Platform** (console → Authentication → Settings).
+4. **Run `npm run second-step:enable`** in the Render Shell. It changes the live Firebase project,
+   prints the setting before and after, and is safe to repeat.
+5. **Each founder sets up their authenticator** in the admin console, signs out, and signs in again
+   **with a code**. On the Admins page, "Your second step" must say On **and** Reset buttons must
+   show next to other admins. The Reset buttons are the proof that the sign-in carries the second
+   step; "On" alone only means it was set up. Stop here if either founder doesn't see them.
+6. **Check everyone else with admin access has done the same**: admins and moderators in the
+   backend, and everyone on the Admins page. `second-step:status` lists founders only, so ask
+   each person. They won't see Reset buttons, which are for founders. A moderator who can't
+   open the console must be added on the Admins page first.
+7. **Publish the Firestore rules change** (branch `feat/admin-rules-second-step`). Keep it
+   unmerged until now, or a routine rules deploy would publish it early:
+   `cd admin && npx firebase-tools deploy --only firestore:rules`.
+8. **Set `ADMIN_SECOND_STEP_REQUIRED=1`** on the service.
+
+**What covers whom:** the variable covers people with an admin or moderator role in the backend.
+People added on the Admins page who have no backend role are covered **only by the Firestore rules**,
+so until step 7 they can still use that part of the console without a code.
+
+**To undo quickly:** clear `ADMIN_SECOND_STEP_REQUIRED` on the service, and publish the old rules
+again (the `admin/firestore.rules` from before step 7, same command). Do both: either one alone still blocks people.
+People who set up an authenticator will still be asked for a code when they sign in.
+
+**Lost phone:** a founder who signed in with their own code uses Reset on the Admins page. Nobody
+can reset themselves, so keep two founders set up.
 
 ### Stripe dashboard (test mode)
 1. Enable **Connect** → platform type **Express**.
