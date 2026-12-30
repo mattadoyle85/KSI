@@ -14,15 +14,41 @@ const MESSAGES: Record<string, string> = {
   "auth/user-disabled": "This account has been disabled.",
   "auth/too-many-requests": "Too many attempts. Wait a moment and try again.",
   "auth/network-request-failed": "Can't reach the network. Check your connection and try again.",
-  "auth/operation-not-allowed": "Email sign-in isn't enabled for this app yet.",
+  "auth/operation-not-allowed": "This way of signing in isn't switched on yet. Please try another way.",
+  "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.",
+  "auth/unauthorized-domain": "This sign-in option isn't set up for this web address yet. Please use email instead.",
+  "auth/account-exists-with-different-credential":
+    "You already have an account with this email. Log in the way you did before.",
 };
 
-export function authErrorMessage(e: unknown): string {
-  const code = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+/** The person closed or cancelled the sign-in themselves: say nothing. */
+const CANCELLED = new Set([
+  "auth/popup-closed-by-user",
+  "auth/cancelled-popup-request",
+  "auth/user-cancelled",
+  "ERR_REQUEST_CANCELED", // Apple, native
+  "SIGN_IN_CANCELLED", // Google, native
+]);
+
+export function authErrorCode(e: unknown): string {
+  return typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+}
+
+export function isAuthCancelled(e: unknown): boolean {
+  return CANCELLED.has(authErrorCode(e));
+}
+
+export function authErrorMessage(e: unknown, via: "password" | "provider" = "password"): string {
+  const code = authErrorCode(e);
+  // With Google / Apple there was no password to get wrong.
+  if (via === "provider" && code === "auth/invalid-credential") {
+    return "That didn't go through. Please try again, or use email instead.";
+  }
   if (code && MESSAGES[code]) return MESSAGES[code];
   const raw =
     typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   // Strip Firebase's "Firebase: ... (auth/...)." wrapper if we fell through.
   const cleaned = raw.replace(/^Firebase:\s*/i, "").replace(/\s*\(auth\/[^)]+\)\.?$/i, "").trim();
-  return cleaned || "Something went wrong. Please try again.";
+  // Firebase's undocumented codes come through as just "Error".
+  return cleaned && cleaned !== "Error" ? cleaned : "Something went wrong. Please try again.";
 }

@@ -1,11 +1,13 @@
+import { useCallback, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, Linking } from "react-native";
 import { KsIcon } from "@/components/KsLogo";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
-import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
+import { appleOffered, appleReady, googleReady } from "@/lib/providers";
+import { authErrorMessage, isAuthCancelled } from "@/lib/authErrors";
 import { notify } from "@/lib/notify";
 import { colors } from "@/theme/colors";
 import { AuthButton } from "@/components/AuthButton";
@@ -20,29 +22,58 @@ export default function Welcome() {
   const insets = useSafeAreaInsets();
   const { continueAsGuest } = useAuth();
 
-  // Google / Apple are still pending provider setup (env.socialAuthEnabled).
-  // Until then, offer a clear "coming soon" rather than a failed popup.
-  const onGoogle = async () => {
-    if (!env.socialAuthEnabled) {
+  // Which provider is mid sign-in. The ref stops a second tap landing before the
+  // buttons have re-rendered as disabled.
+  const [busy, setBusy] = useState<"google" | "apple" | null>(null);
+  const inFlight = useRef(false);
+  // Someone can move on (log in, guest) while the Google window is still open.
+  const onScreen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      onScreen.current = true;
+      return () => {
+        onScreen.current = false;
+      };
+    }, [])
+  );
+
+  const run = async (provider: "google" | "apple", signIn: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(provider);
+    try {
+      await signIn();
+    } catch (e) {
+      if (!isAuthCancelled(e)) {
+        notify(provider === "google" ? "Google sign-in failed" : "Apple sign-in failed", authErrorMessage(e, "provider"));
+      }
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+
+  // Until a provider is switched on, offer a clear "coming soon" rather than a
+  // failed popup.
+  const onGoogle = () => {
+    if (!googleReady) {
       notify("Coming soon", "Google sign-in isn't switched on yet. Use email, or explore as a guest.");
       return;
     }
-    try {
-      await firebaseAuth.google();
-    } catch (e: any) {
-      if (e?.code !== "auth/popup-closed-by-user") notify("Google sign-in failed", String(e?.message ?? e));
-    }
+    void run("google", async () => {
+      if ((await firebaseAuth.google()) !== "existing-account") return;
+      // The login screen explains, and fills in the email. If they've already
+      // left this screen, that counts as backing out.
+      if (onScreen.current) router.push("/(auth)/login");
+      else firebaseAuth.dropPendingGoogle();
+    });
   };
-  const onApple = async () => {
-    if (!env.socialAuthEnabled) {
+  const onApple = () => {
+    if (!appleReady) {
       notify("Coming soon", "Apple sign-in isn't switched on yet. Use email, or explore as a guest.");
       return;
     }
-    try {
-      await firebaseAuth.apple();
-    } catch (e: any) {
-      if (e?.code !== "ERR_REQUEST_CANCELED") notify("Apple sign-in failed", String(e?.message ?? e));
-    }
+    void run("apple", firebaseAuth.apple);
   };
 
   return (
@@ -90,14 +121,20 @@ export default function Welcome() {
               variant="glass"
               label="Continue with Google"
               icon={<FontAwesome name="google" size={18} color={colors.warm.cream} />}
+              busy={busy === "google"}
+              disabled={busy === "apple"}
               onPress={onGoogle}
             />
-            <AuthButton
-              variant="glass"
-              label="Continue with Apple"
-              icon={<FontAwesome name="apple" size={20} color={colors.warm.cream} />}
-              onPress={onApple}
-            />
+            {appleOffered ? (
+              <AuthButton
+                variant="glass"
+                label="Continue with Apple"
+                icon={<FontAwesome name="apple" size={20} color={colors.warm.cream} />}
+                busy={busy === "apple"}
+                disabled={busy === "google"}
+                onPress={onApple}
+              />
+            ) : null}
 
             <Pressable className="items-center py-3" onPress={continueAsGuest}>
               <Text style={{ color: colors.warm.blue, fontWeight: "600" }}>Explore as guest</Text>
