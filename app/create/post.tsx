@@ -101,13 +101,6 @@ function GlossyButton({
             }),
       }}
     >
-      {/* top specular gloss (clipped to the pill by overflow:hidden) */}
-      {disabled ? null : (
-        <View
-          pointerEvents="none"
-          style={{ position: "absolute", top: 0, left: 0, right: 0, height: "50%", backgroundColor: "rgba(255,255,255,0.25)" }}
-        />
-      )}
       <Text style={{ color: fg, fontWeight: "800", fontSize: size === "sm" ? 14 : 16 }}>{label}</Text>
     </Pressable>
   );
