@@ -1,17 +1,22 @@
 /**
- * Post + comments interaction.
+ * Post + comments interaction — Instagram-style "comments over media".
  *
- * The comments open as a sheet OVER the content: the media sits at a normal size
- * at the top and the comments fill the space below it. Only when the user taps
- * INTO the composer does the media shrink to a mini thumbnail pinned at the top,
- * giving the comments the full height; blurring (or tapping the thumbnail) grows
- * the media back. The media size is driven by the composer focus state (a single
- * `progress` shared value, 0 = normal media, 1 = mini thumbnail), not by dragging.
+ * On open the post media rises up and compacts into a small letterboxed
+ * thumbnail strip pinned at the TOP of the screen, while the comments list
+ * animates up and fills the area below it. End state: compact media strip +
+ * grab handle at the top, a scrollable comments list in the middle, and a
+ * sticky composer at the bottom (an emoji quick-reaction row directly above an
+ * "Add a comment…" input with the viewer's avatar).
  *
- * Videos show the poster's avatar + handle overlaid; the caption is the first
- * item above the list. The whole screen is theme-aware for dark mode.
+ * Tapping the input raises the native keyboard; a KeyboardAvoidingView lifts the
+ * composer to sit directly above it (the media stays pinned, the list stays
+ * scrollable). A send (↑) button appears once there's text.
+ *
+ * Dragging the media / strip down (or the back chevron) collapses the sheet and
+ * springs the media back to full size as it returns to the feed. The whole
+ * screen is theme-aware for dark mode.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -19,6 +24,7 @@ import {
   TextInput,
   StyleSheet,
   Platform,
+  KeyboardAvoidingView,
   useWindowDimensions,
   type PointerEvent as RNPointerEvent,
 } from "react-native";
@@ -57,7 +63,7 @@ const RED = colors.danger;
 const REACTIONS = ["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"];
 
 const COL_MAX = 480; // centre a narrow column on wide (web) screens
-const SPRING = { damping: 32, stiffness: 320, mass: 0.9 } as const;
+const OPEN_SPRING = { damping: 30, stiffness: 280, mass: 0.9 } as const;
 
 /* ------------------------------------------------------------------ comments */
 
@@ -138,11 +144,11 @@ function Media({ item, muted, onToggleMute, showMute }: { item: FeedItem; muted:
       {videoUrl && showMute ? (
         <GlassOverlayButton
           onPress={onToggleMute}
-          size={34}
+          size={30}
           accessibilityLabel={muted ? "Unmute" : "Mute"}
-          style={{ position: "absolute", top: 12, right: 12 }}
+          style={{ position: "absolute", top: 8, right: 8 }}
         >
-          <AppIcon name="mute" size={17} color="#fff" filled />
+          <AppIcon name="mute" size={15} color="#fff" filled />
         </GlassOverlayButton>
       ) : null}
     </View>
@@ -172,58 +178,55 @@ export function CommentsExperience({ postId }: { postId: string }) {
   const ratio = isVideo ? 9 / 16 : providedRatio ?? measuredRatio ?? 1;
 
   const colW = Math.min(screenW, COL_MAX);
+  const isWeb = Platform.OS === "web";
 
-  // --- media sizing: NORMAL (resting) → MINI (composer focused) ---------------
-  // The comments sheet is always open BELOW the media. At rest the media sits at
-  // a normal size; when the composer is focused the media shrinks to a mini
-  // thumbnail pinned at the top, giving the comments the full height. The media
-  // size is driven by the composer/drawer state — not by dragging the media.
-  const NORMAL_H = hasMedia ? Math.round(Math.min(colW / ratio, screenH * (isVideo ? 0.5 : 0.46))) : 0;
-  const THUMB_H = 76;
-  const THUMB_W = hasMedia ? Math.max(48, Math.min(132, Math.round(THUMB_H * ratio))) : 0;
-  const MINI_H = hasMedia ? THUMB_H + 18 : 0;
+  // --- media sizing: LARGE (feed) → STRIP (compact, pinned top) ---------------
+  // `t` runs 0 → 1: at 0 the media is large (as it looked in the feed) and the
+  // comments sit below the fold; at 1 the media is a small letterboxed strip at
+  // the top and the comments have risen to fill the screen. It springs to 1 on
+  // mount (the open animation) and is driven back toward 0 by a downward drag;
+  // released past the threshold it dismisses back to the feed.
+  const STRIP_MEDIA_H = hasMedia ? Math.round(Math.min(228, screenH * 0.27)) : 0;
+  const STRIP_W = hasMedia ? Math.max(92, Math.min(Math.round(colW * 0.52), Math.round(STRIP_MEDIA_H * ratio))) : 0;
+  const STRIP_BAND_H = hasMedia ? insets.top + STRIP_MEDIA_H + 26 : insets.top;
+  const LARGE_MEDIA_H = hasMedia ? Math.round(Math.min(colW / ratio, screenH * 0.62)) : 0;
+  const LARGE_BAND_H = hasMedia ? insets.top + LARGE_MEDIA_H : insets.top;
+  const DRAG_RANGE = Math.max(240, Math.round(screenH * 0.45));
 
-  const progress = useSharedValue(0); // 0 = media normal, 1 = media mini
-  const dragY = useSharedValue(0); // downward drag offset for drag-to-dismiss
-  const [focused, setFocused] = useState(false);
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withSpring(1, OPEN_SPRING);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [muted, setMuted] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
-  const openComposer = () => {
-    setFocused(true);
-    setMuted(true); // the mini thumbnail is silent
-    progress.value = withSpring(1, SPRING);
-  };
-  const closeComposer = () => {
-    setFocused(false);
-    progress.value = withSpring(0, SPRING);
-  };
-
+  // Band (the dark letterbox area the media lives in) grows/shrinks with `t`.
   const bandStyle = useAnimatedStyle(() => ({
-    height: interpolate(progress.value, [0, 1], [NORMAL_H, MINI_H], Extrapolation.CLAMP),
+    height: interpolate(t.value, [0, 1], [LARGE_BAND_H, STRIP_BAND_H], Extrapolation.CLAMP),
   }));
+  // The media itself: full-width in the feed → centred compact strip when open.
   const mediaStyle = useAnimatedStyle(() => {
-    const p = progress.value;
+    const p = t.value;
     return {
       position: "absolute",
-      top: interpolate(p, [0, 1], [0, 8], Extrapolation.CLAMP),
-      left: interpolate(p, [0, 1], [0, (colW - THUMB_W) / 2], Extrapolation.CLAMP),
-      width: interpolate(p, [0, 1], [colW, THUMB_W], Extrapolation.CLAMP),
-      height: interpolate(p, [0, 1], [NORMAL_H, THUMB_H], Extrapolation.CLAMP),
+      top: interpolate(p, [0, 1], [insets.top, insets.top + 8], Extrapolation.CLAMP),
+      left: interpolate(p, [0, 1], [0, (colW - STRIP_W) / 2], Extrapolation.CLAMP),
+      width: interpolate(p, [0, 1], [colW, STRIP_W], Extrapolation.CLAMP),
+      height: interpolate(p, [0, 1], [LARGE_MEDIA_H, STRIP_MEDIA_H], Extrapolation.CLAMP),
       borderRadius: interpolate(p, [0, 1], [0, 16], Extrapolation.CLAMP),
       overflow: "hidden",
       backgroundColor: "#000",
     };
   });
-  // Author badge over a video fades out as the media collapses to a thumbnail.
-  const overlayStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.4], [1, 0], Extrapolation.CLAMP) }));
-  // The whole column follows a downward drag for feedback (drag-to-dismiss).
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
-  // The media resizes (shrinks a touch) as the comments are dragged down —
-  // iOS-style interactive dismiss, so the image visibly responds to the slide.
-  const mediaDragStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: interpolate(Math.max(0, dragY.value), [0, 320], [1, 0.9], Extrapolation.CLAMP) }],
+  // Grab handle fades in as the sheet settles open.
+  const handleStyle = useAnimatedStyle(() => ({ opacity: interpolate(t.value, [0.5, 1], [0, 1], Extrapolation.CLAMP) }));
+  // The comments + composer rise up and fade in over the compacting media.
+  const sheetStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(t.value, [0.2, 1], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(t.value, [0, 1], [56, 0], Extrapolation.CLAMP) }],
   }));
 
   // --- composer / actions -----------------------------------------------------
@@ -232,74 +235,43 @@ export function CommentsExperience({ postId }: { postId: string }) {
   const shareLink = Linking.createURL(`p/${postId}`);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
 
-  // Drag-to-dismiss (item 2). A downward drag on the grab-handle / "Comments"
-  // header drags the whole column down; past ~120px or a fast flick we close()
-  // back to the feed, otherwise it springs back to rest. This lives on the
-  // header only (not the list or composer) so it never fights scrolling or
-  // typing, and it stays active regardless of composer focus / keyboard state.
-  //
-  // DESKTOP-WEB FIX: RNGH's web build IS pointer-based and *should* drive this
-  // Pan with a mouse, but on this build the Pan doesn't activate for a mouse —
-  // the header wraps selectable/focusable DOM nodes (the "Comments" label +
-  // Pressable) and the browser's own mouse defaults (text selection, plus
-  // setPointerCapture silently failing — RNGH's own source notes this) pre-empt
-  // the pointer stream, so touch works but a mouse drag doesn't. Rather than
-  // fight that, on web we drive the SAME `dragY` shared value from DOM pointer
-  // events (onPointerDown/Move/Up), which react-native-web maps from real
-  // PointerEvents that fire for a mouse AND touch. Native keeps the Gesture.Pan
-  // path below untouched. `endDismiss` is the shared threshold logic.
-  const isWeb = Platform.OS === "web";
-  const endDismiss = (translationY: number, velocityY: number) => {
-    if (translationY > 120 || velocityY > 900) {
-      close();
-    } else {
-      dragY.value = withSpring(0, SPRING);
-    }
-  };
-  const dismissGesture = Gesture.Pan()
-    .onUpdate((e) => {
-      dragY.value = Math.max(0, e.translationY);
-    })
-    .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) {
-        runOnJS(close)();
-      } else {
-        dragY.value = withSpring(0, SPRING);
-      }
-    });
-  // Drag the COMMENTS LIST itself down to dismiss (item 1). The CEO: you should
-  // be able to "slide the comments down" — not just grab the little handle — and
-  // the image should resize as you do. On native we track the list's scroll
-  // offset; when it's at the top, a downward drag pulls the whole sheet down via
-  // the SAME `dragY` (which also shrinks the media through mediaDragStyle) and,
-  // past the threshold, closes. It's composed `Simultaneous` with the list's own
-  // native scroll so ordinary scrolling is untouched. Web keeps the header
-  // pointer-drag below (RNGH's web Pan fights a scroll view — see the note
-  // above), so this list-drag is gated to native only.
+  // --- drag to dismiss --------------------------------------------------------
+  // A downward drag on the media strip / grab handle (and, on native, on the
+  // comments list when it's scrolled to the top) pulls `t` back toward 0, which
+  // grows the media and lowers the comments; released past the threshold it
+  // closes back to the feed, otherwise it springs open again. Native uses RNGH
+  // Pan gestures; web drives the same `t` from DOM pointer events (RNGH's web
+  // Pan fights selectable DOM + scroll views — see the list note below).
   const scrollY = useSharedValue(0);
   const listScrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
       scrollY.value = e.contentOffset.y;
     },
   });
+  const bandPan = Gesture.Pan()
+    .onUpdate((e) => {
+      t.value = 1 - Math.min(1, Math.max(0, e.translationY) / DRAG_RANGE);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 130 || e.velocityY > 900) runOnJS(close)();
+      else t.value = withSpring(1, OPEN_SPRING);
+    });
   const listNativeGesture = Gesture.Native();
   const listPan = Gesture.Pan()
     .activeOffsetY(12) // only take over on a clear downward pull
     .failOffsetY(-8) // an upward move is a normal scroll, not a drag
     .onUpdate((e) => {
-      if (progress.value > 0.01) return; // not while the composer / mini media is up
-      if (scrollY.value <= 0 && e.translationY > 0) dragY.value = e.translationY;
+      if (scrollY.value <= 0 && e.translationY > 0) t.value = 1 - Math.min(1, e.translationY / DRAG_RANGE);
     })
     .onEnd((e) => {
-      if (dragY.value <= 0) return;
-      if (e.translationY > 120 || e.velocityY > 900) runOnJS(close)();
-      else dragY.value = withSpring(0, SPRING);
+      if (scrollY.value <= 0 && (e.translationY > 130 || e.velocityY > 900)) runOnJS(close)();
+      else t.value = withSpring(1, OPEN_SPRING);
     });
   const listGesture = Gesture.Simultaneous(listPan, listNativeGesture);
 
-  // Web mouse/pointer drag state (translationY + a running velocity estimate).
+  // Web pointer drag on the media band / handle (translationY + velocity).
   const webDrag = useRef({ active: false, startY: 0, lastY: 0, lastT: 0, vy: 0 });
-  const onHeaderPointerDown = (e: RNPointerEvent) => {
+  const onBandPointerDown = (e: RNPointerEvent) => {
     const y = e.nativeEvent.clientY;
     webDrag.current = { active: true, startY: y, lastY: y, lastT: e.timeStamp, vy: 0 };
     try {
@@ -308,26 +280,23 @@ export function CommentsExperience({ postId }: { postId: string }) {
       // setPointerCapture can fail silently on some targets — drag still works.
     }
   };
-  const onHeaderPointerMove = (e: RNPointerEvent) => {
+  const onBandPointerMove = (e: RNPointerEvent) => {
     const d = webDrag.current;
     if (!d.active) return;
     const y = e.nativeEvent.clientY;
     const dt = e.timeStamp - d.lastT;
-    if (dt > 0) d.vy = ((y - d.lastY) / dt) * 1000; // px per second
+    if (dt > 0) d.vy = ((y - d.lastY) / dt) * 1000;
     d.lastY = y;
     d.lastT = e.timeStamp;
-    dragY.value = Math.max(0, y - d.startY);
+    t.value = 1 - Math.min(1, Math.max(0, y - d.startY) / DRAG_RANGE);
   };
-  const onHeaderPointerUp = (e: RNPointerEvent) => {
+  const onBandPointerUp = (e: RNPointerEvent) => {
     const d = webDrag.current;
     if (!d.active) return;
     d.active = false;
     const translationY = Math.max(0, e.nativeEvent.clientY - d.startY);
-    endDismiss(translationY, d.vy);
-    // A plain tap (no real drag) on the header while the composer is focused
-    // blurs the input (grows the mini media back) — pointer-capture can swallow
-    // the inner Pressable's press on web, so mirror it here.
-    if (translationY < 6 && focused) inputRef.current?.blur();
+    if (translationY > 130 || d.vy > 900) close();
+    else t.value = withSpring(1, OPEN_SPRING);
   };
 
   const send = () => {
@@ -338,13 +307,13 @@ export function CommentsExperience({ postId }: { postId: string }) {
   };
   const react = (emoji: string) => sendComment(emoji, me);
   const reply = (handle: string) => {
-    setText((t) => (t.startsWith(`@${handle} `) ? t : `@${handle} `));
+    setText((tx) => (tx.startsWith(`@${handle} `) ? tx : `@${handle} `));
     inputRef.current?.focus();
   };
 
   const caption = post?.caption;
-  const header = caption ? (
-    <View style={{ flexDirection: "row", gap: 11, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 }}>
+  const listHeader = caption ? (
+    <View style={{ flexDirection: "row", gap: 11, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 }}>
       <Avatar author={author ?? me} size={38} ring="story" />
       <View style={{ flex: 1 }}>
         <Text style={{ color: tc.foreground, fontSize: 15, lineHeight: 20 }}>
@@ -356,175 +325,150 @@ export function CommentsExperience({ postId }: { postId: string }) {
     </View>
   ) : null;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: tc.background }}>
-      <Animated.View style={[{ flex: 1, width: colW, alignSelf: "center" }, sheetStyle]}>
-        {/* Media band — sits above the comments. Tapping it (normal OR mini)
-            opens the full-screen viewer. Shrinks to a mini thumbnail when the
-            composer is focused; tapping the header grows it back. */}
-        {hasMedia ? (
-          <Animated.View style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle, mediaDragStyle]}>
-            <Pressable onPress={() => setFullscreen(true)} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="View media full screen">
-              <Animated.View style={mediaStyle}>
-                {post ? <Media item={post} muted={muted} onToggleMute={() => setMuted((m) => !m)} showMute={isVideo && !focused} /> : null}
-                {post?.kind === "post" && post.imageUrl && !isVideo && providedRatio == null ? (
-                  <Image
-                    source={{ uri: post.imageUrl }}
-                    style={{ width: 1, height: 1, opacity: 0 }}
-                    onLoad={(e) => e.source.height && setMeasuredRatio(e.source.width / e.source.height)}
-                  />
-                ) : null}
+  // --- the media band (pinned top, draggable) ---------------------------------
+  const bandInner = (
+    <>
+      <Animated.View style={mediaStyle}>
+        <Pressable onPress={() => setFullscreen(true)} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="View media full screen">
+          {post ? <Media item={post} muted={muted} onToggleMute={() => setMuted((m) => !m)} showMute={isVideo} /> : null}
+          {post?.kind === "post" && post.imageUrl && !isVideo && providedRatio == null ? (
+            <Image
+              source={{ uri: post.imageUrl }}
+              style={{ width: 1, height: 1, opacity: 0 }}
+              onLoad={(e) => e.source.height && setMeasuredRatio(e.source.width / e.source.height)}
+            />
+          ) : null}
+        </Pressable>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center" }, handleStyle]}>
+        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "66" }} />
+      </Animated.View>
+    </>
+  );
 
-                {/* Poster avatar + handle over the video, fades as it collapses. */}
-                {isVideo && author ? (
-                  <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 14, top: insets.top + 50, flexDirection: "row", alignItems: "center", gap: 9 }, overlayStyle]}>
-                    <Avatar author={author} size={38} ring="story" />
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                      <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14, textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 4 }}>{author.handle}</Text>
-                      {author.verified ? <VerifiedBadge size={13} /> : null}
-                    </View>
-                  </Animated.View>
-                ) : null}
-              </Animated.View>
-            </Pressable>
-          </Animated.View>
-        ) : null}
+  // --- the comments list ------------------------------------------------------
+  const list = (
+    <Animated.FlatList
+      data={comments}
+      keyExtractor={(c: Comment) => c.id}
+      renderItem={({ item: c }: { item: Comment }) => <CommentItem c={c} tc={tc} onReply={reply} />}
+      ListHeaderComponent={listHeader}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingTop: 6, paddingBottom: 12 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      onScroll={listScrollHandler}
+      scrollEventThrottle={16}
+      style={{ flex: 1 }}
+      ListEmptyComponent={
+        <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
+          <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
+        </View>
+      }
+    />
+  );
 
-        {/* Comments sheet — always open, fills the space below the media. */}
+  // --- the sticky composer (emoji row + input) --------------------------------
+  const composer = (
+    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border, backgroundColor: tc.background, paddingBottom: insets.bottom + 6 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8 }}>
+        {REACTIONS.map((e) => (
+          <Pressable key={e} hitSlop={6} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`React ${e}`}>
+            <Text style={{ fontSize: 26 }}>{e}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingBottom: 6 }}>
+        <Avatar author={me} size={34} />
         <View
           style={{
             flex: 1,
-            backgroundColor: tc.background,
-            borderTopLeftRadius: hasMedia ? 20 : 0,
-            borderTopRightRadius: hasMedia ? 20 : 0,
-            marginTop: hasMedia ? -14 : 0,
-            overflow: "hidden",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            backgroundColor: tc.foreground + "0d",
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: tc.border,
+            borderRadius: 24,
+            paddingLeft: 16,
+            paddingRight: 6,
+            minHeight: 46,
           }}
         >
-          {/* COMPOSER PLACEMENT — item 3.
-              Matt: "move the comment input/send box ... to the top of the media
-              so it's obvious it's there." Interpreted here as: pin the composer at
-              the TOP of the comments sheet, directly beneath the media band and
-              ABOVE the grab handle / "Comments" title and the list — so it's the
-              first thing visible when comments open. If Matt actually meant it
-              overlaid on the media itself, or somewhere else, relocate this single
-              block. The input-pill styling is unchanged; only the container's
-              vertical padding was adjusted now that it sits at the top rather than
-              above the home indicator. Focusing it still shrinks the media to the
-              mini thumbnail (onFocus -> openComposer) and blur grows it back.
-              When the post has NO media the sheet is flush to the top of the
-              screen, so the composer takes the top safe-area inset plus clearance
-              for the absolutely-positioned back button (top: insets.top+6, 36px). */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: hasMedia ? 10 : insets.top + 52, paddingBottom: 8 }}>
-            <Avatar author={me} size={34} />
-            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: tc.foreground + "0d", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.border, borderRadius: 24, paddingLeft: 16, paddingRight: 12, minHeight: 46 }}>
-              <TextInput
-                ref={inputRef}
-                style={{ flex: 1, color: tc.foreground, fontSize: 14, paddingVertical: Platform.OS === "web" ? 0 : 8 }}
-                placeholder={`Add a comment for ${author?.handle ?? "this post"}`}
-                placeholderTextColor={tc.muted}
-                value={text}
-                onChangeText={setText}
-                onFocus={openComposer}
-                onBlur={closeComposer}
-                onSubmitEditing={send}
-                returnKeyType="send"
-                keyboardAppearance={scheme}
-              />
-              {text.trim() ? (
-                <Pressable hitSlop={6} onPress={send} accessibilityRole="button" accessibilityLabel="Post comment">
-                  <Text style={{ color: colors.brand.bright, fontWeight: "700", fontSize: 14 }}>Post</Text>
-                </Pressable>
-              ) : null}
+          <TextInput
+            ref={inputRef}
+            style={{ flex: 1, color: tc.foreground, fontSize: 14, paddingVertical: Platform.OS === "web" ? 0 : 8 }}
+            placeholder={`Add a comment for ${author?.handle ?? "this post"}`}
+            placeholderTextColor={tc.muted}
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={send}
+            returnKeyType="send"
+            keyboardAppearance={scheme}
+          />
+          {text.trim() ? (
+            <Pressable
+              hitSlop={6}
+              onPress={send}
+              accessibilityRole="button"
+              accessibilityLabel="Post comment"
+              style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}
+            >
+              <AppIcon name="chevronUp" size={20} color={colors.brand.deep} />
+            </Pressable>
+          ) : (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 8 }}>
+              <AppIcon name="image" size={20} color={tc.muted} />
+              <AppIcon name="gift" size={20} color={tc.muted} />
             </View>
-          </View>
-
-          {/* Grab handle + "Comments" title — also the drag-to-dismiss target
-              (item 2). A plain tap on it (when the composer is focused) blurs the
-              input and grows the mini media back. On web the drag is driven by
-              DOM pointer events so a mouse works; native keeps the Gesture.Pan. */}
-          {(() => {
-            const grab = (
-              <Pressable
-                onPress={focused ? () => inputRef.current?.blur() : undefined}
-                style={{ alignSelf: "stretch", alignItems: "center" }}
-              >
-                {hasMedia ? <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: tc.muted + "55", marginBottom: 8 }} /> : null}
-                <Text style={{ color: tc.foreground, fontWeight: "700", fontSize: 16 }}>Comments</Text>
-              </Pressable>
-            );
-            return isWeb ? (
-              <View
-                onPointerDown={onHeaderPointerDown}
-                onPointerMove={onHeaderPointerMove}
-                onPointerUp={onHeaderPointerUp}
-                onPointerCancel={onHeaderPointerUp}
-                // userSelect:none stops the mouse selecting the label mid-drag;
-                // cursor hints that the header is grabbable. (cast: RN's
-                // CursorValue type doesn't include "grab", but web honours it.)
-                style={[{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }, { userSelect: "none", cursor: "grab" } as object]}
-              >
-                {grab}
-              </View>
-            ) : (
-              <GestureDetector gesture={dismissGesture}>
-                <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 8 }}>{grab}</View>
-              </GestureDetector>
-            );
-          })()}
-          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tc.border }} />
-
-          {(() => {
-            const list = (
-              <Animated.FlatList
-                data={comments}
-                keyExtractor={(c: Comment) => c.id}
-                renderItem={({ item: c }: { item: Comment }) => <CommentItem c={c} tc={tc} onReply={reply} />}
-                ListHeaderComponent={header}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
-                keyboardShouldPersistTaps="handled"
-                onScroll={listScrollHandler}
-                scrollEventThrottle={16}
-                style={{ flex: 1 }}
-                ListEmptyComponent={
-                  <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
-                    <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
-                  </View>
-                }
-              />
-            );
-            // Native: the list is draggable (pull down to dismiss). Web keeps the
-            // plain list + header pointer-drag.
-            return isWeb ? list : <GestureDetector gesture={listGesture}>{list}</GestureDetector>;
-          })()}
-
-          {/* Pinned emoji reaction row — now the bottom-most pinned element, so
-              it carries the home-indicator inset the composer used to hold. */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 8, paddingBottom: insets.bottom + 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.border }}>
-            {REACTIONS.map((e) => (
-              <Pressable key={e} hitSlop={6} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`React ${e}`}>
-                <Text style={{ fontSize: 27 }}>{e}</Text>
-              </Pressable>
-            ))}
-          </View>
+          )}
         </View>
+      </View>
+    </View>
+  );
 
-        {/* Top bar — back + share over the media, always reachable. */}
+  return (
+    <View style={{ flex: 1, backgroundColor: tc.background }}>
+      <View style={{ flex: 1, width: colW, alignSelf: "center" }}>
+        {/* Media band — pinned at the top, compacts on open, drag down to dismiss. */}
+        {hasMedia ? (
+          isWeb ? (
+            <Animated.View
+              style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle, { cursor: "grab" } as object]}
+              onPointerDown={onBandPointerDown}
+              onPointerMove={onBandPointerMove}
+              onPointerUp={onBandPointerUp}
+              onPointerCancel={onBandPointerUp}
+            >
+              {bandInner}
+            </Animated.View>
+          ) : (
+            <GestureDetector gesture={bandPan}>
+              <Animated.View style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle]}>{bandInner}</Animated.View>
+            </GestureDetector>
+          )
+        ) : null}
+
+        {/* Comments + sticky composer. The KeyboardAvoidingView lifts the composer
+            above the native keyboard (media stays pinned, list stays scrollable). */}
+        <Animated.View style={[{ flex: 1 }, sheetStyle]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            keyboardVerticalOffset={0}
+          >
+            {isWeb ? list : <GestureDetector gesture={listGesture}>{list}</GestureDetector>}
+            {composer}
+          </KeyboardAvoidingView>
+        </Animated.View>
+
+        {/* Top bar — back + share over the media strip, always reachable. */}
         {hasMedia ? (
           <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6, left: 0, right: 0, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 10 }}>
-            <GlassOverlayButton
-              size={36}
-              onPress={close}
-              accessibilityLabel="Back"
-            >
+            <GlassOverlayButton size={36} onPress={close} accessibilityLabel="Back">
               <AppIcon name="back" size={22} color="#fff" />
             </GlassOverlayButton>
-            <GlassOverlayButton
-              size={36}
-              onPress={() => setShareOpen(true)}
-              accessibilityLabel="Share this post"
-            >
+            <GlassOverlayButton size={36} onPress={() => setShareOpen(true)} accessibilityLabel="Share this post">
               <AppIcon name="send" size={19} color="#fff" />
             </GlassOverlayButton>
           </View>
@@ -541,10 +485,9 @@ export function CommentsExperience({ postId }: { postId: string }) {
             </Pressable>
           </View>
         )}
-      </Animated.View>
+      </View>
 
-      {/* Full-screen media viewer (item 1) — opened by tapping the media in
-          either its normal or mini state; dismiss returns here. */}
+      {/* Full-screen media viewer — opened by tapping the media strip. */}
       <FullScreenMedia visible={fullscreen} onClose={() => setFullscreen(false)} item={post} />
 
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} link={shareLink} title={caption ?? "A post on Kingdom Seed"} />

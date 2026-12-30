@@ -19,7 +19,7 @@ import { useUnreadCount } from "@/features/activity/useUnread";
 import { useUnreadDMs } from "@/features/messages/useMessages";
 import { useAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
+import { RAIL_BREAKPOINT, WIDE_BREAKPOINT } from "@/components/ResponsiveTabBar";
 import type { FeedItem } from "@/features/feed/types";
 
 // Instagram-style fixed feed column: media is capped to this width and centred
@@ -97,7 +97,11 @@ export default function Home() {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const wide = width >= WIDE_BREAKPOINT;
+  // Two bands above phones: `rail` (≥ RAIL_BREAKPOINT) swaps the phone layout
+  // for the rail + a centred feed column; `showSuggestions` (≥ WIDE_BREAKPOINT)
+  // additionally brings in the 320pt suggestions sidebar (only wide enough then).
+  const rail = width >= RAIL_BREAKPOINT;
+  const showSuggestions = width >= WIDE_BREAKPOINT;
   const [mode, setMode] = useState<FeedMode>("foryou");
 
   const forYou = useFeed();
@@ -153,19 +157,34 @@ export default function Home() {
     </>
   );
 
-  // Wide web: Instagram-style centered feed with a right suggestions column.
-  if (wide) {
+  // Rail band and up: Instagram-style centred feed. The suggestions column only
+  // joins once there's room for it (showSuggestions); on an unfolded foldable /
+  // small tablet it's a single centred feed column next to the rail.
+  if (rail) {
     return (
       <View className="flex-1 bg-background items-center" style={{ paddingTop: insets.top }}>
-        <View style={{ flex: 1, flexDirection: "row", width: "100%", maxWidth: 935, gap: 32, paddingHorizontal: 20 }}>
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            width: "100%",
+            // With the sidebar: the full 935 three-up layout. Without it: just
+            // the feed column (+40 for the gutters) so it sits centred, not stretched.
+            maxWidth: showSuggestions ? 935 : FEED_MAX + 40,
+            gap: showSuggestions ? 32 : 0,
+            paddingHorizontal: 20,
+          }}
+        >
           <View style={{ flex: 1, maxWidth: FEED_MAX, minWidth: 0 }}>
             <FeedModeTabs mode={mode} onChange={setMode} />
             <FinishPayoutsBanner />
             {feed}
           </View>
-          <View style={{ width: 320 }}>
-            <SuggestionsColumn />
-          </View>
+          {showSuggestions ? (
+            <View style={{ width: 320 }}>
+              <SuggestionsColumn />
+            </View>
+          ) : null}
         </View>
       </View>
     );

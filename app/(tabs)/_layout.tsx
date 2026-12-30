@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { View, useWindowDimensions } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
-import { ResponsiveTabBar, WIDE_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
+import { ResponsiveTabBar, RAIL_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
 import { UploadIndicator } from "@/features/create/UploadIndicator";
 import { SaveToast } from "@/features/collections/SaveToastOverlay";
 
@@ -12,7 +12,9 @@ import { SaveToast } from "@/features/collections/SaveToastOverlay";
  */
 export default function TabsLayout() {
   const { width } = useWindowDimensions();
-  const wide = width >= WIDE_BREAKPOINT;
+  // Pad the scene by the rail whenever the rail nav is showing (foldable band
+  // and up), so it matches ResponsiveTabBar.
+  const wide = width >= RAIL_BREAKPOINT;
   return (
     <View style={{ flex: 1 }}>
     <Tabs

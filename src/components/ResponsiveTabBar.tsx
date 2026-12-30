@@ -1,11 +1,14 @@
 /**
- * Responsive navigation (custom tab bar).
- * - Narrow (phones / small web): a floating "liquid glass" **pill** at the
+ * Responsive navigation (custom tab bar). Three bands, by window width:
+ * - Phones (< RAIL_BREAKPOINT): a floating "liquid glass" **pill** at the
  *   bottom — a translucent elio tint over a blurred, refracted backdrop so the
  *   feed warps underneath it as it scrolls (iOS dock feel).
- * - Wide (desktop web ≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
- *   labels), Instagram-web style. The tab screens pad their content by
- *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
+ * - Unfolded foldables / small tablets (≥ RAIL_BREAKPOINT) and desktop
+ *   (≥ WIDE_BREAKPOINT): a vertical **left rail** (icons + labels),
+ *   Instagram-web style. The tab screens pad their content by RAIL_WIDTH on the
+ *   left (see (tabs)/_layout.tsx) so nothing sits under it. The difference
+ *   between those two bands is the feed only (the suggestions column appears at
+ *   WIDE_BREAKPOINT — see (tabs)/index.tsx); the rail itself is identical.
  * Both honour the active route (brand orange) and the light/dark theme.
  */
 import { useState } from "react";
@@ -20,7 +23,15 @@ import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
 import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 
-export const WIDE_BREAKPOINT = 1000;
+// Show the suggestions column only this wide — rail (240) + 20 gutter + feed
+// (470) + 32 gap + suggestions (320) + 20 gutter ≈ 1102, so below this there
+// isn't room for the sidebar.
+export const WIDE_BREAKPOINT = 1100;
+// Switch from the floating pill to the left rail at this width. An unfolded
+// iPhone Duo / small tablet in portrait (~744–834pt) lands in this band and
+// gets the rail + a single centred feed column instead of a stranded phone
+// layout. Real phones in portrait are well below this, so they are unaffected.
+export const RAIL_BREAKPOINT = 820;
 export const RAIL_WIDTH = 240;
 
 /** Brand orange for the active tab (the palette's designated active-tab colour). */
@@ -50,7 +61,9 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const tc = useThemeColors();
   const { scheme } = useThemeMode();
   const dark = scheme === "dark";
-  const wide = width >= WIDE_BREAKPOINT;
+  // The rail shows across both wide bands (foldable + desktop); only the feed's
+  // suggestions column is gated higher (WIDE_BREAKPOINT), in (tabs)/index.tsx.
+  const wide = width >= RAIL_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
   // Carry the real profile photo so the nav shows the user's avatar (sidebar +
