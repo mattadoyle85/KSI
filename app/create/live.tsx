@@ -235,6 +235,7 @@ export default function GoLive() {
                 onChangeText={setTitle}
                 returnKeyType="done"
                 onSubmitEditing={startCountdown}
+                keyboardAppearance="dark"
               />
             </View>
 

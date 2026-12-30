@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useAuth } from "@/lib/auth";
@@ -15,6 +15,7 @@ type Me = { id: string; name?: string; bio?: string; avatarUrl?: string };
 
 export default function EditProfile() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { user, patchUser, refreshUser } = useAuth();
   // Prefill from the known user so the form is never blank, even with no backend.
@@ -118,6 +119,7 @@ export default function EditProfile() {
               placeholderTextColor={tc.muted}
               value={name}
               onChangeText={setName}
+              keyboardAppearance={scheme}
             />
           </View>
 
@@ -133,6 +135,7 @@ export default function EditProfile() {
               placeholderTextColor={tc.muted}
               value={bio}
               onChangeText={setBio}
+              keyboardAppearance={scheme}
             />
             <Text className="text-right text-xs text-muted">{bio.length}/160</Text>
           </View>

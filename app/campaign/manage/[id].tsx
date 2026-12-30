@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { api, ApiError } from "@/lib/api";
 import { env } from "@/lib/env";
 
@@ -41,6 +41,7 @@ function Label({ children }: { children: string }) {
 
 export default function ManageCampaign() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const campaignId = id ?? "";
@@ -186,6 +187,7 @@ export default function ManageCampaign() {
               placeholderTextColor={tc.muted}
               value={title}
               onChangeText={setTitle}
+              keyboardAppearance={scheme}
             />
           </View>
 
@@ -201,6 +203,7 @@ export default function ManageCampaign() {
               placeholderTextColor={tc.muted}
               value={story}
               onChangeText={setStory}
+              keyboardAppearance={scheme}
             />
           </View>
 
@@ -217,6 +220,7 @@ export default function ManageCampaign() {
                 placeholderTextColor={tc.muted}
                 value={goal}
                 onChangeText={setGoal}
+                keyboardAppearance={scheme}
               />
             </View>
           </View>
@@ -239,6 +243,7 @@ export default function ManageCampaign() {
               placeholderTextColor={tc.muted}
               value={endDate}
               onChangeText={setEndDate}
+              keyboardAppearance={scheme}
             />
             <Pressable
               className="flex-row items-center gap-2.5 mt-1"

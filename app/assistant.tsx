@@ -34,7 +34,7 @@ import Animated, {
 import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { env } from "@/lib/env";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
@@ -327,6 +327,7 @@ export default function Assistant() {
 
 function DemoAssistant() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [typing, setTyping] = useState(false);
@@ -411,6 +412,7 @@ function DemoAssistant() {
             onChangeText={setDraft}
             placeholder="Ask about giving, or share what's on your heart…"
             placeholderTextColor={tc.muted}
+            keyboardAppearance={scheme}
             style={{ color: tc.foreground, fontSize: 15, maxHeight: 100 }}
             multiline
             onSubmitEditing={() => send(draft)}

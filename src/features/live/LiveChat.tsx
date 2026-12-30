@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, FlatList } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
+import { useThemeMode } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { EmojiPicker } from "@/features/emoji/EmojiPicker";
 import type { ChatMessage } from "./types";
@@ -34,6 +35,7 @@ export function LiveChat({
   messages: ChatMessage[];
   onSend: (text: string) => void;
 }) {
+  const { scheme } = useThemeMode();
   const [text, setText] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -81,6 +83,7 @@ export function LiveChat({
             onChangeText={setText}
             onSubmitEditing={submit}
             returnKeyType="send"
+            keyboardAppearance={scheme}
           />
           <Pressable hitSlop={6} onPress={submit} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send">
             <AppIcon

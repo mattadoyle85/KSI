@@ -62,6 +62,7 @@ export default function Login() {
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}
+            keyboardAppearance="dark"
           />
           <TextInput
             style={inputStyle}
@@ -70,6 +71,7 @@ export default function Login() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            keyboardAppearance="dark"
           />
           <AuthButton variant="primary" label="Sign in" busy={busy} onPress={onSubmit} />
           {msg ? (

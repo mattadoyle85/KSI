@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { useAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { COMMON_COUNTRIES, searchCountries, type Country } from "@/features/organisations/countries";
@@ -61,10 +61,11 @@ function Field({ label, placeholder, value, onChange, helper, error, keyboardTyp
   keyboardType?: "email-address" | "phone-pad" | "url" | "default";
 }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   return (
     <View>
       <Label>{label}</Label>
-      <TextInput aria-label={label} className={`${inputClass} ${borderClass(error)} h-14`} placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} keyboardType={keyboardType} autoCapitalize={keyboardType === "email-address" || keyboardType === "url" ? "none" : "sentences"} />
+      <TextInput aria-label={label} className={`${inputClass} ${borderClass(error)} h-14`} placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} keyboardType={keyboardType} autoCapitalize={keyboardType === "email-address" || keyboardType === "url" ? "none" : "sentences"} keyboardAppearance={scheme} />
       <FieldError>{error}</FieldError>
       {helper ? <Helper>{helper}</Helper> : null}
     </View>
@@ -73,10 +74,11 @@ function Field({ label, placeholder, value, onChange, helper, error, keyboardTyp
 
 function TextArea({ label, placeholder, value, onChange, helper, error }: { label: string; placeholder: string; value: string; onChange: (v: string) => void; helper?: string; error?: string }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   return (
     <View>
       <Label>{label}</Label>
-      <TextInput aria-label={label} className={`${inputClass} ${borderClass(error)} py-3 min-h-[96px]`} style={{ textAlignVertical: "top" }} multiline placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} />
+      <TextInput aria-label={label} className={`${inputClass} ${borderClass(error)} py-3 min-h-[96px]`} style={{ textAlignVertical: "top" }} multiline placeholder={placeholder} placeholderTextColor={tc.muted} value={value} onChangeText={onChange} keyboardAppearance={scheme} />
       <FieldError>{error}</FieldError>
       {helper ? <Helper>{helper}</Helper> : null}
     </View>

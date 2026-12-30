@@ -11,13 +11,14 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { useAuth } from "@/lib/auth";
 import { useInbox } from "@/features/messages/useMessages";
 import type { Conversation } from "@/features/messages/sample";
 
 export default function Inbox() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const handle = (user?.name ?? "you").toLowerCase().replace(/\s+/g, "");
@@ -77,6 +78,7 @@ export default function Inbox() {
             placeholder="Search"
             placeholderTextColor={tc.muted}
             style={{ flex: 1, color: tc.foreground, fontSize: 15 }}
+            keyboardAppearance={scheme}
           />
         </View>
       </View>

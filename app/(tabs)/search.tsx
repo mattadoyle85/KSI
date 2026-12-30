@@ -10,7 +10,7 @@ import { EmptyState, SignInPrompt } from "@/components/EmptyState";
 import type { LoadError } from "@/lib/api";
 import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { colorFromId, compact, money } from "@/lib/format";
 import { sampleTiles, sampleCharities } from "@/features/discover/sample";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
@@ -227,6 +227,7 @@ function SearchResults({ query }: { query: string }) {
 
 export default function Search() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   // An optional ?seg=Campaigns deep-link (e.g. from Activity → "Find a cause")
   // opens straight to that segment instead of the default Posts tab.
@@ -250,6 +251,7 @@ export default function Search() {
           placeholderTextColor={tc.muted}
           value={q}
           onChangeText={setQ}
+          keyboardAppearance={scheme}
         />
       </View>
 

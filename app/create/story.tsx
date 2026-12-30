@@ -214,6 +214,7 @@ export default function CreateStory() {
                     onBlur={() => setEditing(false)}
                     placeholder={media ? "Add a caption…" : "Type something…"}
                     placeholderTextColor={media ? "rgba(255,255,255,0.7)" : textColor + "99"}
+                    keyboardAppearance="dark"
                     multiline
                     style={{
                       color: textColor,

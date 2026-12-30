@@ -66,6 +66,7 @@ export default function Register() {
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}
+            keyboardAppearance="dark"
           />
           <TextInput
             style={inputStyle}
@@ -74,6 +75,7 @@ export default function Register() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            keyboardAppearance="dark"
           />
           <AuthButton variant="primary" label="Create account" busy={busy} onPress={onSubmit} />
           {msg ? (

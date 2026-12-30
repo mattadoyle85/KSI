@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { PRESET_AMOUNTS } from "@/features/give/sampleCampaigns";
@@ -18,6 +18,7 @@ import { confirmDonation } from "@/features/give/payments";
 
 export default function GiveSheet() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const { campaign, stream } = useLocalSearchParams<{ campaign: string; stream?: string }>();
   const campaignId = campaign ?? "camp";
   const insets = useSafeAreaInsets();
@@ -202,6 +203,7 @@ export default function GiveSheet() {
               value={customText}
               onChangeText={setCustomText}
               autoFocus
+              keyboardAppearance={scheme}
             />
           </View>
         ) : null}
@@ -217,6 +219,7 @@ export default function GiveSheet() {
             placeholderTextColor={tc.muted}
             value={message}
             onChangeText={setMessage}
+            keyboardAppearance={scheme}
           />
           <Text className="text-right text-xs text-muted">{message.length}/200</Text>
         </View>
@@ -290,6 +293,7 @@ export default function GiveSheet() {
               placeholderTextColor={tc.muted}
               value={email}
               onChangeText={setEmail}
+              keyboardAppearance={scheme}
             />
           </View>
         </View>

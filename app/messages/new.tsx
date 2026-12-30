@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { env } from "@/lib/env";
 import { CONVERSATIONS } from "@/features/messages/sample";
 import { useUserSearch, startConversation } from "@/features/messages/useMessages";
@@ -27,6 +27,7 @@ const SUGGESTED: Author[] = [
 
 export default function NewMessage() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
 
@@ -71,7 +72,7 @@ export default function NewMessage() {
       <View className="px-4 pt-2 pb-1">
         <View className="flex-row items-center gap-2 rounded-xl px-3 h-10" style={{ backgroundColor: tc.foreground + "12" }}>
           <AppIcon name="search" size={16} color={tc.muted} />
-          <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={tc.muted} style={{ flex: 1, color: tc.foreground, fontSize: 15 }} autoFocus />
+          <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={tc.muted} style={{ flex: 1, color: tc.foreground, fontSize: 15 }} autoFocus keyboardAppearance={scheme} />
         </View>
       </View>
 
