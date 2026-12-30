@@ -11,7 +11,6 @@
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useColorScheme } from "nativewind";
 import { AppIcon } from "@/components/AppIcon";
 import { Avatar } from "@/components/Avatar";
 import { CreateSheet } from "@/components/CreateSheet";
@@ -19,7 +18,7 @@ import { NavGlass } from "@/components/NavGlass";
 import type { IconName } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 
 export const WIDE_BREAKPOINT = 1000;
 export const RAIL_WIDTH = 240;
@@ -49,8 +48,8 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tc = useThemeColors();
-  const { colorScheme } = useColorScheme();
-  const dark = colorScheme === "dark";
+  const { scheme } = useThemeMode();
+  const dark = scheme === "dark";
   const wide = width >= WIDE_BREAKPOINT;
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();

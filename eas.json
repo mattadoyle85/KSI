@@ -21,7 +21,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://ksi-server.onrender.com",
-        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws"
+        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_51TVEcrPZh9wpl0luFJPSJxT3TJCixNldJoVtRkR67q5gMQYBX0GH3xJXM7hAW6AFiMHbe3P9k1pPJi2jpECbDW1m00rvaFSIFS"
       }
     },
     "production": {
@@ -29,7 +30,8 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://ksi-server.onrender.com",
-        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws"
+        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_51TVEcrPZh9wpl0luFJPSJxT3TJCixNldJoVtRkR67q5gMQYBX0GH3xJXM7hAW6AFiMHbe3P9k1pPJi2jpECbDW1m00rvaFSIFS"
       }
     }
   },

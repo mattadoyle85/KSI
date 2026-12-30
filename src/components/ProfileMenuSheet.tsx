@@ -33,7 +33,9 @@ export function ProfileMenuSheet({
 }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Centre + cap the sheet on wide screens (tablet / iPhone Duo); 0 inset on phones.
+  const hInset = Math.max(0, (width - 560) / 2);
   const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const y = useSharedValue(height);
@@ -86,7 +88,7 @@ export function ProfileMenuSheet({
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 6, paddingTop: 6 },
+          { position: "absolute", left: hInset, right: hInset, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 6, paddingTop: 6 },
           sheetStyle,
         ]}
       >
@@ -105,20 +107,22 @@ export function ProfileMenuSheet({
               accessibilityRole="button"
               accessibilityLabel={r.label}
               android_ripple={{ color: tc.muted + "22" }}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 18,
                 paddingHorizontal: 22,
                 height: 58,
                 borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
                 borderTopColor: tc.foreground + "12",
-                backgroundColor: pressed ? tc.muted + "14" : "transparent",
-              })}
+              }}
             >
-              <AppIcon name={r.icon} size={24} color={tc.foreground} />
-              <Text style={{ flex: 1, color: tc.foreground, fontSize: 17, fontWeight: "500" }}>{r.label}</Text>
-              <AppIcon name="chevron" size={18} color={tc.muted} />
+              <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
+                <AppIcon name={r.icon} size={24} color={tc.foreground} />
+              </View>
+              <Text style={{ flex: 1, color: tc.foreground, fontSize: 17, fontWeight: "500", marginLeft: 18 }}>{r.label}</Text>
+              <View style={{ width: 18, height: 18, alignItems: "center", justifyContent: "center", marginLeft: 18 }}>
+                <AppIcon name="chevron" size={18} color={tc.muted} />
+              </View>
             </Pressable>
           ))}
         </View>
@@ -129,10 +133,12 @@ export function ProfileMenuSheet({
           onPress={() => closeThen(onSignOut)}
           accessibilityRole="button"
           accessibilityLabel="Sign out"
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 22, height: 58, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12", backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
+          style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 22, height: 58, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12" }}
         >
-          <AppIcon name="logout" size={24} color={tc.danger} />
-          <Text style={{ color: tc.danger, fontSize: 17, fontWeight: "600" }}>Sign out</Text>
+          <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
+            <AppIcon name="logout" size={24} color={tc.danger} />
+          </View>
+          <Text style={{ color: tc.danger, fontSize: 17, fontWeight: "600", marginLeft: 18 }}>Sign out</Text>
         </Pressable>
       </Animated.View>
     </Modal>

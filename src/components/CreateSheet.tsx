@@ -37,7 +37,10 @@ const SHEET_SPRING = { damping: 30, stiffness: 300, mass: 0.8 } as const;
 export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Cap + centre the sheet on wide screens (tablet / iPhone Duo) so the options
+  // don't strand against one edge of an over-wide panel.
+  const hInset = Math.max(10, (width - 520) / 2);
   const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const y = useSharedValue(height);
@@ -82,7 +85,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 10, right: 10, bottom: insets.bottom + 10, backgroundColor: "transparent", borderRadius: 24, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: 8, paddingTop: 8 },
+          { position: "absolute", left: hInset, right: hInset, bottom: insets.bottom + 10, backgroundColor: "transparent", borderRadius: 24, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
@@ -103,19 +106,19 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
             <Pressable
               key={o.key}
               onPress={() => pick(o.href)}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 18,
                 paddingHorizontal: 24,
                 paddingVertical: 16,
                 borderTopWidth: i > 0 ? StyleSheet.hairlineWidth : 0,
                 borderTopColor: tc.foreground + "12",
-                backgroundColor: pressed ? tc.foreground + "0d" : "transparent",
-              })}
+              }}
             >
-              <AppIcon name={o.icon} size={26} color={tc.foreground} />
-              <Text style={{ color: tc.foreground, fontSize: 17 }}>{o.label}</Text>
+              <View style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center" }}>
+                <AppIcon name={o.icon} size={26} color={tc.foreground} />
+              </View>
+              <Text style={{ color: tc.foreground, fontSize: 17, marginLeft: 18 }}>{o.label}</Text>
             </Pressable>
           ))}
         </View>

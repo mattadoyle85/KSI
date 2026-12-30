@@ -86,13 +86,12 @@ export function SaveToast() {
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Add to collection"
-            style={({ pressed }) => ({
+            style={{
               borderRadius: 999,
               paddingHorizontal: 12,
               paddingVertical: 6,
               marginLeft: 2,
-              backgroundColor: pressed ? colors.brand.bright + "22" : "transparent",
-            })}
+            }}
           >
             <Text style={{ color: colors.brand.bright, fontWeight: "800", fontSize: 13 }}>Add to collection</Text>
           </Pressable>

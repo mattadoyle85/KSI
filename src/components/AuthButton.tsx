@@ -112,9 +112,9 @@ export function AuthButton({
       accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.base,
-        { backgroundColor: fill, borderColor, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
+        { backgroundColor: fill, borderColor, opacity: disabled ? 0.5 : 1 },
         webGlass,
         style,
       ]}

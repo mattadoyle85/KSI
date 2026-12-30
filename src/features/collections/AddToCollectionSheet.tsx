@@ -81,14 +81,13 @@ function Row({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      style={({ pressed }) => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 14,
         paddingHorizontal: 20,
         paddingVertical: 10,
-        backgroundColor: pressed ? tc.muted + "14" : "transparent",
-      })}
+      }}
     >
       <View style={{ width: 52, height: 52, borderRadius: 10, overflow: "hidden", backgroundColor: tc.foreground + "12", alignItems: "center", justifyContent: "center" }}>
         {icon ? (

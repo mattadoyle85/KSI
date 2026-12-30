@@ -46,7 +46,9 @@ const LIVE_ACTIONS = ACTIONS.filter((a) => a.key === "copy" || a.key === "extern
 export function ShareSheet({ visible, onClose, link, title }: { visible: boolean; onClose: () => void; link: string; title?: string }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Centre + cap the sheet on wide screens (tablet / iPhone Duo); 0 inset on phones.
+  const hInset = Math.max(0, (width - 560) / 2);
   const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const [query, setQuery] = useState("");
@@ -115,7 +117,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "82%", backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 8, paddingTop: 8 },
+          { position: "absolute", left: hInset, right: hInset, bottom: 0, maxHeight: "82%", backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 8, paddingTop: 8 },
           sheetStyle,
         ]}
       >
