@@ -33,7 +33,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: APP_SLUG,
   version: "2.0.0",
   scheme: APP_SCHEME,
-  orientation: "portrait",
+  // "default" = no global lock; iOS phone vs large-window orientations are set in ios.infoPlist below.
+  orientation: "default",
   userInterfaceStyle: "dark",
   icon: "./assets/icon.png",
   runtimeVersion: { policy: "appVersion" },
@@ -51,7 +52,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // window size instead of the letterboxed iPhone "compatibility mode" on
     // iPad and the unfolded iPhone Duo (foldable). Combined with
     // requireFullScreen:false this makes the app resizable to fill the real
-    // window. Layout stays portrait (see `orientation` above); the UI is
+    // window. Phones stay portrait (see infoPlist below); the UI is
     // responsive via useWindowDimensions, so the extra width is used, not scaled.
     supportsTablet: true,
     // UIRequiresFullScreen=false: opt in to being resizable (Split View / Slide
@@ -62,6 +63,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     usesAppleSignIn: true,
     associatedDomains: [`applinks:${DEEP_LINK_HOST}`],
     infoPlist: {
+      // Phones stay portrait; large windows (iPad / unfolded foldable) may
+      // rotate. A top-level `orientation: "portrait"` would pin
+      // both idioms to portrait, which keeps iOS from using the full window.
+      UISupportedInterfaceOrientations: ["UIInterfaceOrientationPortrait"],
+      "UISupportedInterfaceOrientations~ipad": [
+        "UIInterfaceOrientationPortrait",
+        "UIInterfaceOrientationPortraitUpsideDown",
+        "UIInterfaceOrientationLandscapeLeft",
+        "UIInterfaceOrientationLandscapeRight",
+      ],
       ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription:
         "This app uses the camera for stories, posts and going live.",
