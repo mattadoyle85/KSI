@@ -39,8 +39,9 @@ import { colors } from "@/theme/colors";
 import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
-import { type PickedMedia } from "@/features/create/upload";
+import { pickMediaMulti, type PickedMedia } from "@/features/create/upload";
 import { startUpload } from "@/features/create/uploadQueue";
+import { useLatestPhoto } from "@/features/create/useLatestPhoto";
 import { MediaGrid } from "@/features/create/MediaGrid";
 import { CreateModeSwitcher } from "@/features/create/CreateModeSwitcher";
 import { PeoplePicker, type TaggedUser } from "@/features/create/PeoplePicker";
@@ -128,6 +129,24 @@ export default function CreatePost() {
   const hasMedia = media.length > 0;
   const canPost = hasMedia || caption.trim().length > 0;
   const previewH = Math.min(width, 440);
+  // Instagram-style: while the composer is empty, preview the latest gallery
+  // photo in the frame instead of a blank placeholder (native only, fails soft).
+  const latestPhoto = useLatestPhoto(step === "pick" && !hasMedia);
+
+  // Tapping the latest-photo preview opens the native library picker — the same
+  // proven path the grid uses (not the raw gallery asset). The selection is empty
+  // here, so reconciling is trivial: a chosen video collapses to itself, else up
+  // to 10 photos.
+  const pickFromLibrary = async () => {
+    try {
+      const items = await pickMediaMulti("all", 10);
+      if (!items.length) return;
+      const video = items.find((m) => m.type === "video");
+      setMedia(video ? [video] : items.filter((m) => m.type !== "video").slice(0, 10));
+    } catch {
+      // picker dismissed / unavailable — leave the selection as-is
+    }
+  };
   // Filters are a photo-only affordance, so a video never carries a tint even if
   // a filter was chosen for an earlier photo selection.
   const overlay = isVideo ? null : (FILTERS.find((f) => f.key === filter)?.overlay ?? null);
@@ -175,6 +194,18 @@ export default function CreatePost() {
             ))}
           </ScrollView>
         )
+      ) : latestPhoto ? (
+        // Latest gallery photo as a live preview; tap to open the library picker.
+        <Pressable style={{ flex: 1 }} onPress={pickFromLibrary} accessibilityRole="button" accessibilityLabel="Choose from your library">
+          <Image source={{ uri: latestPhoto }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(0,0,0,0.42)" }}
+          >
+            <AppIcon name="image" size={16} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>Tap to choose from your library</Text>
+          </View>
+        </Pressable>
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 32 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: colors.brand.bright + "1f" }}>

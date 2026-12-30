@@ -6,7 +6,7 @@
  *  - `solid`: a flat fill (login & register use the maroon/oxblood ground).
  */
 import { createElement } from "react";
-import { Platform, View } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, RadialGradient, Stop, Rect } from "react-native-svg";
 import { colors } from "@/theme/colors";
 
@@ -14,6 +14,11 @@ import { colors } from "@/theme/colors";
 const GLASS_FILTER_SVG = `<svg width="0" height="0" style="position:absolute"><filter id="ksi-glass" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="7" result="n"><animate attributeName="baseFrequency" dur="18s" values="0.009 0.013;0.011 0.015;0.009 0.013" repeatCount="indefinite"/></feTurbulence><feGaussianBlur in="n" stdDeviation="1.3" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
 
 export function AuthBackdrop({ solid }: { solid?: string }) {
+  // Explicit pixel dimensions for the native SVG below: a percentage width on the
+  // root <Svg> did not span the full screen on the unfolded fold, leaving the
+  // ground painted across only half the width with a hard dark seam down the
+  // middle. Sizing it to the window guarantees full coverage.
+  const { width, height } = useWindowDimensions();
   if (solid) {
     return (
       <View
@@ -50,7 +55,7 @@ export function AuthBackdrop({ solid }: { solid?: string }) {
       pointerEvents="none"
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.warm.aubergine }}
     >
-      <Svg width="100%" height="100%" style={{ position: "absolute" }}>
+      <Svg width={width} height={height} style={{ position: "absolute" }}>
         <Defs>
           <RadialGradient id="aur-orange" cx="28%" cy="30%" r="70%">
             <Stop offset="0%" stopColor={colors.warm.orange} stopOpacity={0.6} />
@@ -65,9 +70,9 @@ export function AuthBackdrop({ solid }: { solid?: string }) {
             <Stop offset="100%" stopColor="#8A1020" stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-deep)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-orange)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#aur-blue)" />
+        <Rect x="0" y="0" width={width} height={height} fill="url(#aur-deep)" />
+        <Rect x="0" y="0" width={width} height={height} fill="url(#aur-orange)" />
+        <Rect x="0" y="0" width={width} height={height} fill="url(#aur-blue)" />
       </Svg>
     </View>
   );
