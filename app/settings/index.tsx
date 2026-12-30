@@ -208,7 +208,7 @@ export default function Settings() {
 
         <View className="px-4 mt-8">
           <Pressable onPress={confirmSignOut} className="border border-border rounded-full py-3 items-center active:opacity-70" accessibilityRole="button" accessibilityLabel="Sign out">
-            <Text className="font-semibold" style={{ color: colors.danger }}>Sign out</Text>
+            <Text className="font-semibold" style={{ color: tc.danger }}>Sign out</Text>
           </Pressable>
         </View>
       </ScrollView>
