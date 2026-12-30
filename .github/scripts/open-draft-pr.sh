@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Open a draft pull request for a Claude issue run, or finish cleanly when
-# Claude commented without pushing a branch.
+# Claude commented without pushing a branch. Only trusted same-repo PRs count
+# as already covering the issue.
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"
@@ -10,16 +11,30 @@ set -euo pipefail
 : "${GH_TOKEN:?}"
 : "${ISSUE:?}"
 
+OWNER="mattadoyle85"
+
 comment() {
   gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "$1"
 }
 
 existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
-  --json number,title,body,headRefName,url,isDraft)
-match=$(jq -r --arg n "$ISSUE" '
+  --json number,title,body,headRefName,url,isDraft,author,isCrossRepository,headRepositoryOwner)
+match=$(jq -r --arg n "$ISSUE" --arg owner "$OWNER" --arg repo_owner "${GITHUB_REPOSITORY%%/*}" '
+  def trusted:
+    (.isCrossRepository != true) and
+    ((.headRepositoryOwner.login // "") == $repo_owner) and
+    (
+      (.author.login == $owner) or
+      (.author.login == "claude") or
+      (.author.login == "claude[bot]") or
+      (.author.login == "github-actions") or
+      (.author.login == "github-actions[bot]")
+    );
   map(select(
-    (.headRefName | test("claude/issue-" + $n + "(-|$)")) or
-    ((.title + "\n" + (.body // "")) | test("(?i)(refs|closes|fixes) #" + $n + "([^0-9]|$)"))
+    trusted and (
+      (.headRefName | test("claude/issue-" + $n + "(-|$)")) or
+      ((.title + "\n" + (.body // "")) | test("(?i)(refs|closes|fixes) #" + $n + "([^0-9]|$)"))
+    )
   )) | .[0] // empty
 ' <<<"$existing")
 if [ -n "$match" ]; then

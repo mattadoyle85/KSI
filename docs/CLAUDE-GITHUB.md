@@ -4,6 +4,8 @@ Matt can dictate a task from his phone. His assistant files it as a GitHub issue
 
 The workflow lives in `.github/workflows/claude-issue.yml`. It does nothing until it is on `main` and the issue is opted in.
 
+KSI is a public repository. Claude only acts on issues authored by `mattadoyle85`, and the brief it receives contains only that account's title, body, and comments. Fork pull requests and pull requests from other people are ignored.
+
 Claude must never merge, deploy, run production database migrations, send real messages, or enable live payments. Merging a change under `backend/server` publishes the live Render backend from `main`, so review the draft before merging. The website (`gh-pages`), admin console, Firestore rules, and app-store builds are published by hand as separate steps.
 
 ## One-time setup
@@ -27,23 +29,25 @@ You need admin access to `mattadoyle85/KSI`.
 
    Do **not** add Render, Firebase, Stripe, EAS, Postmark, or other production secrets to this repository for Claude. The job only gets dummy local values.
 
-4. **Create the `claude` label** if it is not already there: **Issues → Labels → New label**, name `claude`. Adding that label is the opt-in.
+4. **Create the `claude` label** if it is not already there: **Issues → Labels → New label**, name `claude`. Adding that label is the opt-in. The workflow creates `claude-lock` itself the first time it claims an issue.
 
 5. **Confirm GitHub Actions is enabled** for the repository (**Settings → Actions → General**).
 
-6. **Allow Actions to open pull requests.** On the same settings page, set **Workflow permissions** to **Read and write**, and tick **Allow GitHub Actions to create and approve pull requests**.
+6. **Leave default workflow permissions restricted, and allow pull-request creation.** On the same settings page:
+   - Keep **Workflow permissions** on **Read repository contents and packages permissions**. The job asks for the write access it needs in the workflow file, so the repository-wide **Read and write** setting is not required.
+   - Tick **Allow GitHub Actions to create and approve pull requests**. Without that checkbox, `GITHUB_TOKEN` cannot open the draft pull request even when the job requests `pull-requests: write`.
 
 Do not put the API key or token in the repository, in an issue, or in chat.
 
-Issues and the `claude` label must come from `mattadoyle85`. If the assistant files issues under another GitHub account, the workflow will not start.
+Issues must be authored by `mattadoyle85`, and the `claude` label must be added by that account. If the assistant files issues under another GitHub account, the workflow will not start.
 
 ## Start a run
 
-**Label (usual path).** On an open issue, add the `claude` label. Creating the issue with that label already attached also starts a run. Only `mattadoyle85` can start a run this way. Other labels do nothing.
+**Label (usual path).** On an open issue authored by `mattadoyle85`, add the `claude` label. Creating the issue with that label already attached also starts a run. GitHub then sends both an `opened` event and a `labeled` event; the workflow claims the issue with `claude-lock` so only one Claude run happens. Other labels do nothing.
 
-**Manual run.** After the workflow is on `main`: **Actions → Claude issue → Run workflow**, choose `main`, enter the issue number, and start it. Only the repository owner can do this, and only from `main`.
+**Manual run.** After the workflow is on `main`: **Actions → Claude issue → Run workflow**, choose `main`, enter the issue number, and start it. Only the repository owner can do this, and only from `main`. The issue must still be authored by `mattadoyle85`.
 
-A second run for the same issue is skipped while an open pull request already mentions that issue or uses a `claude/issue-<number>` branch. To try again, close that pull request, then remove and re-add the `claude` label, or start a manual run.
+A second run for the same issue is skipped while `claude-lock` is present, or while an open trusted pull request already mentions that issue or uses a `claude/issue-<number>` branch. Pull requests from forks or from other authors do not count. To try again, close any covering pull request, remove the `claude` label (this also clears `claude-lock`), then add `claude` again, or start a manual run after removing `claude-lock`.
 
 ## What a run does
 
@@ -63,5 +67,6 @@ A second run for the same issue is skipped while an open pull request already me
 | GitHub App or OIDC error | Install [the Claude GitHub App](https://github.com/apps/claude) on this repository. |
 | `could not read Username for 'https://github.com'` while creating the issue branch | The workflow on `main` is missing the git credential step that lets Claude fetch the repository. Merge the fix, then remove and re-add the `claude` label. |
 | Pull request was not created (`Resource not accessible by integration`) | Enable **Allow GitHub Actions to create and approve pull requests**. |
-| Workflow never starts after labeling | Confirm the workflow is on `main`, the label is exactly `claude`, and the label was added as `mattadoyle85`. |
-| Manual run is refused | Run it from `main`, as `mattadoyle85`, with a real open issue number. |
+| Workflow never starts after labeling | Confirm the workflow is on `main`, the label is exactly `claude`, the issue was authored by `mattadoyle85`, and the label was added as `mattadoyle85`. |
+| Manual run is refused | Run it from `main`, as `mattadoyle85`, with a real open issue number authored by `mattadoyle85`. |
+| A later retry is skipped immediately | Remove the `claude` label so `claude-lock` is cleared, then add `claude` again. |
