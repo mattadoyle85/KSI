@@ -52,7 +52,10 @@ export function NavGlass({ dark }: { dark: boolean }) {
       <BlurView
         tint={dark ? "dark" : "light"}
         intensity={64}
-        style={[StyleSheet.absoluteFill, { backgroundColor: navTint + navAlpha }]}
+        // Android's BlurView ignores the parent pill's overflow:hidden, so without
+        // its own radius the frosted backing renders as a SQUARE behind the rounded
+        // pill. Clip it to the pill shape explicitly.
+        style={[StyleSheet.absoluteFill, { backgroundColor: navTint + navAlpha, borderRadius: PILL_RADIUS }]}
       />
       {/* Vertical sheen — the curved-glass depth cue over the flat blur. */}
       <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>

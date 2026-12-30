@@ -118,7 +118,7 @@ export function VideoPlayer({ url, poster, muted = true, active = true, contentF
           {tapGlyph ? (
             <View style={styles.tapGlyphWrap} pointerEvents="none">
               <View style={styles.tapGlyphCircle}>
-                <GlassOverlayFill />
+                <GlassOverlayFill radius={32} />
                 <AppIcon name={tapGlyph} size={28} color="#fff" filled />
               </View>
             </View>
