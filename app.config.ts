@@ -81,6 +81,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
     permissions: [
+      "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
       "android.permission.READ_MEDIA_IMAGES",
       "android.permission.READ_MEDIA_VIDEO",
