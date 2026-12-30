@@ -129,8 +129,8 @@ export default function TrustScreen() {
           accessibilityRole="button"
           accessibilityLabel="Report a concern"
         >
-          <AppIcon name="flag" size={18} color={colors.danger} />
-          <Text className="font-semibold text-base" style={{ color: colors.danger }}>Report a concern</Text>
+          <AppIcon name="flag" size={18} color={tc.danger} />
+          <Text className="font-semibold text-base" style={{ color: tc.danger }}>Report a concern</Text>
         </Pressable>
         <Text className="text-muted text-[12px] text-center px-6 pt-3">
           Something wrong with an organisation, campaign or stream? Email {TRUST_EMAIL} and a person will look into it.
