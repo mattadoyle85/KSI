@@ -1,17 +1,22 @@
 /**
- * Media picker — default/web implementation (this file is also what TypeScript
- * resolves for `./MediaGrid`; MediaGrid.native.tsx overrides it on device).
+ * Media picker — the create flow's "pick from your library" affordance, shared
+ * by every platform.
  *
- * Browsers can't enumerate the photo library, so there's no live gallery grid
- * on web. This degrades gracefully into an Instagram "Add to story"-style
- * chooser: a "Recents" header, a Camera tile and a Library tile (a camera /
- * file picker opened via expo-image-picker), plus a grid of what you've chosen
- * so far — never a black empty state. Same props as the native grid so the
- * create screens don't branch on platform.
+ * NATIVE-FIRST: rather than render a bespoke in-app thumbnail grid (which had to
+ * read the whole library with expo-media-library and mis-rendered videos on
+ * Android), this opens the phone's OWN gallery picker and camera through
+ * expo-image-picker — the native system UI people already know. The same code
+ * path runs on web (react-native-web maps the picker to a file input / the live
+ * getUserMedia camera), so the create screens never branch on platform.
+ *
+ * It shows a Camera tile and a Library tile plus a grid of what's been chosen so
+ * far (numbered badges for a photo carousel, a remove button on each). Props are
+ * unchanged from the old grid so `post.tsx` / `clip.tsx` are untouched.
  */
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { AppIcon } from "@/components/AppIcon";
 import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import type { IconName } from "@/components/icons";
@@ -28,6 +33,51 @@ type Props = {
   selected?: PickedMedia[];
   onChange: (next: PickedMedia[]) => void;
 };
+
+const isNative = Platform.OS !== "web";
+
+/**
+ * Ask for photo-library access before opening the native picker, surfacing a
+ * denial instead of letting the picker fail silently. Returns false only on a
+ * hard, non-recoverable denial; on web (and wherever the OS picker needs no
+ * grant) it resolves true.
+ */
+async function ensureLibraryAccess(): Promise<boolean> {
+  if (!isNative) return true;
+  try {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted && !perm.canAskAgain) {
+      Alert.alert(
+        "Photo access is off",
+        "Turn on photo access in Settings > Kingdom Seed to pick from your library.",
+      );
+      return false;
+    }
+  } catch {
+    // If the permission check itself throws, still let the picker try — the
+    // system picker often works without an explicit grant.
+  }
+  return true;
+}
+
+/** Ask for camera access before launching the native camera. */
+async function ensureCameraAccess(): Promise<boolean> {
+  try {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(
+        "Camera access needed",
+        perm.canAskAgain
+          ? "Allow camera access to take a photo or video."
+          : "Camera access is off. Turn it on in Settings > Kingdom Seed to use the camera.",
+      );
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
 
 /** A square chooser tile (camera / library). */
 function ActionTile({
@@ -94,6 +144,7 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
 
   const chooseFromLibrary = async () => {
     try {
+      if (!(await ensureLibraryAccess())) return;
       if (wantsVideo) {
         const v = await pickMedia("videos");
         if (v) add([v]);
@@ -111,10 +162,11 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
     }
   };
 
-  // Camera roll / capture fallback (used for video, and when the live camera
-  // isn't available): expo-image-picker opens an <input capture> on web.
+  // Native camera (expo-image-picker's launchCameraAsync) / web file-capture
+  // fallback. Used for video, and on native for photos too.
   const pickCameraViaPicker = async () => {
     try {
+      if (isNative && !(await ensureCameraAccess())) return;
       const m = await pickFromCamera(wantsVideo ? "videos" : "images");
       if (m) add([m]);
     } catch {
@@ -122,9 +174,10 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
     }
   };
 
-  // Photos use a live getUserMedia camera; video capture goes through the picker.
+  // Photos on web use a live getUserMedia camera; video and all native capture
+  // go straight through expo-image-picker's native camera.
   const openCamera = () => {
-    if (wantsVideo) {
+    if (isNative || wantsVideo) {
       void pickCameraViaPicker();
       return;
     }
@@ -133,68 +186,73 @@ export function MediaGrid({ kind = "images", multiple, selected = [], onChange }
 
   const remove = (uri: string) => onChange(selected.filter((m) => m.uri !== uri));
 
+  const libSub = wantsVideo
+    ? "Pick a video"
+    : kind === "all"
+      ? "Photos or video"
+      : multiple
+        ? "Pick photos"
+        : "Pick a photo";
+
   return (
     <>
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 28 }}>
-      <Text style={{ color: tc.muted, fontWeight: "700", fontSize: 13, paddingTop: 10, paddingBottom: 10 }}>
-        Recents
-      </Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 28 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10, paddingTop: 12 }}>
+          <ActionTile
+            icon="camera"
+            label="Camera"
+            sub={wantsVideo ? "Record" : "Take photo"}
+            onPress={openCamera}
+          />
+          <ActionTile
+            icon={wantsVideo ? "clips" : "image"}
+            label="Library"
+            sub={libSub}
+            onPress={chooseFromLibrary}
+          />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
-        <ActionTile
-          icon="camera"
-          label="Camera"
-          sub={wantsVideo ? "Record" : "Take photo"}
-          onPress={openCamera}
-        />
-        <ActionTile
-          icon={wantsVideo ? "clips" : "image"}
-          label="Library"
-          sub={wantsVideo ? "Pick a video" : kind === "all" ? "Photos or video" : multiple ? "Pick photos" : "Pick a photo"}
-          onPress={chooseFromLibrary}
-        />
-
-        {selected.map((m, i) => (
-          <View
-            key={`${m.uri}:${i}`}
-            style={{ width: "31.5%", aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: tc.foreground + "12" }}
-          >
-            {m.type === "video" ? (
-              <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                <AppIcon name="clips" size={24} color={tc.muted} filled />
-              </View>
-            ) : (
-              <Image source={{ uri: m.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
-            )}
-            {multiple && !wantsVideo && m.type !== "video" ? (
-              <View style={{ position: "absolute", top: 5, left: 5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: colors.brand.deep, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
-              </View>
-            ) : null}
-            <GlassOverlayButton
-              onPress={() => remove(m.uri)}
-              hitSlop={8}
-              size={22}
-              accessibilityLabel="Remove"
-              style={{ position: "absolute", top: 5, right: 5 }}
+          {selected.map((m, i) => (
+            <View
+              key={`${m.uri}:${i}`}
+              style={{ width: "31.5%", aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: tc.foreground + "12" }}
             >
-              <AppIcon name="close" size={13} color="#fff" />
-            </GlassOverlayButton>
-          </View>
-        ))}
-      </View>
+              {m.type === "video" ? (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                  <AppIcon name="clips" size={24} color={tc.muted} filled />
+                </View>
+              ) : (
+                <Image source={{ uri: m.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+              )}
+              {multiple && !wantsVideo && m.type !== "video" ? (
+                <View style={{ position: "absolute", top: 5, left: 5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.brand.bright, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ color: colors.brand.deep, fontSize: 11, fontWeight: "800" }}>{i + 1}</Text>
+                </View>
+              ) : null}
+              <GlassOverlayButton
+                onPress={() => remove(m.uri)}
+                hitSlop={8}
+                size={22}
+                accessibilityLabel="Remove"
+                style={{ position: "absolute", top: 5, right: 5 }}
+              >
+                <AppIcon name="close" size={13} color="#fff" />
+              </GlassOverlayButton>
+            </View>
+          ))}
+        </View>
 
-      <Text style={{ color: tc.muted, fontSize: 11, textAlign: "center", paddingTop: 18, lineHeight: 16 }}>
-        On the web we can't browse your gallery — choose from your library or
-        camera above.
-      </Text>
-    </ScrollView>
-    <WebCamera
-      visible={camOpen}
-      onClose={() => setCamOpen(false)}
-      onCapture={(m) => add([m])}
-      onFallback={pickCameraViaPicker}
-    />
+        <Text style={{ color: tc.muted, fontSize: 11, textAlign: "center", paddingTop: 18, lineHeight: 16 }}>
+          {wantsVideo
+            ? "Pick a video from your library, or record a new one with the camera."
+            : "Pick from your library, or take a new one with the camera."}
+        </Text>
+      </ScrollView>
+      <WebCamera
+        visible={camOpen}
+        onClose={() => setCamOpen(false)}
+        onCapture={(m) => add([m])}
+        onFallback={pickCameraViaPicker}
+      />
     </>
   );
 }

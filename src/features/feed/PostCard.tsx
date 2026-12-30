@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { GlassOverlayButton } from "@/components/GlassOverlayButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { ShareButton } from "@/components/ShareButton";
+import { FeedShareButton } from "./FeedShareButton";
 import { PostMenuSheet } from "@/components/PostMenuSheet";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ActionRail, type RailAction } from "@/components/ActionRail";
@@ -439,7 +439,7 @@ export function PostCard({ item }: { item: FeedItem }) {
                 { key: "like", node: <HeartButton liked={liked} count={likeCount} onPress={toggleLike} vertical color="#fff" /> },
                 { key: "comment", icon: "comment", count: item.commentCount, onPress: openComments },
                 { key: "repost", node: <RepostAction postId={item.id} reshared={item.reshared} size={28} color="#fff" /> },
-                { key: "share", node: <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={28} color="#fff" /> },
+                { key: "share", node: <FeedShareButton link={shareLink} title={shareTitle} onShared={onShared} size={28} color="#fff" /> },
                 { key: "save", node: <SaveButton saved={showSaved} onPress={onSaveTap} color="#fff" /> },
               ]}
             />
@@ -453,7 +453,7 @@ export function PostCard({ item }: { item: FeedItem }) {
           <HeartButton liked={liked} count={likeCount} onPress={toggleLike} />
           <Action icon="comment" onPress={openComments} />
           {isPost ? <RepostAction postId={item.id} reshared={item.reshared} size={26} color={tc.foreground} /> : null}
-          <ShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
+          <FeedShareButton link={shareLink} title={shareTitle} onShared={onShared} size={22} />
           <View className="flex-1" />
           {showGive ? (
             <Pressable

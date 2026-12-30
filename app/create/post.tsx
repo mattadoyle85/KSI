@@ -1,13 +1,15 @@
 /**
  * New post — Instagram-style, gallery-first, multi-step.
  *
- * Step 1 "pick": a live preview on top, the in-app media grid below (native) or
- * the one-tap library picker (web), the Photos/Video toggle, and the
- * Post/Story/Reel/Live mode switcher — all laid out in normal flow so nothing
- * overlaps at mobile or web widths. (The switcher used to be absolutely
- * positioned, which on web paints above the static grid/toggle and collided
- * with "Choose from library"; it now sits in a static footer instead.)
- * Step 2 "edit": a large preview with a strip of preview filters.
+ * Step 1 "pick": a live preview on top, then Camera / Library tiles that open
+ * the phone's OWN gallery picker and camera (expo-image-picker — native system
+ * UI, same path on web), and the Post/Story/Reel/Live mode switcher — all laid
+ * out in normal flow so nothing overlaps at mobile or web widths. (The switcher
+ * used to be absolutely positioned, which on web paints above the static
+ * grid/toggle and collided with "Choose from library"; it now sits in a static
+ * footer instead.)
+ * Step 2 "edit": a large preview with a strip of preview filters (photos only —
+ * the strip is hidden for a video).
  * Step 3 "compose": caption, tag people, an optional campaign and the audience,
  * then a glossy Share.
  *
@@ -126,7 +128,9 @@ export default function CreatePost() {
   const hasMedia = media.length > 0;
   const canPost = hasMedia || caption.trim().length > 0;
   const previewH = Math.min(width, 440);
-  const overlay = FILTERS.find((f) => f.key === filter)?.overlay ?? null;
+  // Filters are a photo-only affordance, so a video never carries a tint even if
+  // a filter was chosen for an earlier photo selection.
+  const overlay = isVideo ? null : (FILTERS.find((f) => f.key === filter)?.overlay ?? null);
 
   const post = () => {
     if (!canPost) return;
@@ -243,36 +247,46 @@ export default function CreatePost() {
 
         {renderPreview(true)}
 
-        <View className="flex-row items-center gap-2 px-4 pt-5 pb-2">
-          <AppIcon name="sparkles" size={18} color={colors.brand.bright} />
-          <Text className="font-semibold text-foreground">Filters</Text>
-          <Text className="text-xs text-muted">· preview</Text>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-          {FILTERS.map((f) => {
-            const on = f.key === filter;
-            const thumb = hasMedia && !isVideo ? media[0].uri : null;
-            return (
-              <Pressable key={f.key} onPress={() => setFilter(f.key)} style={{ alignItems: "center", gap: 6 }} accessibilityRole="button" accessibilityState={{ selected: on }}>
-                <View
-                  style={{
-                    width: 68,
-                    height: 68,
-                    borderRadius: 12,
-                    overflow: "hidden",
-                    backgroundColor: tc.foreground + "12",
-                    borderWidth: on ? 2 : 1,
-                    borderColor: on ? colors.brand.bright : tc.foreground + "1f",
-                  }}
-                >
-                  {thumb ? <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : null}
-                  {f.overlay ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: f.overlay }} /> : null}
-                </View>
-                <Text style={{ fontSize: 12, fontWeight: on ? "700" : "500", color: on ? tc.foreground : tc.muted }}>{f.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* Filters apply to photos only — hide the whole strip for a video. */}
+        {isVideo ? (
+          <View className="flex-row items-center gap-2 px-4 pt-5">
+            <AppIcon name="clips" size={18} color={tc.muted} filled />
+            <Text className="text-sm text-muted">Filters are available for photos.</Text>
+          </View>
+        ) : (
+          <>
+            <View className="flex-row items-center gap-2 px-4 pt-5 pb-2">
+              <AppIcon name="sparkles" size={18} color={colors.brand.bright} />
+              <Text className="font-semibold text-foreground">Filters</Text>
+              <Text className="text-xs text-muted">· preview</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+              {FILTERS.map((f) => {
+                const on = f.key === filter;
+                const thumb = hasMedia ? media[0].uri : null;
+                return (
+                  <Pressable key={f.key} onPress={() => setFilter(f.key)} style={{ alignItems: "center", gap: 6 }} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                    <View
+                      style={{
+                        width: 68,
+                        height: 68,
+                        borderRadius: 12,
+                        overflow: "hidden",
+                        backgroundColor: tc.foreground + "12",
+                        borderWidth: on ? 2 : 1,
+                        borderColor: on ? colors.brand.bright : tc.foreground + "1f",
+                      }}
+                    >
+                      {thumb ? <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : null}
+                      {f.overlay ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: f.overlay }} /> : null}
+                    </View>
+                    <Text style={{ fontSize: 12, fontWeight: on ? "700" : "500", color: on ? tc.foreground : tc.muted }}>{f.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
       </View>
     );
   }

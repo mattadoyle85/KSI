@@ -7,7 +7,6 @@ import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MediaThumb } from "@/components/MediaThumb";
 import { EmptyState, SignInPrompt } from "@/components/EmptyState";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { ProfileMenuSheet } from "@/components/ProfileMenuSheet";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
@@ -82,7 +81,6 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
         ) : (
           <EmptyState icon="profile" title="Profile not available" body="It may have been removed, or we couldn't load it." />
         )}
-        {isOwn ? <View className="px-4"><ThemeToggle /></View> : null}
       </View>
     );
   }
@@ -107,10 +105,9 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
     }
   };
 
-  // Photos and videos live in separate tabs: the grid tab shows photo posts,
-  // the clips tab shows video posts, filtered by each post's media type.
+  // The grid ("All") tab shows everything the user has posted, videos
+  // included; the clips tab shows only videos. Filtered by media type.
   const videoPosts = p.grid.filter((g) => g.kind === "video");
-  const photoPosts = p.grid.filter((g) => g.kind !== "video");
   const gridPosts =
     tab === "clips"
       ? videoPosts
@@ -118,7 +115,7 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
       ? reshares
       : tab === "tagged"
       ? tagged
-      : photoPosts;
+      : p.grid;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -234,8 +231,6 @@ export function ProfileView({ profileId, isOwn }: { profileId: string; isOwn: bo
               </Pressable>
             </View>
           )}
-
-          {isOwn ? <View style={{ width: "100%", maxWidth: 400 }}><ThemeToggle /></View> : null}
         </View>
 
         {/* Tabs */}

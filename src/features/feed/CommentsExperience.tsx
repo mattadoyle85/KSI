@@ -17,7 +17,6 @@ import {
   Text,
   Pressable,
   TextInput,
-  FlatList,
   StyleSheet,
   Platform,
   useWindowDimensions,
@@ -32,6 +31,7 @@ import Animated, {
   interpolate,
   Extrapolation,
   runOnJS,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -220,6 +220,11 @@ export function CommentsExperience({ postId }: { postId: string }) {
   const overlayStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.4], [1, 0], Extrapolation.CLAMP) }));
   // The whole column follows a downward drag for feedback (drag-to-dismiss).
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
+  // The media resizes (shrinks a touch) as the comments are dragged down —
+  // iOS-style interactive dismiss, so the image visibly responds to the slide.
+  const mediaDragStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(Math.max(0, dragY.value), [0, 320], [1, 0.9], Extrapolation.CLAMP) }],
+  }));
 
   // --- composer / actions -----------------------------------------------------
   const [text, setText] = useState("");
@@ -262,6 +267,36 @@ export function CommentsExperience({ postId }: { postId: string }) {
         dragY.value = withSpring(0, SPRING);
       }
     });
+  // Drag the COMMENTS LIST itself down to dismiss (item 1). The CEO: you should
+  // be able to "slide the comments down" — not just grab the little handle — and
+  // the image should resize as you do. On native we track the list's scroll
+  // offset; when it's at the top, a downward drag pulls the whole sheet down via
+  // the SAME `dragY` (which also shrinks the media through mediaDragStyle) and,
+  // past the threshold, closes. It's composed `Simultaneous` with the list's own
+  // native scroll so ordinary scrolling is untouched. Web keeps the header
+  // pointer-drag below (RNGH's web Pan fights a scroll view — see the note
+  // above), so this list-drag is gated to native only.
+  const scrollY = useSharedValue(0);
+  const listScrollHandler = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+  const listNativeGesture = Gesture.Native();
+  const listPan = Gesture.Pan()
+    .activeOffsetY(12) // only take over on a clear downward pull
+    .failOffsetY(-8) // an upward move is a normal scroll, not a drag
+    .onUpdate((e) => {
+      if (progress.value > 0.01) return; // not while the composer / mini media is up
+      if (scrollY.value <= 0 && e.translationY > 0) dragY.value = e.translationY;
+    })
+    .onEnd((e) => {
+      if (dragY.value <= 0) return;
+      if (e.translationY > 120 || e.velocityY > 900) runOnJS(close)();
+      else dragY.value = withSpring(0, SPRING);
+    });
+  const listGesture = Gesture.Simultaneous(listPan, listNativeGesture);
+
   // Web mouse/pointer drag state (translationY + a running velocity estimate).
   const webDrag = useRef({ active: false, startY: 0, lastY: 0, lastT: 0, vy: 0 });
   const onHeaderPointerDown = (e: RNPointerEvent) => {
@@ -328,7 +363,7 @@ export function CommentsExperience({ postId }: { postId: string }) {
             opens the full-screen viewer. Shrinks to a mini thumbnail when the
             composer is focused; tapping the header grows it back. */}
         {hasMedia ? (
-          <Animated.View style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle]}>
+          <Animated.View style={[{ width: "100%", overflow: "hidden", backgroundColor: tc.background }, bandStyle, mediaDragStyle]}>
             <Pressable onPress={() => setFullscreen(true)} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="View media full screen">
               <Animated.View style={mediaStyle}>
                 {post ? <Media item={post} muted={muted} onToggleMute={() => setMuted((m) => !m)} showMute={isVideo && !focused} /> : null}
@@ -439,20 +474,30 @@ export function CommentsExperience({ postId }: { postId: string }) {
           })()}
           <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: tc.border }} />
 
-          <FlatList
-            data={comments}
-            keyExtractor={(c) => c.id}
-            renderItem={({ item: c }) => <CommentItem c={c} tc={tc} onReply={reply} />}
-            ListHeaderComponent={header}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
-                <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
-              </View>
-            }
-          />
+          {(() => {
+            const list = (
+              <Animated.FlatList
+                data={comments}
+                keyExtractor={(c: Comment) => c.id}
+                renderItem={({ item: c }: { item: Comment }) => <CommentItem c={c} tc={tc} onReply={reply} />}
+                ListHeaderComponent={header}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
+                keyboardShouldPersistTaps="handled"
+                onScroll={listScrollHandler}
+                scrollEventThrottle={16}
+                style={{ flex: 1 }}
+                ListEmptyComponent={
+                  <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 70 }}>
+                    <Text style={{ color: tc.muted }}>No comments yet. Say something kind.</Text>
+                  </View>
+                }
+              />
+            );
+            // Native: the list is draggable (pull down to dismiss). Web keeps the
+            // plain list + header pointer-drag.
+            return isWeb ? list : <GestureDetector gesture={listGesture}>{list}</GestureDetector>;
+          })()}
 
           {/* Pinned emoji reaction row — now the bottom-most pinned element, so
               it carries the home-indicator inset the composer used to hold. */}
