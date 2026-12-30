@@ -57,7 +57,7 @@ export function ensureGlassOverlayDefs() {
  * `tint` nudges the dark fill's opacity (default 0.34). Raise it over very bright
  * media if a white icon needs more contrast; lower it for clearer glass.
  */
-export function GlassOverlayFill({ tint = 0.34 }: { tint?: number }) {
+export function GlassOverlayFill({ tint = 0.34, catchLight = true, radius }: { tint?: number; catchLight?: boolean; radius?: number }) {
   ensureGlassOverlayDefs();
   return (
     <>
@@ -67,21 +67,28 @@ export function GlassOverlayFill({ tint = 0.34 }: { tint?: number }) {
         // nativeID → id on web; the injected #ksi-glass-overlay rule applies the
         // backdrop blur. On native the BlurView itself does the blur.
         nativeID="ksi-glass-overlay"
-        style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6,8,12,${tint})` }]}
+        // Android's BlurView does NOT honour a parent's `overflow:hidden`, so on a
+        // round/rounded container the blur bleeds out as a square. Give the blur
+        // its OWN borderRadius so it clips to the control's shape on every platform.
+        style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6,8,12,${tint})`, borderRadius: radius }]}
       />
       {/* A crisp specular line along the top edge — clipped to the parent's
-          rounded shape, it reads as the lit rim of a curved pane of glass. */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 1,
-          backgroundColor: "rgba(255,255,255,0.4)",
-        }}
-      />
+          rounded shape, it reads as the lit rim of a curved pane of glass. On a
+          small round disc, though, a full-width top line clipped to the circle
+          reads as a stray white nub, so round buttons opt out (catchLight=false). */}
+      {catchLight ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 1,
+            backgroundColor: "rgba(255,255,255,0.4)",
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -153,7 +160,7 @@ export function GlassOverlayButton({
         style,
       ]}
     >
-      <GlassOverlayFill tint={tint} />
+      <GlassOverlayFill tint={tint} catchLight={false} radius={size / 2} />
       <View style={glassOverlayContent}>{children}</View>
     </Pressable>
   );

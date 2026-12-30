@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, TextInput } from "react-native";
+import { View, Text, TextInput, KeyboardAvoidingView, ScrollView, Platform } from "react-native";
 import { Link } from "expo-router";
 import { env } from "@/lib/env";
 import { firebaseAuth } from "@/lib/firebaseAuth";
@@ -49,8 +49,13 @@ export default function Login() {
   return (
     <View style={{ flex: 1 }}>
       <AuthBackdrop />
-      <View className="flex-1 justify-center items-center p-6">
-        <View className="w-full max-w-[440px] gap-4">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 24 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="w-full max-w-[440px] gap-4">
           <Text className="font-display text-4xl" style={{ color: colors.warm.periwinkle }}>
             Welcome back
           </Text>
@@ -85,8 +90,9 @@ export default function Login() {
               Create an account
             </Link>
           </Text>
-        </View>
-      </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

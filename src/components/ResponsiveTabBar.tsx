@@ -28,10 +28,17 @@ import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 // isn't room for the sidebar.
 export const WIDE_BREAKPOINT = 1100;
 // Switch from the floating pill to the left rail at this width. An unfolded
-// iPhone Duo / small tablet in portrait (~744–834pt) lands in this band and
-// gets the rail + a single centred feed column instead of a stranded phone
-// layout. Real phones in portrait are well below this, so they are unaffected.
-export const RAIL_BREAKPOINT = 820;
+// foldable / small tablet lands at or above this and gets the rail + a single
+// centred feed column instead of a stranded phone layout.
+//
+// Device note: the iPhone Duo's unfolded inner screen reports ~1314pt in the
+// simulator, but real foldables report a range of narrower widths when the OS
+// keeps the app portrait, and an earlier 820 threshold left some of them (incl.
+// a real Duo on test) stuck in the phone layout. 600 reliably catches every
+// tablet/fold-class screen while staying FAR above any phone in portrait
+// (largest ≈ 440pt, and phones are orientation-locked to portrait), so real
+// phones are unaffected.
+export const RAIL_BREAKPOINT = 600;
 export const RAIL_WIDTH = 240;
 
 /** Brand orange for the active tab (the palette's designated active-tab colour). */
