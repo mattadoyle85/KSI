@@ -17,7 +17,8 @@ const APP_SLUG = "ksi";
 const APP_SCHEME = "ksi";
 // Permanent app identity — confirm before the first store build (changing it
 // after submission means a new app). Overridable via env.
-const BUNDLE_ID = process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.kingdomseed.app";
+const BUNDLE_ID =
+  process.env.EXPO_PUBLIC_BUNDLE_ID ?? "org.kingdomseedinternational.app";
 const DEEP_LINK_HOST =
   process.env.EXPO_PUBLIC_DEEP_LINK_HOST ?? "app.kingdomseedinternational.org";
 // Firebase native config files (download from the Firebase console). Builds
@@ -36,6 +37,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "dark",
   icon: "./assets/icon.png",
   runtimeVersion: { policy: "appVersion" },
+  // EAS Update endpoint (added by `eas update:configure`; dynamic config can't
+  // be written automatically). Ties over-the-air updates to the EAS project.
+  updates: { url: "https://u.expo.dev/4be81a7f-1594-4443-b26d-3438f305358b" },
   platforms: ["ios", "android"],
 
   // Splash is configured via the expo-splash-screen plugin below (the top-level
@@ -43,7 +47,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   ios: {
     bundleIdentifier: BUNDLE_ID,
-    supportsTablet: false,
+    // Declare large-screen support so iOS runs the app natively at the full
+    // window size instead of the letterboxed iPhone "compatibility mode" on
+    // iPad and the unfolded iPhone Duo (foldable). Combined with
+    // requireFullScreen:false this makes the app resizable to fill the real
+    // window. Layout stays portrait (see `orientation` above); the UI is
+    // responsive via useWindowDimensions, so the extra width is used, not scaled.
+    supportsTablet: true,
+    // UIRequiresFullScreen=false: opt in to being resizable (Split View / Slide
+    // Over), which is what lets the window fill the unfolded screen rather than
+    // snapping to a fixed phone-sized canvas. This is Expo's default, set here
+    // explicitly to document the intent.
+    requireFullScreen: false,
     usesAppleSignIn: true,
     associatedDomains: [`applinks:${DEEP_LINK_HOST}`],
     infoPlist: {
@@ -143,6 +158,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   extra: {
     router: {},
-    // eas: { projectId: "<your-own-eas-project-id>" },
+    // EAS project link (from `eas init`). Not a secret — it ties native
+    // builds to the Expo project. Overridable via EAS_PROJECT_ID.
+    eas: { projectId: process.env.EAS_PROJECT_ID ?? "4be81a7f-1594-4443-b26d-3438f305358b" },
   },
 });

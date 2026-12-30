@@ -42,7 +42,9 @@ export function PostMenuSheet({
 }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Centre + cap the sheet on wide screens (tablet / iPhone Duo); 0 inset on phones.
+  const hInset = Math.max(0, (width - 560) / 2);
   const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const [copied, setCopied] = useState(false);
@@ -109,7 +111,7 @@ export function PostMenuSheet({
       </Animated.View>
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 6, paddingTop: 6 },
+          { position: "absolute", left: hInset, right: hInset, bottom: 0, backgroundColor: "transparent", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 6, paddingTop: 6 },
           sheetStyle,
         ]}
       >
@@ -128,19 +130,19 @@ export function PostMenuSheet({
                 key={r.key}
                 onPress={r.onPress}
                 android_ripple={{ color: tc.muted + "22" }}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 18,
                   paddingHorizontal: 22,
                   height: 58,
                   borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
                   borderTopColor: tc.foreground + "12",
-                  backgroundColor: pressed ? tc.muted + "14" : "transparent",
-                })}
+                }}
               >
-                <AppIcon name={r.icon} size={24} color={r.key === "copy" && copied ? colors.brand.bright : color} />
-                <Text style={{ color: r.key === "copy" && copied ? tc.foreground : color, fontSize: 17, fontWeight: r.danger ? "600" : "500" }}>{r.label}</Text>
+                <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
+                  <AppIcon name={r.icon} size={24} color={r.key === "copy" && copied ? colors.brand.bright : color} />
+                </View>
+                <Text style={{ color: r.key === "copy" && copied ? tc.foreground : color, fontSize: 17, fontWeight: r.danger ? "600" : "500", marginLeft: 18 }}>{r.label}</Text>
               </Pressable>
             );
           })}
@@ -151,7 +153,7 @@ export function PostMenuSheet({
         <View style={{ height: 7 }} />
         <Pressable
           onPress={onClose}
-          style={({ pressed }) => ({ paddingHorizontal: 22, height: 56, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12", backgroundColor: pressed ? tc.muted + "14" : "transparent" })}
+          style={{ paddingHorizontal: 22, height: 56, justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tc.foreground + "12" }}
         >
           <Text style={{ color: tc.foreground, fontSize: 17, fontWeight: "600" }}>Cancel</Text>
         </Pressable>

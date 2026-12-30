@@ -18,13 +18,38 @@
  *   string instead of a className (icon `color` props, inline styles).
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Appearance, Platform } from "react-native";
-import { useColorScheme } from "nativewind";
+import { Appearance, Platform, View } from "react-native";
+import { useColorScheme, vars } from "nativewind";
 import { storage } from "@/lib/storage";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
 const KEY = "theme.mode";
+
+// The scheme-aware CSS variables from global.css. On web NativeWind flips these
+// by toggling the `.dark` class on <html>, which cascades new values to the whole
+// tree. Native has no such class cascade, so bg-background / text-foreground etc.
+// stayed stuck on their light (:root) values. We re-declare the same variables for
+// the active scheme with vars() on a root view (see ThemeProvider), native-only —
+// web keeps its class mechanism untouched. Values MIRROR global.css; keep in sync.
+const LIGHT_VARS = {
+  "--background": "250 245 242",
+  "--foreground": "26 10 8",
+  "--muted": "122 116 112",
+  "--border": "232 224 220",
+  "--card": "255 255 255",
+  "--accent-text": "181 55 26",
+  "--money": "134 106 0",
+};
+const DARK_VARS = {
+  "--background": "10 10 11",
+  "--foreground": "250 245 242",
+  "--muted": "154 150 160",
+  "--border": "42 39 48",
+  "--card": "22 19 24",
+  "--accent-text": "236 74 35",
+  "--money": "224 182 58",
+};
 
 /** The OS scheme — matchMedia on web, Appearance elsewhere; defaults to light. */
 function systemScheme(): Scheme {
@@ -69,7 +94,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setModeState(m);
   };
 
-  return <ThemeContext.Provider value={{ mode, setMode, scheme }}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={{ mode, setMode, scheme }}>
+      {Platform.OS === "web" ? (
+        children
+      ) : (
+        <View style={[{ flex: 1 }, vars(scheme === "dark" ? DARK_VARS : LIGHT_VARS)]}>{children}</View>
+      )}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useThemeMode(): ThemeCtx {

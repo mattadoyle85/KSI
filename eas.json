@@ -1,22 +1,28 @@
 {
   "cli": {
     "version": ">= 12.0.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
   },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "android": { "buildType": "apk" },
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://ksi-server.onrender.com",
-        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws"
+        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_51TVEcrPZh9wpl0luFJPSJxT3TJCixNldJoVtRkR67q5gMQYBX0GH3xJXM7hAW6AFiMHbe3P9k1pPJi2jpECbDW1m00rvaFSIFS"
       }
     },
     "production": {
@@ -24,11 +30,19 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://ksi-server.onrender.com",
-        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws"
+        "EXPO_PUBLIC_WS_URL": "wss://ksi-server.onrender.com/ws",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_51TVEcrPZh9wpl0luFJPSJxT3TJCixNldJoVtRkR67q5gMQYBX0GH3xJXM7hAW6AFiMHbe3P9k1pPJi2jpECbDW1m00rvaFSIFS"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6853825621",
+        "ascApiKeyPath": "$EXPO_ASC_API_KEY_PATH",
+        "ascApiKeyId": "2565PP43AH",
+        "ascApiKeyIssuerId": "eeee3061-69e9-4af0-b1db-6ae8ed247906"
+      }
+    }
   }
 }

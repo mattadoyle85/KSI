@@ -20,9 +20,8 @@
  */
 import { Platform, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { useColorScheme } from "nativewind";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 
 /**
  * Inject (once) the web backdrop-filter rule for menu/popover glass.
@@ -57,9 +56,9 @@ export function ensureGlassDefs() {
  */
 export function GlassFill({ tintAlpha }: { tintAlpha?: string }) {
   const tc = useThemeColors();
-  const { colorScheme } = useColorScheme();
+  const { scheme } = useThemeMode();
   ensureGlassDefs();
-  const dark = colorScheme === "dark";
+  const dark = scheme === "dark";
   // A fairly opaque frosted tint so the panel reads as a clean material and text
   // stays crisp — only a hint of the blurred content shows through. This is also
   // the solid fallback where backdrop-filter / native blur is unavailable.
