@@ -3,8 +3,8 @@
  * - Narrow (phones / small web): a floating "liquid glass" **pill** at the
  *   bottom — a translucent elio tint over a blurred, refracted backdrop so the
  *   feed warps underneath it as it scrolls (iOS dock feel).
- * - Wide (desktop web ≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
- *   labels), Instagram-web style. The tab screens pad their content by
+ * - Wide (≥ WIDE_BREAKPOINT): a vertical **left rail** (icons +
+ *   labels); medium (≥ MEDIUM_BREAKPOINT, e.g. unfolded foldable): icon-only rail, Instagram-web style. The tab screens pad their content by
  *   RAIL_WIDTH on the left (see (tabs)/_layout.tsx) so nothing sits under it.
  * Both honour the active route (brand orange) and the light/dark theme.
  */
@@ -20,8 +20,25 @@ import { useAuth } from "@/lib/auth";
 import { colors } from "@/theme/colors";
 import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 
+/** Full rail (icons + labels), desktop web / iPad-class windows. */
 export const WIDE_BREAKPOINT = 1000;
+/**
+ * Compact icon rail: unfolded foldables (e.g. iPhone Duo) and other medium
+ * windows. Folded phones are at most ~430pt wide, so they stay on the pill.
+ */
+export const MEDIUM_BREAKPOINT = 600;
 export const RAIL_WIDTH = 240;
+export const COMPACT_RAIL_WIDTH = 84;
+
+export type NavMode = "pill" | "compact" | "full";
+export function navModeForWidth(width: number): NavMode {
+  return width >= WIDE_BREAKPOINT ? "full" : width >= MEDIUM_BREAKPOINT ? "compact" : "pill";
+}
+/** Width the scene must reserve on the left for the current nav mode. */
+export function railInsetForWidth(width: number): number {
+  const m = navModeForWidth(width);
+  return m === "full" ? RAIL_WIDTH : m === "compact" ? COMPACT_RAIL_WIDTH : 0;
+}
 
 /** Brand orange for the active tab (the palette's designated active-tab colour). */
 const ACTIVE = colors.brand.bright; // #F2623C
@@ -50,7 +67,9 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
   const tc = useThemeColors();
   const { scheme } = useThemeMode();
   const dark = scheme === "dark";
-  const wide = width >= WIDE_BREAKPOINT;
+  const mode = navModeForWidth(width);
+  const wide = mode !== "pill";
+  const compact = mode === "compact";
   const activeName = state.routes[state.index]?.name;
   const { user } = useAuth();
   // Carry the real profile photo so the nav shows the user's avatar (sidebar +
@@ -105,23 +124,26 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
           top: 0,
           bottom: 0,
           left: 0,
-          width: RAIL_WIDTH,
+          width: railInsetForWidth(width),
           backgroundColor: tc.background,
           borderRightColor: tc.border,
           borderRightWidth: StyleSheet.hairlineWidth,
           paddingTop: insets.top + 20,
           paddingHorizontal: 12,
+          alignItems: compact ? "center" : undefined,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, marginBottom: 28 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: compact ? 0 : 12, marginBottom: 28 }}>
           <Image
             source={require("../../assets/icon-ks.png")}
             style={{ width: 34, height: 34, borderRadius: 9 }}
             resizeMode="contain"
           />
-          <Text style={{ fontFamily: "Roslindale_DisplaySemiBold", fontSize: 24, color: tc.foreground }} numberOfLines={1}>
-            Kingdom Seed
-          </Text>
+          {!compact && (
+            <Text style={{ fontFamily: "Roslindale_DisplaySemiBold", fontSize: 24, color: tc.foreground }} numberOfLines={1}>
+              Kingdom Seed
+            </Text>
+          )}
         </View>
         {ORDER.map((name) => {
           const active = name === activeName;
@@ -137,7 +159,9 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
                 alignItems: "center",
                 gap: 16,
                 paddingVertical: 12,
-                paddingHorizontal: 12,
+                paddingHorizontal: compact ? 0 : 12,
+                justifyContent: compact ? "center" : "flex-start",
+                width: compact ? 52 : undefined,
                 borderRadius: 12,
                 backgroundColor: active
                   ? colors.brand.DEFAULT + "14"
@@ -147,15 +171,17 @@ export function ResponsiveTabBar({ state, navigation }: TabBarProps) {
               })}
             >
               {glyph(name, 26, active)}
-              <Text
-                style={{
-                  fontSize: 16,
-                  color: active ? ACTIVE : tc.foreground,
-                  fontWeight: active ? "700" : "500",
-                }}
-              >
-                {META[name].label}
-              </Text>
+              {!compact && (
+                <Text
+                  style={{
+                    fontSize: 16,
+                    color: active ? ACTIVE : tc.foreground,
+                    fontWeight: active ? "700" : "500",
+                  }}
+                >
+                  {META[name].label}
+                </Text>
+              )}
             </Pressable>
           );
         })}

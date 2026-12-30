@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { View, useWindowDimensions } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
-import { ResponsiveTabBar, WIDE_BREAKPOINT, RAIL_WIDTH } from "@/components/ResponsiveTabBar";
+import { ResponsiveTabBar, railInsetForWidth } from "@/components/ResponsiveTabBar";
 import { UploadIndicator } from "@/features/create/UploadIndicator";
 import { SaveToast } from "@/features/collections/SaveToastOverlay";
 
@@ -12,14 +12,13 @@ import { SaveToast } from "@/features/collections/SaveToastOverlay";
  */
 export default function TabsLayout() {
   const { width } = useWindowDimensions();
-  const wide = width >= WIDE_BREAKPOINT;
   return (
     <View style={{ flex: 1 }}>
     <Tabs
       tabBar={(props) => <ResponsiveTabBar {...(props as any)} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { paddingLeft: wide ? RAIL_WIDTH : 0 },
+        sceneStyle: { paddingLeft: railInsetForWidth(width) },
       }}
     >
       <Tabs.Screen
