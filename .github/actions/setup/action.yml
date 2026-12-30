@@ -1,0 +1,22 @@
+name: Set up
+description: Install Node and the KSI app, server, mock API, and admin packages.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          backend/server/package-lock.json
+          backend/mock/package-lock.json
+          admin/package-lock.json
+    - name: Install packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        npm ci
+        npm ci --prefix backend/server
+        npm ci --prefix backend/mock
+        npm ci --prefix admin

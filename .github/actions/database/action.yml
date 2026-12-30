@@ -1,0 +1,72 @@
+name: Temporary database
+description: >
+  Point the job at the local Postgres service, refuse any non-local database
+  URL, apply backend/schema.sql, and export dummy Stripe/Firebase values so
+  migrate can boot. Nothing here talks to Render, Firebase, or Stripe.
+runs:
+  using: composite
+  steps:
+    - name: Prepare a local-only database
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        DATABASE_URL="postgres://ksi:ksi@127.0.0.1:5432/ksi"
+        case "$DATABASE_URL" in
+          *127.0.0.1*|*localhost*) ;;
+          *)
+            echo "::error::Refusing to use a non-local DATABASE_URL."
+            exit 1
+            ;;
+        esac
+        case "$DATABASE_URL" in
+          *render.com*|*amazonaws.com*|*supabase.co*)
+            echo "::error::DATABASE_URL looks like a hosted database. Refusing to continue."
+            exit 1
+            ;;
+        esac
+
+        echo "Waiting for local Postgres on 127.0.0.1:5432"
+        ready=0
+        for _ in $(seq 1 40); do
+          if (echo >/dev/tcp/127.0.0.1/5432) >/dev/null 2>&1; then
+            ready=1
+            break
+          fi
+          sleep 1
+        done
+        if [ "$ready" -ne 1 ]; then
+          echo "::error::Local Postgres did not become ready."
+          exit 1
+        fi
+
+        key_file=$(mktemp)
+        openssl genrsa -out "$key_file" 2048 >/dev/null 2>&1
+        firebase_key=$(awk 'NF {sub(/\r/, ""); printf "%s\\n",$0;}' "$key_file")
+        rm -f "$key_file"
+
+        {
+          echo "DATABASE_URL=${DATABASE_URL}"
+          echo "STRIPE_SECRET_KEY=sk_test_ci_local_only_not_a_real_key"
+          echo "STRIPE_WEBHOOK_SECRET=whsec_ci_local_only"
+          echo "FIREBASE_PROJECT_ID=ksi-ci-local"
+          echo "FIREBASE_CLIENT_EMAIL=ci@ksi-ci-local.iam.gserviceaccount.com"
+          echo "FIREBASE_PRIVATE_KEY=${firebase_key}"
+          echo "FIREBASE_STORAGE_BUCKET=ksi-ci-local.firebasestorage.app"
+          echo "APP_ORIGIN=http://localhost:8081,http://localhost:5173"
+          echo "NODE_ENV=test"
+        } >> "$GITHUB_ENV"
+
+        export DATABASE_URL
+        export STRIPE_SECRET_KEY="sk_test_ci_local_only_not_a_real_key"
+        export STRIPE_WEBHOOK_SECRET="whsec_ci_local_only"
+        export FIREBASE_PROJECT_ID="ksi-ci-local"
+        export FIREBASE_CLIENT_EMAIL="ci@ksi-ci-local.iam.gserviceaccount.com"
+        FIREBASE_PRIVATE_KEY=$(printf '%b' "${firebase_key}")
+        export FIREBASE_PRIVATE_KEY
+        export FIREBASE_STORAGE_BUCKET="ksi-ci-local.firebasestorage.app"
+        export APP_ORIGIN="http://localhost:8081,http://localhost:5173"
+        export NODE_ENV=test
+
+        echo "Applying backend/schema.sql to the temporary local database"
+        npm run migrate --prefix backend/server
