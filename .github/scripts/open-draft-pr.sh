@@ -11,6 +11,11 @@ set -euo pipefail
 : "${GH_TOKEN:?}"
 : "${ISSUE:?}"
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=trusted-pr.sh
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/trusted-pr.sh"
+
 OWNER="mattadoyle85"
 
 comment() {
@@ -19,24 +24,7 @@ comment() {
 
 existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
   --json number,title,body,headRefName,url,isDraft,author,isCrossRepository,headRepositoryOwner)
-match=$(jq -r --arg n "$ISSUE" --arg owner "$OWNER" --arg repo_owner "${GITHUB_REPOSITORY%%/*}" '
-  def trusted:
-    (.isCrossRepository != true) and
-    ((.headRepositoryOwner.login // "") == $repo_owner) and
-    (
-      (.author.login == $owner) or
-      (.author.login == "claude") or
-      (.author.login == "claude[bot]") or
-      (.author.login == "github-actions") or
-      (.author.login == "github-actions[bot]")
-    );
-  map(select(
-    trusted and (
-      (.headRefName | test("claude/issue-" + $n + "(-|$)")) or
-      ((.title + "\n" + (.body // "")) | test("(?i)(refs|closes|fixes) #" + $n + "([^0-9]|$)"))
-    )
-  )) | .[0] // empty
-' <<<"$existing")
+match=$(find_trusted_pr "$ISSUE" "$OWNER" "${GITHUB_REPOSITORY%%/*}" <<<"$existing")
 if [ -n "$match" ]; then
   url=$(jq -r '.url' <<<"$match")
   draft=$(jq -r '.isDraft' <<<"$match")

@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Resolve the issue and skip duplicates
         id: guard
@@ -143,7 +143,8 @@ jobs:
         run: |
           set -euo pipefail
           cp .github/scripts/open-draft-pr.sh "${RUNNER_TEMP}/open-draft-pr.sh"
-          chmod +x "${RUNNER_TEMP}/open-draft-pr.sh"
+          cp .github/scripts/trusted-pr.sh "${RUNNER_TEMP}/trusted-pr.sh"
+          chmod +x "${RUNNER_TEMP}/open-draft-pr.sh" "${RUNNER_TEMP}/trusted-pr.sh"
 
       # Checkout keeps persist-credentials: false, so later steps do not inherit a
       # token in .git/config. claude-code-action fetches the base branch before it
@@ -157,7 +158,7 @@ jobs:
           set -euo pipefail
           git config --local "http.${GITHUB_SERVER_URL}/.extraheader" \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-          git fetch origin "${GITHUB_REF_NAME}" --depth=1
+          git fetch origin "${GITHUB_REF_NAME}"
 
       # workflow_dispatch has no issue payload, so the action stays in agent mode
       # and does not create the issue branch itself.

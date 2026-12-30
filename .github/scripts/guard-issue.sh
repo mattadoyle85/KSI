@@ -9,6 +9,11 @@ set -euo pipefail
 : "${EVENT_NAME:?}"
 : "${RUNNER_TEMP:?}"
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=trusted-pr.sh
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/trusted-pr.sh"
+
 OWNER="mattadoyle85"
 LOCK_LABEL="claude-lock"
 
@@ -51,24 +56,11 @@ fi
 
 existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
   --json number,title,body,headRefName,url,author,isCrossRepository,headRepositoryOwner)
-match=$(jq -r --arg n "$ISSUE" --arg owner "$OWNER" --arg repo_owner "${GITHUB_REPOSITORY%%/*}" '
-  def trusted:
-    (.isCrossRepository != true) and
-    ((.headRepositoryOwner.login // "") == $repo_owner) and
-    (
-      (.author.login == $owner) or
-      (.author.login == "claude") or
-      (.author.login == "claude[bot]") or
-      (.author.login == "github-actions") or
-      (.author.login == "github-actions[bot]")
-    );
-  map(select(
-    trusted and (
-      (.headRefName | test("claude/issue-" + $n + "(-|$)")) or
-      ((.title + "\n" + (.body // "")) | test("(?i)(refs|closes|fixes) #" + $n + "([^0-9]|$)"))
-    )
-  )) | .[0].url // empty
-' <<<"$existing")
+match_pr=$(find_trusted_pr "$ISSUE" "$OWNER" "${GITHUB_REPOSITORY%%/*}" <<<"$existing")
+match=""
+if [ -n "$match_pr" ]; then
+  match=$(jq -r '.url' <<<"$match_pr")
+fi
 if [ -n "$match" ]; then
   echo "An open trusted pull request already covers issue #${ISSUE}: ${match}"
   echo "skip=true" >> "$GITHUB_OUTPUT"

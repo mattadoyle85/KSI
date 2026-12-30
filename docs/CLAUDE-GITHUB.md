@@ -47,7 +47,7 @@ Issues must be authored by `mattadoyle85`, and the `claude` label must be added 
 
 **Manual run.** After the workflow is on `main`: **Actions → Claude issue → Run workflow**, choose `main`, enter the issue number, and start it. Only the repository owner can do this, and only from `main`. The issue must still be authored by `mattadoyle85`.
 
-A second run for the same issue is skipped while `claude-lock` is present, or while an open trusted pull request already mentions that issue or uses a `claude/issue-<number>` branch. Pull requests from forks or from other authors do not count. To try again, close any covering pull request, remove the `claude` label (this also clears `claude-lock`), then add `claude` again, or start a manual run after removing `claude-lock`.
+A second run for the same issue is skipped while `claude-lock` is present, or while an open trusted pull request already mentions that issue or uses a `claude/issue-<number>` branch. Trusted authors are `mattadoyle85`, the Claude GitHub App (`app/claude` in `gh --json author`), and GitHub Actions (`app/github-actions`). Bot authors must have `author.is_bot` when that field is present. A plain user login such as `claude` is trusted only when GitHub reports it as a bot. Pull requests from forks or from other authors do not count. To try again, close any covering pull request, remove the `claude` label (this also clears `claude-lock`), then add `claude` again, or start a manual run after removing `claude-lock`.
 
 ## What a run does
 
@@ -67,6 +67,7 @@ A second run for the same issue is skipped while `claude-lock` is present, or wh
 | GitHub App or OIDC error | Install [the Claude GitHub App](https://github.com/apps/claude) on this repository. |
 | `could not read Username for 'https://github.com'` while creating the issue branch | The workflow on `main` is missing the git credential step that lets Claude fetch the repository. Merge the fix, then remove and re-add the `claude` label. |
 | Pull request was not created (`Resource not accessible by integration`) | Enable **Allow GitHub Actions to create and approve pull requests**. |
+| Run failed after Claude opened a draft (`a pull request for branch ... already exists`) | The post-run helper did not recognise the existing pull request as trusted. Confirm the workflow on `main` treats `app/claude` as the Claude GitHub App. |
 | Workflow never starts after labeling | Confirm the workflow is on `main`, the label is exactly `claude`, the issue was authored by `mattadoyle85`, and the label was added as `mattadoyle85`. |
 | Manual run is refused | Run it from `main`, as `mattadoyle85`, with a real open issue number authored by `mattadoyle85`. |
 | A later retry is skipped immediately | Remove the `claude` label so `claude-lock` is cleared, then add `claude` again. |
