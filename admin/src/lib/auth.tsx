@@ -12,12 +12,11 @@ import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
 /**
- * Permanent "bootstrap" admins — the KSI founders. These two can always get in,
- * even on an unverified password login or if the /admins collection is empty or
- * unreachable. Everyone else is granted access through the /admins collection in
- * Firestore (managed on the Admins page) AND must have a verified email. The same
- * allowlist — including the verified-email requirement for delegated admins — is
- * enforced server-side in firestore.rules.
+ * Permanent "bootstrap" admins — the KSI founders. These two can get in even if
+ * the /admins collection is empty or unreachable. Everyone else is granted access
+ * through the /admins collection in Firestore (managed on the Admins page). All
+ * of them, founders included, must have a verified email. The same allowlist and
+ * verified-email requirement are enforced server-side in firestore.rules.
  */
 export const BOOTSTRAP_ADMINS = ["shawnleege@gmail.com", "matt@buildarray.com"];
 
@@ -66,9 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-      // Bootstrap founders resolve instantly; delegated admins must be in /admins
-      // and have a verified email (mirrors firestore.rules).
-      const ok = isBootstrap(u.email) || (u.emailVerified && (await adminDocExists(u.email)));
+      // Everyone needs a verified email. Founders then resolve instantly; delegated
+      // admins must be in /admins (mirrors firestore.rules).
+      const ok = u.emailVerified && (isBootstrap(u.email) || (await adminDocExists(u.email)));
       if (mine === gen) {
         setAllowed(ok);
         setLoading(false);
