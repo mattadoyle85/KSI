@@ -1,0 +1,67 @@
+# Claude on GitHub issues
+
+Matt can dictate a task from his phone. His assistant files it as a GitHub issue on `mattadoyle85/KSI` under Matt's account and adds the `claude` label. Claude then checks what is already built, implements a sensible slice, runs local checks, and opens a **draft** pull request linked to the issue.
+
+The workflow lives in `.github/workflows/claude-issue.yml`. It does nothing until it is on `main` and the issue is opted in.
+
+Claude must never merge, deploy, run production database migrations, send real messages, or enable live payments. Merging a change under `backend/server` publishes the live Render backend from `main`, so review the draft before merging. The website (`gh-pages`), admin console, Firestore rules, and app-store builds are published by hand as separate steps.
+
+## One-time setup
+
+You need admin access to `mattadoyle85/KSI`.
+
+1. **Merge the workflow pull request** so `.github/workflows/claude-issue.yml` is on `main`. GitHub only starts `issues` workflows from the default branch.
+
+2. **Install the Claude GitHub App** on this repository: [https://github.com/apps/claude](https://github.com/apps/claude). Choose **Only select repositories** and pick KSI. The app lets Claude comment on the issue, push a branch, and open the draft pull request.
+
+3. **Add one Claude credential** as a repository secret. Open **Settings → Secrets and variables → Actions → New repository secret**.
+
+   Use **one** of these:
+
+   | Secret name | When to use it | How to get the value |
+   |---|---|---|
+   | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Pro, Max, Team, or Enterprise subscription. This is the credential Matt already uses. | On a machine with Claude Code installed, run `claude setup-token` and paste the token it prints. |
+   | `ANTHROPIC_API_KEY` | Official Anthropic API key. Billed by API usage. | [Claude Console](https://console.anthropic.com/) → API keys. The value starts with `sk-ant-`. |
+
+   If both secrets are present, the workflow uses `ANTHROPIC_API_KEY`. If neither is present, the run fails with a message naming both secrets.
+
+   Do **not** add Render, Firebase, Stripe, EAS, Postmark, or other production secrets to this repository for Claude. The job only gets dummy local values.
+
+4. **Create the `claude` label** if it is not already there: **Issues → Labels → New label**, name `claude`. Adding that label is the opt-in.
+
+5. **Confirm GitHub Actions is enabled** for the repository (**Settings → Actions → General**).
+
+6. **Allow Actions to open pull requests.** On the same settings page, set **Workflow permissions** to **Read and write**, and tick **Allow GitHub Actions to create and approve pull requests**.
+
+Do not put the API key or token in the repository, in an issue, or in chat.
+
+Issues and the `claude` label must come from `mattadoyle85`. If the assistant files issues under another GitHub account, the workflow will not start.
+
+## Start a run
+
+**Label (usual path).** On an open issue, add the `claude` label. Creating the issue with that label already attached also starts a run. Only `mattadoyle85` can start a run this way. Other labels do nothing.
+
+**Manual run.** After the workflow is on `main`: **Actions → Claude issue → Run workflow**, choose `main`, enter the issue number, and start it. Only the repository owner can do this, and only from `main`.
+
+A second run for the same issue is skipped while an open pull request already mentions that issue or uses a `claude/issue-<number>` branch. To try again, close that pull request, then remove and re-add the `claude` label, or start a manual run.
+
+## What a run does
+
+- Time limit: 60 minutes for the job, 45 minutes for Claude, 40 conversation turns.
+- One run per issue at a time. A second label or manual start waits; it does not cancel the first.
+- Checks use a temporary local Postgres database and dummy Stripe/Firebase values. They never touch production.
+- On `main` today the automated checks are typecheck, lint, admin build, and a local schema migrate. There is no committed unit-test suite yet; if a later change adds `npm test`, Claude will run it.
+- These cannot run in this job: iOS/Android device or EAS builds, real Firebase sign-in, live Stripe, production smoke tests, GitHub Pages deploys, and app-store submission.
+- If Claude only comments and pushes no branch, the run finishes cleanly and leaves a comment on the issue explaining that no pull request was opened.
+- Review the draft. Merge only when you want that work on `main`.
+
+## If a run fails
+
+| What you see | What to do |
+|---|---|
+| Missing Claude credentials | Add `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, then re-run. |
+| GitHub App or OIDC error | Install [the Claude GitHub App](https://github.com/apps/claude) on this repository. |
+| `could not read Username for 'https://github.com'` while creating the issue branch | The workflow on `main` is missing the git credential step that lets Claude fetch the repository. Merge the fix, then remove and re-add the `claude` label. |
+| Pull request was not created (`Resource not accessible by integration`) | Enable **Allow GitHub Actions to create and approve pull requests**. |
+| Workflow never starts after labeling | Confirm the workflow is on `main`, the label is exactly `claude`, and the label was added as `mattadoyle85`. |
+| Manual run is refused | Run it from `main`, as `mattadoyle85`, with a real open issue number. |
