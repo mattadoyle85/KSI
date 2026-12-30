@@ -79,9 +79,12 @@ export const env = {
   },
   firebaseEnabled: FIREBASE_ON,
   /**
-   * Google / Apple social sign-in. Still pending provider setup in Firebase, so
-   * off by default: the welcome screen shows a friendly "coming soon" instead of
-   * erroring. Flip on with EXPO_PUBLIC_SOCIAL_AUTH=1 once the providers are live.
+   * Google / Apple sign-in, switched separately so one can go live without the
+   * other. Off by default: the welcome screen shows a friendly "coming soon"
+   * instead of erroring. Set to "1" once that provider is live in Firebase.
+   * Google in the phone apps also needs the client IDs above (see
+   * providers.native.ts).
    */
-  socialAuthEnabled: process.env.EXPO_PUBLIC_SOCIAL_AUTH === "1",
+  googleAuthEnabled: process.env.EXPO_PUBLIC_GOOGLE_AUTH === "1",
+  appleAuthEnabled: process.env.EXPO_PUBLIC_APPLE_AUTH === "1",
 } as const;
