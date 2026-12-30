@@ -28,7 +28,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useShare
 import { AppIcon } from "@/components/AppIcon";
 import { GlassFill } from "@/components/Glass";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import {
   createCollection,
   togglePostInCollection,
@@ -119,6 +119,7 @@ export function AddToCollectionSheet({
   onToggleSaved: () => void;
 }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   // Centre + cap the sheet on wide screens (tablet / unfolded iPhone Duo) so the
@@ -252,6 +253,7 @@ export function AddToCollectionSheet({
                     onChangeText={(t) => setName(t.slice(0, 40))}
                     placeholder="e.g. Sermons"
                     placeholderTextColor={tc.muted}
+                    keyboardAppearance={scheme}
                     returnKeyType="done"
                     onSubmitEditing={saveNew}
                     style={{ color: tc.foreground, fontSize: 16, paddingVertical: 2, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) }}

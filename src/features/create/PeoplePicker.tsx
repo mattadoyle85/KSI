@@ -13,7 +13,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { useUserSearch, type SearchUser } from "./useUserSearch";
 
 /** A person the author has chosen to tag. `id` is sent; the rest renders the chip. */
@@ -32,6 +32,7 @@ export function PeoplePicker({
   onChange: (next: TaggedUser[]) => void;
 }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const { results, loading } = useUserSearch(query);
@@ -95,6 +96,7 @@ export function PeoplePicker({
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="search"
+              keyboardAppearance={scheme}
             />
             {loading ? <ActivityIndicator size="small" color={tc.muted} /> : null}
           </View>

@@ -12,7 +12,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppIcon } from "@/components/AppIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { useThread } from "@/features/messages/useMessages";
 import type { DMMessage } from "@/features/messages/sample";
 
@@ -59,6 +59,7 @@ function Bubble({ m, tc }: { m: DMMessage; tc: ReturnType<typeof useThemeColors>
 
 export default function DMThread() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { convo, messages, send, seen, typing, notifyTyping } = useThread(id ?? "");
@@ -124,6 +125,7 @@ export default function DMThread() {
             }}
             placeholder="Message…"
             placeholderTextColor={tc.muted}
+            keyboardAppearance={scheme}
             style={{ flex: 1, color: tc.foreground, fontSize: 15, paddingVertical: Platform.OS === "web" ? 10 : 0 }}
             onSubmitEditing={submit}
             returnKeyType="send"

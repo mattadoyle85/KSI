@@ -34,7 +34,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { sampleCampaign } from "@/features/give/sampleCampaigns";
 import { env } from "@/lib/env";
 import { type PickedMedia } from "@/features/create/upload";
@@ -115,6 +115,7 @@ function GlossyButton({
 
 export default function CreatePost() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [step, setStep] = useState<Step>("pick");
@@ -324,6 +325,7 @@ export default function CreatePost() {
           placeholderTextColor={tc.muted}
           value={caption}
           onChangeText={setCaption}
+          keyboardAppearance={scheme}
         />
         <Pressable hitSlop={6} onPress={() => setShowEmoji((v) => !v)} className="self-start py-1">
           <AppIcon name="smile" size={22} color={showEmoji ? colors.brand.bright : tc.muted} />

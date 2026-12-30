@@ -17,7 +17,7 @@ import { GlassFill } from "@/components/Glass";
 import type { IconName } from "@/components/icons";
 import { env } from "@/lib/env";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import type { Author } from "@/features/feed/types";
 
 const GREEN = colors.brand.bright;
@@ -45,6 +45,7 @@ const LIVE_ACTIONS = ACTIONS.filter((a) => a.key === "copy" || a.key === "extern
 
 export function ShareSheet({ visible, onClose, link, title }: { visible: boolean; onClose: () => void; link: string; title?: string }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   // Centre + cap the sheet on wide screens (tablet / iPhone Duo); 0 inset on phones.
@@ -133,7 +134,7 @@ export function ShareSheet({ visible, onClose, link, title }: { visible: boolean
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 4 }}>
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: tc.foreground + "12", borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
             <AppIcon name="search" size={16} color={tc.muted} />
-            <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={tc.muted} style={{ flex: 1, color: tc.foreground, fontSize: 15 }} />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={tc.muted} style={{ flex: 1, color: tc.foreground, fontSize: 15 }} keyboardAppearance={scheme} />
           </View>
         </View>
 

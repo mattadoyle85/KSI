@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/AppIcon";
 import { colors } from "@/theme/colors";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { money } from "@/lib/format";
 import { api, ApiError } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -38,6 +38,7 @@ const is403 = (e: unknown) => e instanceof ApiError && e.status === 403;
 
 export default function OrgDashboard() {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const [balance, setBalance] = useState<Balance>({ balance: 0, currency: "USD" });
   const [methods, setMethods] = useState<PayoutMethod[]>([]);
@@ -244,6 +245,7 @@ export default function OrgDashboard() {
                   placeholderTextColor={tc.muted}
                   value={amount}
                   onChangeText={setAmount}
+                  keyboardAppearance={scheme}
                 />
               </View>
               <Pressable

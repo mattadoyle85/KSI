@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet } from "react-native";
 import { AppIcon } from "@/components/AppIcon";
-import { useThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode } from "@/theme/useTheme";
 import { storage } from "@/lib/storage";
 import { CATEGORIES, KEYWORDS } from "./emojiData";
 
@@ -26,6 +26,7 @@ function loadRecents(): string[] {
 
 export function EmojiPicker({ onSelect, height = 300 }: { onSelect: (emoji: string) => void; height?: number }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("recent");
   const [recents, setRecents] = useState<string[]>(loadRecents);
@@ -64,6 +65,7 @@ export function EmojiPicker({ onSelect, height = 300 }: { onSelect: (emoji: stri
           onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
+          keyboardAppearance={scheme}
         />
       </View>
 

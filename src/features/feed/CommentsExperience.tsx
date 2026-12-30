@@ -43,7 +43,7 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ShareSheet } from "@/components/ShareSheet";
 import { colors } from "@/theme/colors";
-import { useThemeColors, type ThemeColors } from "@/theme/useTheme";
+import { useThemeColors, useThemeMode, type ThemeColors } from "@/theme/useTheme";
 import { relativeTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useComments } from "@/features/comments/useComments";
@@ -153,6 +153,7 @@ function Media({ item, muted, onToggleMute, showMute }: { item: FeedItem; muted:
 
 export function CommentsExperience({ postId }: { postId: string }) {
   const tc = useThemeColors();
+  const { scheme } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { user } = useAuth();
@@ -393,6 +394,7 @@ export function CommentsExperience({ postId }: { postId: string }) {
                 onBlur={closeComposer}
                 onSubmitEditing={send}
                 returnKeyType="send"
+                keyboardAppearance={scheme}
               />
               {text.trim() ? (
                 <Pressable hitSlop={6} onPress={send} accessibilityRole="button" accessibilityLabel="Post comment">

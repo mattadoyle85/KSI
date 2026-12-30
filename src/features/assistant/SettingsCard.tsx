@@ -128,7 +128,7 @@ function Row({ row, tc, on, onToggle, themeMode, onCycleTheme, divider }: {
 /* ------------------------------------------------------------------- card */
 
 export function SettingsCard({ tc }: { tc: ThemeColors }) {
-  const { mode, setMode } = useThemeMode();
+  const { mode, setMode, scheme } = useThemeMode();
   const [values, setValues] = useState<Record<string, boolean>>(DEFAULTS);
   const [query, setQuery] = useState("");
 
@@ -151,6 +151,7 @@ export function SettingsCard({ tc }: { tc: ThemeColors }) {
           placeholder="Search settings"
           placeholderTextColor={tc.muted}
           style={{ flex: 1, color: tc.foreground, fontSize: 14 }}
+          keyboardAppearance={scheme}
         />
       </View>
 
