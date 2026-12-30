@@ -69,8 +69,19 @@ export function GlassButton({
 
   // Translucent fill: clear glass is a whisper of white; coloured glass is its
   // tint at low alpha so the backdrop still glows through.
-  const rim = resolvedTint ? rgba(resolvedTint, 0.95) : "rgba(255,255,255,0.45)";
+  // The bright rim reads as a bevel on web (where backdrop-filter refracts
+  // behind it); on native the same 1px rim shows as a hard white hairline along
+  // the top edge, so we soften it there while leaving web untouched.
+  const onWeb = Platform.OS === "web";
+  const rim = resolvedTint
+    ? rgba(resolvedTint, onWeb ? 0.95 : 0.55)
+    : onWeb
+      ? "rgba(255,255,255,0.45)"
+      : "rgba(255,255,255,0.12)";
   const resolvedText = textColor ?? "#ffffff";
+  // Top specular stop: near-opaque white gives the glass sheen on web; on native
+  // that bright cap arcs into a white line at the top, so dial it back.
+  const glossTop = onWeb ? 0.9 : 0.32;
 
   const containerStyle = useAnimatedStyle(() => ({
     transform: [
@@ -122,7 +133,7 @@ export function GlassButton({
         <Svg width="100%" height="100%" preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="glass-gloss" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
+              <Stop offset="0%" stopColor="#ffffff" stopOpacity={glossTop} />
               <Stop offset="45%" stopColor="#ffffff" stopOpacity={0.12} />
               <Stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
             </LinearGradient>

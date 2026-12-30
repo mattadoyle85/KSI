@@ -5,9 +5,10 @@
  * it (numbered badges when `multiple`, a single highlight otherwise) and emits
  * the chosen assets as `PickedMedia` via `onChange`.
  *
- * Photo-library uris are `ph://` (iOS) / `content://` (Android); expo-image
- * renders those for the thumbnails, and on selection we resolve a file uri via
- * `getAssetInfoAsync().localUri` so the upload path (fetch → blob) works.
+ * Photo-library uris are `ph://` (iOS) / `content://` (Android). iOS `ph://`
+ * uris do NOT render in <Image>, so each thumbnail resolves a displayable file
+ * uri via `getAssetInfoAsync().localUri` (cached per asset); the same resolve
+ * runs on selection so the upload path (fetch → blob) works.
  *
  * Web has its own one-tap fallback in MediaGrid.web.tsx (browsers can't
  * enumerate the library).
@@ -15,6 +16,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   Text,
@@ -63,6 +65,47 @@ async function assetToPicked(asset: MediaLibrary.Asset): Promise<PickedMedia> {
     height: asset.height || undefined,
     durationMs: asset.duration ? Math.round(asset.duration * 1000) : undefined,
   };
+}
+
+/**
+ * iOS `ph://` uris don't render in <Image>, so resolve each thumbnail to a
+ * displayable file uri (`localUri`) and cache it per asset id so re-renders and
+ * FlatList recycling don't re-resolve. Android uris (`content://`/`file://`)
+ * render directly, so we only resolve `ph://`.
+ */
+const thumbUriCache = new Map<string, string>();
+
+function Thumb({ asset, placeholder }: { asset: MediaLibrary.Asset; placeholder: string }) {
+  const needsResolve = typeof asset.uri === "string" && asset.uri.startsWith("ph://");
+  const [uri, setUri] = useState<string | undefined>(
+    needsResolve ? thumbUriCache.get(asset.id) : asset.uri,
+  );
+  useEffect(() => {
+    if (!needsResolve || uri) return;
+    let active = true;
+    (async () => {
+      try {
+        const info = await MediaLibrary.getAssetInfoAsync(asset);
+        const resolved = info.localUri ?? asset.uri;
+        if (resolved) thumbUriCache.set(asset.id, resolved);
+        if (active && resolved) setUri(resolved);
+      } catch {
+        if (active) setUri(asset.uri);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset.id]);
+  return (
+    <Image
+      source={uri ? { uri } : undefined}
+      style={{ width: "100%", height: "100%", backgroundColor: placeholder }}
+      contentFit="cover"
+      transition={120}
+    />
+  );
 }
 
 const CAMERA_ITEM = { __camera: true } as const;
@@ -138,6 +181,19 @@ export function MediaGrid({ kind = "images", multiple, onChange }: Props) {
 
   const openCamera = async () => {
     try {
+      // The camera needs its OWN permission (separate from photo-library read).
+      // launchCameraAsync does not request it for us and rejects when it's
+      // missing, so ask first and make a denial visible instead of silent.
+      const camPerm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!camPerm.granted) {
+        Alert.alert(
+          "Camera access needed",
+          camPerm.canAskAgain
+            ? "Allow camera access to take a photo or video."
+            : "Camera access is off. Turn it on in Settings > Kingdom Seed to take a photo or video.",
+        );
+        return;
+      }
       const res = await ImagePicker.launchCameraAsync({
         mediaTypes: kind === "videos" ? ["videos"] : ["images"],
         quality: 1,
@@ -158,8 +214,13 @@ export function MediaGrid({ kind = "images", multiple, onChange }: Props) {
       setPicked(nextPicked);
       setOrder(nextOrder);
       emit(nextOrder, nextPicked);
-    } catch {
-      // camera unavailable / permission denied — ignore, the grid still works
+    } catch (e) {
+      // Surface the failure instead of swallowing it, so a broken capture is
+      // visible rather than looking like a dead button.
+      Alert.alert(
+        "Couldn't open the camera",
+        e instanceof Error && e.message ? e.message : "Please try again.",
+      );
     }
   };
 
@@ -221,7 +282,7 @@ export function MediaGrid({ kind = "images", multiple, onChange }: Props) {
         const isVid = item.mediaType === MediaLibrary.MediaType.video;
         return (
           <Pressable onPress={() => toggle(item)} style={{ width: cell, height: cell }}>
-            <Image source={{ uri: item.uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            <Thumb asset={item} placeholder={tc.foreground + "12"} />
             {on ? <View style={{ position: "absolute", inset: 0, borderWidth: 3, borderColor: colors.brand.bright }} /> : null}
             {isVid ? (
               <View style={{ position: "absolute", bottom: 4, left: 4, flexDirection: "row", alignItems: "center", gap: 3 }}>

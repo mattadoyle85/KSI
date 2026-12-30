@@ -70,10 +70,15 @@ export function AuthButton({
   const textColor =
     variant === "blue" || variant === "gold" ? colors.warm.ink : colors.warm.cream;
 
+  // The light glass rim is a web affordance: box-shadow/backdrop-filter give the
+  // pill depth so a faint white edge reads as a bevel. On native there's no
+  // blur/refraction behind it, so the 1px rim shows up as a hard white hairline
+  // along the top edge — so we drop it there (tinted) / keep only a whisper
+  // (frost), while web is unchanged.
   const borderColor = isTinted
-    ? "rgba(255,255,255,0.22)" // bright top-rim glass edge
+    ? (onWeb ? "rgba(255,255,255,0.22)" : "transparent") // bright top-rim glass edge (web only)
     : variant === "glass"
-      ? "rgba(255,255,255,0.14)"
+      ? (onWeb ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.06)")
       : variant === "outline"
         ? colors.warm.line
         : "transparent";

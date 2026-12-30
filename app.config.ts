@@ -47,7 +47,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   ios: {
     bundleIdentifier: BUNDLE_ID,
-    supportsTablet: false,
+    // Declare large-screen support so iOS runs the app natively at the full
+    // window size instead of the letterboxed iPhone "compatibility mode" on
+    // iPad and the unfolded iPhone Duo (foldable). Combined with
+    // requireFullScreen:false this makes the app resizable to fill the real
+    // window. Layout stays portrait (see `orientation` above); the UI is
+    // responsive via useWindowDimensions, so the extra width is used, not scaled.
+    supportsTablet: true,
+    // UIRequiresFullScreen=false: opt in to being resizable (Split View / Slide
+    // Over), which is what lets the window fill the unfolded screen rather than
+    // snapping to a fixed phone-sized canvas. This is Expo's default, set here
+    // explicitly to document the intent.
+    requireFullScreen: false,
     usesAppleSignIn: true,
     associatedDomains: [`applinks:${DEEP_LINK_HOST}`],
     infoPlist: {

@@ -120,7 +120,11 @@ export function AddToCollectionSheet({
 }) {
   const tc = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Centre + cap the sheet on wide screens (tablet / unfolded iPhone Duo) so the
+  // rows sit in a comfortable centred column instead of stretching edge-to-edge;
+  // 0 inset on phones and narrow viewports (matches the other bottom sheets).
+  const hInset = Math.max(0, (width - 560) / 2);
   const reduce = useReducedMotion();
   const state = useCollectionsState();
   const [mounted, setMounted] = useState(visible);
@@ -185,7 +189,7 @@ export function AddToCollectionSheet({
 
       <Animated.View
         style={[
-          { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 10, paddingTop: 6, maxHeight: height * 0.8 },
+          { position: "absolute", left: hInset, right: hInset, bottom: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: tc.foreground + "12", paddingBottom: insets.bottom + 10, paddingTop: 6, maxHeight: height * 0.8 },
           sheetStyle,
         ]}
       >
