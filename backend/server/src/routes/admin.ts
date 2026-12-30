@@ -3,15 +3,43 @@
 // could point at once this backend is live.
 import { Router } from "express";
 import { query, tx } from "../db.js";
-import { requireAuth, requireAdmin, baseHandle } from "../auth.js";
+import {
+  requireAuth,
+  requireAdmin,
+  requireAdminAccount,
+  requireFullAdmin,
+  requireLiveSession,
+  baseHandle,
+  SECOND_FACTOR_REQUIRED,
+} from "../auth.js";
 import { asyncHandler, HttpError } from "../http.js";
 import { env } from "../env.js";
-import { setPasswordForEmail, createUserWithPassword } from "../firebase.js";
+import {
+  setPasswordForEmail,
+  createUserWithPassword,
+  isListedAdmin,
+  loginUidForEmail,
+  removeSecondFactors,
+  revokeSessions,
+} from "../firebase.js";
 import { startCharityOnboarding } from "../lib/connectOnboarding.js";
-import { sendEmail, charityApprovedEmail } from "../lib/email.js";
+import { sendEmail, charityApprovedEmail, secondStepResetEmail } from "../lib/email.js";
 import { mediaUrl, newStorageKey, signedUploadUrl, IMAGE_CONTENT_TYPES } from "../storage.js";
 
 export const adminRouter = Router();
+
+// GET /admin/second-step — where this sign-in stands on two-step sign-in. Ahead
+// of the gate below on purpose: an admin refused there for want of a second
+// factor still needs to read this.
+adminRouter.get("/admin/second-step", requireAuth, requireAdminAccount, (req, res) => {
+  const active = req.secondFactor === true;
+  res.json({
+    required: env.adminSecondStepRequired,
+    active,
+    canReset: active && req.founderEmail !== undefined,
+  });
+});
+
 // Gate by path: this router is mounted at the root, so a bare use() would also
 // apply to every router mounted after it and lock ordinary users out. Any admin
 // route added outside these prefixes needs its own entry here.
@@ -80,12 +108,20 @@ adminRouter.post(
     if (!["user", "charity_admin", "moderator"].includes(role)) {
       throw new HttpError(400, "role must be user, charity_admin or moderator");
     }
+    // The creator holds the new login's password, so only a full admin may make one
+    // for a founder address.
+    const isFullAdmin = req.user!.role === "admin";
+    if (env.adminEmails.includes(email) && !isFullAdmin) {
+      throw new HttpError(403, "full admin access required");
+    }
 
     // Create the Firebase login first; a taken email throws before we write any
     // Postgres row, so there's nothing to roll back.
     let uid: string;
     try {
-      uid = await createUserWithPassword(email, password, name);
+      // Unverified when a moderator makes it: a verified login for an address on the
+      // Firestore /admins list would open the console. Nothing in the app needs it.
+      uid = await createUserWithPassword(email, password, name, isFullAdmin);
     } catch (e: any) {
       if (e?.code === "auth/email-already-exists") {
         throw new HttpError(409, "an account with that email already exists");
@@ -123,7 +159,8 @@ adminRouter.post(
 // POST /admin/users/:id/status — suspend or reactivate a user. Suspension is
 // enforced in requireAuth (a suspended user gets 403 on every authenticated
 // call) and they're filtered out of discover/feeds, so this is the full switch.
-// Admins can't be suspended, to avoid locking the console out.
+// Admins can't be suspended, to avoid locking the console out, and only a full
+// admin can suspend a founder address that hasn't been promoted yet.
 adminRouter.post(
   "/admin/users/:id/status",
   asyncHandler(async (req, res) => {
@@ -131,15 +168,24 @@ adminRouter.post(
     if (!["active", "suspended"].includes(status)) {
       throw new HttpError(400, "status must be active or suspended");
     }
-    const target = await query<{ role: string }>(`select role from users where id = $1`, [req.params.id]);
-    if (!target.rowCount) throw new HttpError(404, "user not found");
-    if (status === "suspended" && target.rows[0]!.role === "admin") {
-      throw new HttpError(403, "an admin account can't be suspended");
-    }
     const r = await query(
-      `update users set status = $1 where id = $2 returning id, status`,
-      [status, req.params.id]
+      `update users set status = $1
+        where id = $2
+          and ($1 <> 'suspended'
+               or (role <> 'admin'
+                   and ($3::boolean or lower(coalesce(email, '')) <> all($4::text[]))))
+        returning id, status`,
+      [status, req.params.id, req.user!.role === "admin", env.adminEmails]
     );
+    if (!r.rowCount) {
+      // Refused or missing: look only to say which.
+      const target = await query<{ role: string }>(`select role from users where id = $1`, [req.params.id]);
+      if (!target.rowCount) throw new HttpError(404, "user not found");
+      throw new HttpError(
+        403,
+        target.rows[0]!.role === "admin" ? "an admin account can't be suspended" : "full admin access required"
+      );
+    }
     res.json(r.rows[0]);
   })
 );
@@ -863,8 +909,10 @@ adminRouter.post(
 // password-reset-email flow yet, so an admin sets it here. Restricted to the
 // configured admin accounts (ADMIN_EMAILS) so it can't be used to seize ordinary
 // user accounts. The account is marked email-verified so it can sign in at once.
+// Full admins only: a moderator could otherwise take over a founder's login.
 adminRouter.post(
   "/admin/set-password",
+  requireFullAdmin,
   asyncHandler(async (req, res) => {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     const password = String(req.body?.password ?? "");
@@ -875,5 +923,60 @@ adminRouter.post(
     }
     const { created } = await setPasswordForEmail(email, password);
     res.json({ ok: true, email, created });
+  })
+);
+
+// POST /admin/second-step/reset  { email }
+// For an admin who lost their phone: a founder clears their second factor so they
+// can set it up again. The founder must have used their own second factor, even
+// while ADMIN_SECOND_STEP_REQUIRED is off, or a stolen password could undo it.
+adminRouter.post(
+  "/admin/second-step/reset",
+  requireLiveSession,
+  asyncHandler(async (req, res) => {
+    const byEmail = req.founderEmail; // from the token: the stored one can be out of date
+    if (!byEmail) throw new HttpError(403, "only a founder can reset two-step sign-in");
+    if (!req.secondFactor) return res.status(403).json(SECOND_FACTOR_REQUIRED);
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "a valid email is required");
+
+    const by = req.user!;
+    const uid = await loginUidForEmail(email);
+    if (uid === by.firebase_uid) {
+      throw new HttpError(400, "you can't reset your own two-step sign-in; ask another founder");
+    }
+    const notFound = new HttpError(404, "no admin account found for that email");
+    if (!uid) throw notFound;
+    const hasRole =
+      env.adminEmails.includes(email) ||
+      (
+        await query(
+          `select 1 from users where firebase_uid = $1 and role in ('admin', 'moderator')`,
+          [uid]
+        )
+      ).rowCount;
+    if (!hasRole) {
+      // People added on the Admins page may have no role here, only a Firestore entry.
+      const listed = await isListedAdmin(email).catch((e: unknown) => {
+        console.error("[admin] couldn't read the Firestore admin list:", e);
+        throw new HttpError(503, "couldn't check the admin list, so nothing was changed; try again");
+      });
+      if (!listed) throw notFound;
+    }
+
+    await removeSecondFactors(uid);
+    // Logged before the next step so the removal is on record even if that fails.
+    console.log(
+      `[audit] second step reset: ${byEmail} (${by.firebase_uid}) reset ${email} (${uid})`
+    );
+    await revokeSessions(uid);
+
+    // sendEmail never throws, so a failed email can't fail the reset.
+    const sent = await sendEmail({
+      to: email,
+      ...secondStepResetEmail({ byName: by.name, byEmail }),
+    });
+    if (!sent.sent) console.warn(`[audit] second step reset email to ${email} not sent: ${sent.reason}`);
+    res.json({ ok: true, email });
   })
 );

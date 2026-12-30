@@ -1,7 +1,7 @@
 // HTTP client for the KSI Postgres backend's /admin API. The console authenticates
 // with the signed-in admin's Firebase ID token (Bearer); the backend verifies it,
-// upserts the user and gates /admin/* with requireAdmin (founders are promoted to
-// role 'admin'). This replaces the old direct-to-Firestore data layer so the admin
+// upserts the user and gates /admin/* with requireAdmin (founders with a verified
+// email are promoted to role 'admin'). This replaces the old direct-to-Firestore data layer so the admin
 // console and the app read/write ONE dataset (Postgres).
 import { auth } from "@/lib/firebase";
 
@@ -9,11 +9,30 @@ const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Machine-readable reason, when the backend sends one (e.g. "second_factor_required"). */
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
+}
+
+export const SECOND_STEP_PATH = "/admin/second-step";
+
+let refusalListener: ((code: string) => void) | null = null;
+
+/**
+ * Hear about any admin call refused (403) with a reason code, so the gate can put
+ * up the right screen mid-session. The second-step check itself isn't reported:
+ * its caller handles the answer. Returns an unsubscribe.
+ */
+export function onRefusal(listener: (code: string) => void): () => void {
+  refusalListener = listener;
+  return () => {
+    if (refusalListener === listener) refusalListener = null;
+  };
 }
 
 async function buildHeaders(hasBody: boolean): Promise<Record<string, string>> {
@@ -40,16 +59,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!res.ok) {
     let msg = `Request failed (${res.status}).`;
+    let code: string | undefined;
     try {
       const j = await res.json();
       if (j?.error) msg = String(j.error);
+      if (typeof j?.code === "string") code = j.code;
     } catch {
       /* non-JSON error body */
     }
     if (res.status === 401) {
       msg = "Your admin sign-in isn't authorized on the backend.";
     }
-    throw new ApiError(res.status, msg);
+    if (res.status === 403 && code && path !== SECOND_STEP_PATH) refusalListener?.(code);
+    throw new ApiError(res.status, msg, code);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -71,6 +93,11 @@ export function setAdminPassword(email: string, password: string) {
     email,
     password,
   });
+}
+
+/** Remove an admin's authenticator so they set it up again at their next sign-in. */
+export function resetSecondStep(email: string) {
+  return api.post<{ ok: true; email: string }>(`${SECOND_STEP_PATH}/reset`, { email });
 }
 
 /**

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from "firebase/firestore";
-import { ShieldCheck, UserPlus, Trash2, Loader2, Crown, KeyRound } from "lucide-react";
+import { ShieldCheck, UserPlus, Trash2, Loader2, Crown, KeyRound, Smartphone, RotateCcw } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui/bits";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 import { BOOTSTRAP_ADMINS, isBootstrap } from "@/lib/auth";
-import { setAdminPassword } from "@/lib/api";
+import { resetSecondStep, setAdminPassword } from "@/lib/api";
+import { useSecondStep } from "@/lib/secondStep";
 
 type AdminDoc = { email: string; addedBy?: string; addedAt?: string };
 
@@ -13,6 +14,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AdminsPage() {
   const { user } = useAuth();
+  const { check, enrolled, requestSetup } = useSecondStep();
+  const canReset = check.state === "known" && check.canReset;
+  const myEmail = user?.email?.toLowerCase();
+  const [resetTarget, setResetTarget] = useState<string | null>(null);
   const [admins, setAdmins] = useState<AdminDoc[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [subError, setSubError] = useState<string | null>(null);
@@ -82,7 +87,13 @@ export function AdminsPage() {
     }
   };
 
+  const openReset = (e: string) => {
+    setPwTarget(null);
+    setResetTarget((cur) => (cur === e ? null : e));
+  };
+
   const openPw = (e: string) => {
+    setResetTarget(null);
     setPwTarget((cur) => (cur === e ? null : e));
     setPwValue("");
     setPwMsg(null);
@@ -113,6 +124,33 @@ export function AdminsPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
+      {/* Your own second step */}
+      <div className="rounded-2xl border border-border bg-card/40 p-5">
+        <div className="mb-1 flex items-center gap-2 font-medium">
+          <Smartphone className="size-4 text-primary" /> Your second step
+          <Badge tone={enrolled ? "green" : "neutral"}>{enrolled ? "On" : "Off"}</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {enrolled
+            ? "You enter a code from your authenticator app each time you sign in."
+            : "Protect your sign-in with a 6-digit code from an authenticator app on your phone."}
+        </p>
+        {check.state === "unknown" ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Couldn’t check your second step with the backend just now, so this may be out of date.
+          </p>
+        ) : null}
+        {!enrolled ? (
+          <button
+            type="button"
+            onClick={requestSetup}
+            className="mt-4 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+          >
+            <Smartphone className="size-4" /> Set up your authenticator
+          </button>
+        ) : null}
+      </div>
+
       {/* Add admin */}
       <div className="rounded-2xl border border-border bg-card/40 p-5">
         <div className="mb-1 flex items-center gap-2 font-medium">
@@ -169,7 +207,9 @@ export function AdminsPage() {
                 >
                   <KeyRound className="size-4" />
                 </button>
+                {canReset && myEmail !== e ? <ResetButton onClick={() => openReset(e)} /> : null}
               </div>
+              {canReset && resetTarget === e ? <ResetPanel email={e} onClose={() => setResetTarget(null)} /> : null}
               {pwTarget === e ? (
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/60 p-3">
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -205,28 +245,34 @@ export function AdminsPage() {
           ))}
 
           {extraAdmins.map((a) => (
-            <li key={a.email} className="flex items-center gap-3 py-3">
-              <Avatar name={a.email} size={32} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 truncate text-sm">
-                  {a.email}
-                  {user?.email?.toLowerCase() === a.email ? <Badge tone="blue">you</Badge> : null}
-                </div>
-                {a.addedBy ? (
-                  <div className="truncate text-xs text-muted-foreground">
-                    Added by {a.addedBy}
-                    {a.addedAt ? ` · ${a.addedAt.slice(0, 10)}` : ""}
+            <li key={a.email} className="flex flex-col gap-2 py-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={a.email} size={32} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 truncate text-sm">
+                    {a.email}
+                    {user?.email?.toLowerCase() === a.email ? <Badge tone="blue">you</Badge> : null}
                   </div>
-                ) : null}
+                  {a.addedBy ? (
+                    <div className="truncate text-xs text-muted-foreground">
+                      Added by {a.addedBy}
+                      {a.addedAt ? ` · ${a.addedAt.slice(0, 10)}` : ""}
+                    </div>
+                  ) : null}
+                </div>
+                {canReset && myEmail !== a.email ? <ResetButton onClick={() => openReset(a.email)} /> : null}
+                <button
+                  type="button"
+                  onClick={() => void remove(a.email)}
+                  title="Remove admin"
+                  className="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => void remove(a.email)}
-                title="Remove admin"
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
-              >
-                <Trash2 className="size-4" />
-              </button>
+              {canReset && resetTarget === a.email ? (
+                <ResetPanel email={a.email} onClose={() => setResetTarget(null)} />
+              ) : null}
             </li>
           ))}
 
@@ -235,6 +281,72 @@ export function AdminsPage() {
           ) : null}
         </ul>
       </div>
+    </div>
+  );
+}
+
+function ResetButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Reset second step"
+      aria-label="Reset second step"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-primary/10 hover:text-primary"
+    >
+      <RotateCcw className="size-4" />
+    </button>
+  );
+}
+
+/** Explains what a reset does and asks before doing it. */
+function ResetPanel({ email, onClose }: { email: string; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const reset = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await resetSecondStep(email);
+      setMsg({ ok: true, text: "Second step reset. They need to set it up again. Anywhere they’re still signed in can take up to an hour to sign out." });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not reset the second step." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/60 p-3">
+      {msg?.ok ? null : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Reset the second step for <span className="break-words text-foreground">{email}</span>? They’ll be signed out
+            and must set up their authenticator again. Only do this if you’re sure the request came from them.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void reset()}
+              disabled={busy}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+              Reset second step
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+      {msg ? <p className={`text-xs ${msg.ok ? "text-emerald-600" : "text-destructive"}`}>{msg.text}</p> : null}
     </div>
   );
 }

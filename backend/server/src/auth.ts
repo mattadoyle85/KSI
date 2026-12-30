@@ -1,7 +1,7 @@
 // Express auth middleware. requireAuth verifies the Firebase ID token, upserts
 // a row in `users` keyed by firebase_uid, and attaches the DB user to req.
 import type { Request, Response, NextFunction } from "express";
-import { verifyIdToken } from "./firebase.js";
+import { isEndedSession, verifyIdToken, verifyLiveIdToken } from "./firebase.js";
 import { query } from "./db.js";
 import { env } from "./env.js";
 
@@ -23,6 +23,14 @@ declare global {
     interface Request {
       user?: AuthUser;
       firebaseEmailVerified?: boolean;
+      /** The token or the stored row has an ADMIN_EMAILS address, unproven by this sign-in. */
+      adminEmailUnverified?: boolean;
+      /** The ADMIN_EMAILS address this sign-in proved it owns; unset for everyone else. */
+      founderEmail?: string;
+      /** This sign-in used a second factor. */
+      secondFactor?: boolean;
+      /** An admin or moderator held back only for want of a second factor. */
+      adminSecondFactorMissing?: boolean;
     }
   }
 }
@@ -40,16 +48,35 @@ export function baseHandle(email: string | null, name: string | null, uid: strin
 }
 
 /**
+ * Where a sign-in stands against ADMIN_EMAILS. Anyone can register an address
+ * they don't own, so only a verified one counts as a founder.
+ */
+export function founderStatus(
+  email: string | null | undefined,
+  emailVerified: boolean,
+  adminEmails: string[] = env.adminEmails
+): "none" | "unverified" | "verified" {
+  if (!email || !adminEmails.includes(email.toLowerCase())) return "none";
+  return emailVerified ? "verified" : "unverified";
+}
+
+/** The same user without platform powers. In memory only; the row is untouched. */
+export function withoutAdminPower(u: AuthUser): AuthUser {
+  return u.role === "admin" || u.role === "moderator" ? { ...u, role: "user" } : u;
+}
+
+/**
  * Find the user by firebase_uid, inserting on first sign-in. Founders in
- * ADMIN_EMAILS are promoted to role 'admin'.
+ * ADMIN_EMAILS with a verified email are promoted to role 'admin'.
  */
 async function upsertUser(decoded: {
   uid: string;
   email?: string;
   name?: string;
+  isFounder: boolean;
 }): Promise<AuthUser> {
   const email = decoded.email ?? null;
-  const isFounder = !!email && env.adminEmails.includes(email.toLowerCase());
+  const { isFounder } = decoded;
 
   const existing = await query<AuthUser>(
     `select id, firebase_uid, handle, name, email, role, status, verified
@@ -99,7 +126,30 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const decoded = await verifyIdToken(token);
     req.firebaseEmailVerified = decoded.email_verified === true;
-    req.user = await upsertUser({ uid: decoded.uid, email: decoded.email, name: decoded.name });
+    const founder = founderStatus(decoded.email, req.firebaseEmailVerified);
+    const user = await upsertUser({
+      uid: decoded.uid,
+      email: decoded.email,
+      name: decoded.name,
+      isFounder: founder === "verified",
+    });
+    // Firebase documents only "phone" here. The exact value for an authenticator
+    // app (TOTP) is still to be confirmed, so any non-empty value counts.
+    const factor: unknown = decoded.firebase?.sign_in_second_factor;
+    req.secondFactor = typeof factor === "string" && factor !== "";
+    req.founderEmail = founder === "verified" ? decoded.email : undefined;
+    // Downgraded here so every role check downstream is covered, even when the
+    // row already says admin. The stored email counts too: a login's email can be
+    // changed in Firebase, and the row keeps the founder address it was made with.
+    req.adminEmailUnverified = founder !== "verified" &&
+      (founder === "unverified" || founderStatus(user.email, false) === "unverified");
+    req.adminSecondFactorMissing =
+      env.adminSecondStepRequired &&
+      !req.secondFactor &&
+      !req.adminEmailUnverified &&
+      (user.role === "admin" || user.role === "moderator");
+    req.user =
+      req.adminEmailUnverified || req.adminSecondFactorMissing ? withoutAdminPower(user) : user;
     if (req.user.status === "suspended") {
       return res.status(403).json({ error: "account suspended" });
     }
@@ -109,12 +159,55 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-/** Gate for admin/moderation routes — must be signed in AND role admin/moderator. */
-export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+export const SECOND_FACTOR_REQUIRED = {
+  error:
+    "Admin access needs your authenticator code. Sign in again with it, or set it up in the admin console.",
+  code: "second_factor_required",
+};
+
+/**
+ * Admins and moderators, including one held back for want of a second factor.
+ * Only for telling them so; anything with admin power uses requireAdmin.
+ */
+export function requireAdminAccount(req: Request, res: Response, next: NextFunction) {
   const u = req.user;
   if (!u) return res.status(401).json({ error: "not authenticated" });
-  if (u.role !== "admin" && u.role !== "moderator") {
+  if (req.adminEmailUnverified) {
+    return res.status(403).json({
+      error: "Verify your email address to use admin access, then sign in again.",
+      code: "email_unverified",
+    });
+  }
+  if (u.role !== "admin" && u.role !== "moderator" && !req.adminSecondFactorMissing) {
     return res.status(403).json({ error: "admin access required" });
+  }
+  next();
+}
+
+/** Gate for admin/moderation routes — must be signed in AND role admin/moderator. */
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.adminSecondFactorMissing) return res.status(403).json(SECOND_FACTOR_REQUIRED);
+  return requireAdminAccount(req, res, next);
+}
+
+/**
+ * Used after requireAuth on the most sensitive routes: also refuses a session
+ * that was signed out elsewhere, which requireAuth accepts for up to an hour.
+ */
+export async function requireLiveSession(req: Request, res: Response, next: NextFunction) {
+  try {
+    await verifyLiveIdToken(bearer(req) ?? "");
+    next();
+  } catch (e) {
+    if (!isEndedSession(e)) return next(e); // Firebase trouble, not a bad session
+    return res.status(401).json({ error: "Your session has ended. Sign in again." });
+  }
+}
+
+/** Stricter gate, used after requireAdmin: role admin only, not moderator. */
+export function requireFullAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ error: "full admin access required" });
   }
   next();
 }

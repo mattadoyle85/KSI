@@ -43,6 +43,10 @@ services:
         value: https://ksi-app-6ed14.web.app,https://mattadoyle85.github.io
       - key: ADMIN_EMAILS
         value: shawnleege@gmail.com,matt@buildarray.com
+      # "1" = on, anything else = off. sync:false so a Blueprint sync can't
+      # overwrite what was set in the dashboard.
+      - key: ADMIN_SECOND_STEP_REQUIRED
+        sync: false
 
 databases:
   - name: ksi-db
