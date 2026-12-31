@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList, StyleSheet } from "react-native";
+import { ActivityIndicator, View, Text, TextInput, Pressable, ScrollView, FlatList, StyleSheet, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -238,15 +238,25 @@ export default function Search() {
   const [seg, setSeg] = useState<(typeof SEGMENTS)[number]>(initialSeg);
   const [q, setQ] = useState("");
   const searching = q.trim().length > 0;
+  // TEMP diagnostic: shows the logical window size so we can read the exact width
+  // the unfolded Duo reports (the two-pane layout keys off width). Remove once the
+  // fold layout is dialled in.
+  const { width: winW, height: winH } = useWindowDimensions();
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <Text className="font-display text-3xl text-foreground px-4 pt-2 pb-3">Discover</Text>
+      <View className="flex-row items-baseline px-4 pt-2 pb-3 gap-2">
+        <Text className="font-display text-3xl text-foreground">Discover</Text>
+        <Text style={{ color: tc.muted, fontSize: 11, fontWeight: "600" }}>{Math.round(winW)}×{Math.round(winH)}</Text>
+      </View>
 
-      <View className="mx-4 flex-row items-center gap-2.5 bg-foreground/[0.06] rounded-xl px-3.5 h-11">
+      <View className="mx-4 flex-row items-center gap-2.5 bg-foreground/[0.06] rounded-xl px-3.5 h-12">
         <AppIcon name="search" size={19} color={tc.muted} />
         <TextInput
           className="flex-1 text-foreground"
+          // Explicit height + zero vertical padding so the text/placeholder is
+          // vertically centred in the pill and not clipped at the top on iOS.
+          style={{ height: "100%", paddingVertical: 0, fontSize: 15 }}
           placeholder="Search people, charities and causes"
           placeholderTextColor={tc.muted}
           value={q}

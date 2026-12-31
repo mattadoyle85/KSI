@@ -6,7 +6,8 @@
  * away; a real backend upload can slot in where noted.
  */
 import { useRef, useState } from "react";
-import { View, Text, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform, StyleSheet, type PointerEvent as RNPointerEvent } from "react-native";
+import { View, Text, Pressable, TextInput, Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, type PointerEvent as RNPointerEvent } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,6 +123,18 @@ export default function CreateStory() {
   // Camera: a live getUserMedia camera on web; expo-image-picker's camera on native.
   const captureFromCameraNative = async () => {
     try {
+      // Request camera access first — without this the native camera silently
+      // fails to open (it looked like "no camera access").
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          "Camera access needed",
+          perm.canAskAgain
+            ? "Allow camera access to take a photo for your story."
+            : "Camera access is off. Turn it on in Settings > Kingdom Seed to use the camera.",
+        );
+        return;
+      }
       const picked = await pickFromCamera("images");
       if (picked) {
         setMedia(picked);
@@ -184,24 +197,44 @@ export default function CreateStory() {
           <GlassOverlayButton hitSlop={10} onPress={() => router.back()} accessibilityLabel="Close">
             <AppIcon name="close" size={24} color="#fff" />
           </GlassOverlayButton>
-          <View className="flex-row gap-2">
-            <GlassOverlayButton hitSlop={10} onPress={focusText} accessibilityLabel="Text">
-              <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
-            </GlassOverlayButton>
-            <GlassOverlayButton hitSlop={10} onPress={openCamera} accessibilityLabel="Open camera">
-              <AppIcon name="camera" size={22} color="#fff" />
-            </GlassOverlayButton>
-            <GlassOverlayButton hitSlop={10} onPress={addMedia} accessibilityLabel="Add media">
-              <AppIcon name="image" size={22} color="#fff" />
-            </GlassOverlayButton>
-          </View>
+          {editing ? (
+            // While typing, swap the tool icons for a Done button that closes the
+            // keyboard (there was previously no way to dismiss it).
+            <Pressable
+              hitSlop={10}
+              onPress={() => { Keyboard.dismiss(); setEditing(false); }}
+              accessibilityRole="button"
+              accessibilityLabel="Done"
+              className="rounded-full px-4 py-1.5"
+              style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+            >
+              <Text style={{ color: "#fff", fontSize: 15, fontWeight: "800" }}>Done</Text>
+            </Pressable>
+          ) : (
+            <View className="flex-row gap-2">
+              <GlassOverlayButton hitSlop={10} onPress={focusText} accessibilityLabel="Text">
+                <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>Aa</Text>
+              </GlassOverlayButton>
+              <GlassOverlayButton hitSlop={10} onPress={openCamera} accessibilityLabel="Open camera">
+                <AppIcon name="camera" size={22} color="#fff" />
+              </GlassOverlayButton>
+              <GlassOverlayButton hitSlop={10} onPress={addMedia} accessibilityLabel="Add media">
+                <AppIcon name="image" size={22} color="#fff" />
+              </GlassOverlayButton>
+            </View>
+          )}
         </View>
 
         {/* Centre: the editable story text. A full-area Pressable behind lets you
             tap anywhere to start typing; the text itself sits in a horizontally
             centred layer that can be dragged around the canvas once you've typed. */}
         <View className="flex-1" onLayout={onCanvasLayout}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={focusText} accessibilityRole="button" accessibilityLabel="Add text" />
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={editing ? () => { Keyboard.dismiss(); setEditing(false); } : focusText}
+            accessibilityRole="button"
+            accessibilityLabel={editing ? "Done editing" : "Add text"}
+          />
 
           <View pointerEvents="box-none" className="flex-1 items-center justify-center px-8">
             {editing || text.length > 0 ? (
@@ -265,7 +298,7 @@ export default function CreateStory() {
           ) : null}
           {/* Text colours (shown while typing) */}
           {editing || text.length > 0 ? (
-            <View className="flex-row justify-center gap-3">
+            <View className="flex-row flex-wrap justify-center gap-3 px-6">
               {STORY_TEXT_COLORS.map((c, idx) => (
                 <Pressable key={c} onPress={() => setColor(idx)} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: idx === color ? 3 : 2, borderColor: idx === color ? colors.brand.bright : "rgba(255,255,255,0.6)" }} />
               ))}
@@ -274,7 +307,7 @@ export default function CreateStory() {
 
           {/* Background swatches (text stories only) */}
           {!media ? (
-            <View className="flex-row justify-center gap-3 px-4">
+            <View className="flex-row flex-wrap justify-center gap-3 px-6">
               {STORY_GRADIENTS.map((g, idx) => (
                 <Pressable key={g.join()} onPress={() => setBg(idx)} style={{ width: 34, height: 34, borderRadius: 17, overflow: "hidden", borderWidth: idx === bg ? 3 : 0, borderColor: "#fff" }}>
                   <StoryBg colors={g} />
