@@ -9,6 +9,7 @@ import { stripeWebhookHandler } from "./routes/webhooks.js";
 import { cloudflareStreamWebhookHandler } from "./routes/cloudflareWebhook.js";
 import { meRouter } from "./routes/me.js";
 import { charitiesRouter } from "./routes/charities.js";
+import { charityDocumentsRouter } from "./routes/charityDocuments.js";
 import { campaignsRouter } from "./routes/campaigns.js";
 import { givingRouter } from "./routes/giving.js";
 import { connectRouter } from "./routes/connect.js";
@@ -47,6 +48,7 @@ app.use(express.json({ limit: "1mb" }));
 // Feature routers.
 app.use(meRouter);
 app.use(charitiesRouter);
+app.use(charityDocumentsRouter);
 app.use(campaignsRouter);
 app.use(givingRouter);
 app.use(connectRouter);

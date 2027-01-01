@@ -23,6 +23,8 @@ src/
   routes/
     me.ts           GET /users/me, /users/:id
     charities.ts    GET /charities/:id, POST /charities/apply
+    charityDocuments.ts  POST /charities/:id/document (private upload),
+                    GET /admin/organizations/:id/document (5-minute link)
     campaigns.ts    GET /campaigns, /campaigns/:id
     giving.ts       POST /campaigns/:id/donate, GET /users/me/donations
     connect.ts      POST /stripe-connect, GET /stripe-connect/status

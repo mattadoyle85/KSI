@@ -81,16 +81,23 @@ export function toApplicationBody(f: ApplicationForm) {
     email: f.email.trim(),
     phone: f.phone.trim() || null,
     website: normaliseWebsite(f.website) || null,
-    // There is no private document upload yet, so tell the reviewer outright.
+    // The document follows in its own request, once there is an application to
+    // link it to; the server sets this to true when it has stored the file.
     documentAttached: false,
   };
 }
 
-export async function submitApplication(f: ApplicationForm) {
-  // Firebase ID tokens last an hour and the stored copy is only as fresh as the
-  // last refresh, so renew it here rather than fail a form that took a while.
+/**
+ * Firebase ID tokens last an hour and the stored copy is only as fresh as the
+ * last refresh, so renew it here rather than fail a form that took a while.
+ */
+export async function refreshToken() {
   const fbUser = getFirebaseAuth()?.currentUser;
   if (fbUser) tokenStore.set(await fbUser.getIdToken());
+}
+
+export async function submitApplication(f: ApplicationForm) {
+  await refreshToken();
   return api.post<{ charityId: string; status: string }>(endpoints.charities.apply, toApplicationBody(f));
 }
 

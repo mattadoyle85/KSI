@@ -39,6 +39,9 @@ services:
         sync: false
       - key: FIREBASE_STORAGE_BUCKET
         value: ksi-app-6ed14.firebasestorage.app
+      # Private bucket for charity documents; see RENDER_STRIPE_BACKEND.md 5b.
+      - key: PRIVATE_STORAGE_BUCKET
+        sync: false
       - key: APP_ORIGIN
         value: https://ksi-app-6ed14.web.app
       - key: ADMIN_EMAILS

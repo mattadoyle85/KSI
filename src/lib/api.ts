@@ -107,6 +107,9 @@ export const api = {
     request<T>(p, { method: "POST", body: b ? JSON.stringify(b) : undefined }),
   patch: <T>(p: string, b?: unknown) =>
     request<T>(p, { method: "PATCH", body: b ? JSON.stringify(b) : undefined }),
+  /** POST a file's bytes as the request body, rather than JSON. */
+  upload: <T>(p: string, file: Blob, contentType: string) =>
+    request<T>(p, { method: "POST", body: file, headers: { "Content-Type": contentType } }),
   del: <T>(p: string) => request<T>(p, { method: "DELETE" }),
 };
 
@@ -139,6 +142,8 @@ export const endpoints = {
   },
   charities: {
     apply: "/charities/apply",
+    documentUpload: "/charities/apply/document-upload",
+    document: (id: string) => `/charities/${id}/document`,
     byId: (id: string) => `/charities/${id}`,
   },
   streams: {

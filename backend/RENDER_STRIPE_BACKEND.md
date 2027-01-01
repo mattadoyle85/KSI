@@ -81,6 +81,27 @@ the service-account key (no extra IAM role needed), so there's nothing to grant.
   }
   ```
 
+## 5b. Create the private bucket (for charity registration documents)
+Registration documents must not go in the bucket above. The app shows photos through
+`https://storage.googleapis.com/…` links, which only work if that bucket is opened to
+`allUsers`. Storage rules do not apply to those links, and a bucket-wide grant would
+expose a "private" folder in it too. So documents get their own bucket:
+- Google Cloud console → project `ksi-app-6ed14` → **Cloud Storage** → **Create**.
+  Pick any free name (for example `ksi-app-6ed14-private`), **uniform** access
+  control, and leave **Enforce public access prevention** on.
+- Do not add it to Firebase Storage, and never grant `allUsers` or
+  `allAuthenticatedUsers` on it.
+- On that bucket, grant **Storage Object Admin** to the service account in
+  `FIREBASE_CLIENT_EMAIL`.
+- Render → `ksi-server` → **Environment** → set `PRIVATE_STORAGE_BUCKET` to its name.
+- Check that `https://storage.googleapis.com/storage/v1/b/<name>/o`, opened signed
+  out, answers 401 and not a list of files.
+
+Until `PRIVATE_STORAGE_BUCKET` is set, the application form says documents can't be
+uploaded. Files are PDF, JPG or PNG up to 5MB. They go through the server, so the
+bucket needs no CORS setup. Admins open one through
+`GET /admin/organizations/:id/document`, whose link works for 5 minutes.
+
 ## 6. (optional) Seed demo data
 Render → `ksi-server` → **Shell** → `npm run seed` — inserts the demo dataset so the
 app isn't empty on first open: charities, campaigns, users, a few text **posts**

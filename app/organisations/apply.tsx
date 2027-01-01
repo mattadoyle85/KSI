@@ -17,6 +17,13 @@ import {
   type FieldErrors,
   type SubmitError,
 } from "@/features/organisations/application";
+import {
+  canUploadDocument,
+  describeUploadError,
+  pickDocument,
+  uploadDocument,
+  type PickedDocument,
+} from "@/features/organisations/document";
 
 const ORG_TYPES = [
   "US 501(c)(3) public charity",
@@ -51,6 +58,13 @@ function Notice({ tone, title, children }: { tone: "error" | "info"; title: stri
       <Text className="font-semibold text-foreground">{title}</Text>
       <Text className="text-sm text-muted leading-5">{children}</Text>
     </View>
+  );
+}
+function SecondaryButton({ label, disabled, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable role="button" disabled={disabled} className="rounded-full border border-border py-4 px-4 items-center" style={{ opacity: disabled ? 0.6 : 1 }} onPress={onPress}>
+      <Text className="font-semibold text-foreground" numberOfLines={1}>{label}</Text>
+    </Pressable>
   );
 }
 const inputClass = "bg-foreground/5 border rounded-2xl px-4 text-foreground";
@@ -158,7 +172,12 @@ export default function Apply() {
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [hasDoc, setHasDoc] = useState(false);
+  const [doc, setDoc] = useState<PickedDocument | null>(null);
+  const [docError, setDocError] = useState<string | undefined>();
+  // True only once the server has confirmed it stored the document.
+  const [docSent, setDocSent] = useState(false);
+  const [docAvailable, setDocAvailable] = useState(true);
+  const [charityId, setCharityId] = useState<string | null>(null);
   const [goToSignIn, setGoToSignIn] = useState(false);
   // Two taps can land before `busy` re-renders, so the lock itself is a ref.
   const inFlight = useRef(false);
@@ -166,6 +185,43 @@ export default function Apply() {
   // Without an API this stays a demo: anyone can look through it and "submit".
   const live = env.apiConfigured;
   const signedIn = !!user && user.id !== "guest";
+
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    canUploadDocument().then((ok) => current && setDocAvailable(ok));
+    return () => { current = false; };
+  }, [live]);
+
+  const chooseDocument = async () => {
+    const picked = await pickDocument();
+    if (!picked) return; // backed out: keep whatever was there
+    setDoc("document" in picked ? picked.document : null);
+    setDocError("error" in picked ? picked.error : undefined);
+  };
+  const removeDocument = () => {
+    setDoc(null);
+    setDocError(undefined);
+  };
+
+  const sendDocument = async (id: string, file: PickedDocument) => {
+    setDocError(undefined);
+    try {
+      await uploadDocument(id, file);
+      setDocSent(true);
+    } catch (e) {
+      setDocError(describeUploadError(e));
+    }
+  };
+  /** After the application went through but its document didn't. */
+  const retryDocument = async () => {
+    if (inFlight.current || !charityId || !doc) return;
+    inFlight.current = true;
+    setBusy(true);
+    await sendDocument(charityId, doc);
+    inFlight.current = false;
+    setBusy(false);
+  };
 
   const set = <K extends keyof ApplicationForm>(k: K) => (v: ApplicationForm[K]) => {
     setF((s) => ({ ...s, [k]: v }));
@@ -197,7 +253,11 @@ export default function Apply() {
     inFlight.current = true;
     setBusy(true);
     try {
-      await submitApplication(f);
+      const { charityId: id } = await submitApplication(f);
+      setCharityId(id);
+      // The application is in from here on, so a document that fails is reported
+      // on the next screen, where it can be sent again without re-applying.
+      if (doc && docAvailable) await sendDocument(id, doc);
       setSubmitted(true);
     } catch (e) {
       setSubmitError(describeSubmitError(e));
@@ -226,9 +286,29 @@ export default function Apply() {
               <Notice tone="info" title="Application received">
                 {`${f.legalName.trim()} is now pending review. We'll write to ${f.email.trim()} about it.`}
               </Notice>
-              <Notice tone="info" title="Your registration document was not sent">
-                The app can't upload documents yet. Keep it ready, as a reviewer will need to see it.
-              </Notice>
+              {docSent ? (
+                <Notice tone="info" title="Your registration document was sent">
+                  {`${doc?.name ?? "It"} is attached to your application. Only KSI's admins can open it.`}
+                </Notice>
+              ) : docAvailable ? (
+                <>
+                  {docError ? (
+                    <Notice tone="error" title="Your registration document was not sent">{docError}</Notice>
+                  ) : (
+                    <Notice tone="info" title="No registration document was sent">
+                      {doc ? `${doc.name} is ready to send.` : "A reviewer will need to see it. You can attach it now."}
+                    </Notice>
+                  )}
+                  {doc ? (
+                    <SecondaryButton label={busy ? "Sending…" : `Send ${doc.name}`} disabled={busy} onPress={retryDocument} />
+                  ) : null}
+                  <SecondaryButton label={doc ? "Choose a different file" : "Choose a file"} disabled={busy} onPress={chooseDocument} />
+                </>
+              ) : (
+                <Notice tone="info" title="Your registration document was not sent">
+                  Documents can't be uploaded at the moment. Keep it ready, as a reviewer will need to see it.
+                </Notice>
+              )}
             </>
           ) : (
             <Notice tone="info" title="Submitted for review (demo)">
@@ -257,7 +337,7 @@ export default function Apply() {
           <Text className="font-semibold text-foreground">You will need</Text>
           <Text className="text-sm text-muted leading-5">• The legal name, and the tax ID or charity registration number</Text>
           <Text className="text-sm text-muted leading-5">• The registered address and your mission statement</Text>
-          <Text className="text-sm text-muted leading-5">• A registration document to show the reviewer</Text>
+          <Text className="text-sm text-muted leading-5">• A registration document, as a PDF, JPG or PNG up to 5MB</Text>
           <Pressable onPress={() => router.push("/organisations")}>
             <Text className="font-semibold mt-1 text-accentText">How KSI reviews organisations ›</Text>
           </Pressable>
@@ -276,18 +356,28 @@ export default function Apply() {
         {/* Registration document */}
         <View>
           <Label>Registration document</Label>
-          {live ? (
-            // Only image/video uploads exist and they are publicly readable, so a
-            // private document has nowhere safe to go until that is built.
-            <Helper>You can't attach it in the app yet, so it won't be sent with this application. Keep it ready, as a reviewer will need to see it: an IRS determination letter, a charity register entry or a certificate of registration.</Helper>
-          ) : (
+          {docAvailable ? (
             <>
-              <Pressable className={`${inputClass} border-border h-14 flex-row items-center justify-center gap-3`} onPress={() => setHasDoc((d) => !d)}>
-                <AppIcon name="document" size={20} color={hasDoc ? colors.brand.bright : tc.foreground} />
-                <Text className="text-foreground font-semibold">{hasDoc ? "registration.pdf · tap to remove" : "Choose a file"}</Text>
+              <Pressable
+                role="button"
+                aria-label={doc ? `Registration document: ${doc.name}. Choose a different file` : "Registration document: choose a file"}
+                disabled={busy}
+                className={`${inputClass} ${borderClass(docError)} min-h-[56px] py-3 flex-row items-center justify-center gap-3`}
+                onPress={chooseDocument}
+              >
+                <AppIcon name="document" size={20} color={doc ? colors.brand.bright : tc.foreground} />
+                <Text className="text-foreground font-semibold shrink" numberOfLines={1}>{doc ? doc.name : "Choose a file"}</Text>
               </Pressable>
-              <Helper>An IRS determination letter, a charity register entry or a certificate of registration. PDF, Word, JPG or PNG, up to 5MB. Only KSI's reviewers can open it.</Helper>
+              {doc ? (
+                <Pressable role="button" aria-label={`Remove ${doc.name}`} disabled={busy} hitSlop={8} className="self-start mt-2" onPress={removeDocument}>
+                  <Text className="text-sm font-semibold text-muted">Remove file</Text>
+                </Pressable>
+              ) : null}
+              <FieldError>{docError}</FieldError>
+              <Helper>An IRS determination letter, a charity register entry or a certificate of registration. PDF, JPG or PNG, up to 5MB. Only KSI's admins can open it.</Helper>
             </>
+          ) : (
+            <Helper>You can't attach it at the moment, so it won't be sent with this application. Keep it ready, as a reviewer will need to see it: an IRS determination letter, a charity register entry or a certificate of registration.</Helper>
           )}
         </View>
 
