@@ -238,7 +238,7 @@ load();
 
 initAdmin();
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   try {
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -259,8 +259,32 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     sendJson(res, 400, { error: e?.message || "error" });
   }
-});
+};
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`\n  KSI admin user-manager running:  http://127.0.0.1:${PORT}\n  (local only — stop with Ctrl-C)\n`);
-});
+// Bind BOTH loopback addresses so the tool works whether the browser resolves
+// "localhost" to IPv4 (127.0.0.1) or IPv6 (::1) — macOS browsers often prefer
+// ::1, which a 127.0.0.1-only bind refuses ("Failed to fetch"). Still loopback
+// only: never exposed to the LAN, since this holds the service-account key.
+const HOSTS = ["127.0.0.1", "::1"];
+let ready = 0;
+for (const host of HOSTS) {
+  const server = http.createServer(handler);
+  server.on("error", (err) => {
+    if (err?.code === "EADDRNOTAVAIL") return; // host family unavailable — skip quietly
+    if (err?.code === "EADDRINUSE") {
+      console.error(`\n  Port ${PORT} is already in use on ${host}. Stop the other instance first.\n`);
+      process.exit(1);
+    }
+    throw err;
+  });
+  server.listen(PORT, host, () => {
+    if (ready++ === 0) {
+      console.log(
+        `\n  KSI admin user-manager running:` +
+          `\n    http://127.0.0.1:${PORT}` +
+          `\n    http://localhost:${PORT}` +
+          `\n  (local only — stop with Ctrl-C)\n`
+      );
+    }
+  });
+}
